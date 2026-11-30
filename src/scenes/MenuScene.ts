@@ -96,7 +96,7 @@ export class MenuScene extends Phaser.Scene {
     root.add(champIcon(this, 92, 501, c.id, 46).root);
     root.add(text(this, 126, 484, `${c.name}, ${c.title}`, 28, '#f3efe0', { fontStyle: 'bold' }));
     const starter = c.starter.map((s) => ITEM_BY_ID[s]?.name ?? s).join(' and ');
-    const reach = c.auto?.orbit ? 'spinning sword' : c.body.attackRange >= 200 ? 'long range' : 'melee range';
+    const reach = c.auto?.orbit ? (c.auto.orbit.look === 'boulder' ? 'swinging boulder' : 'spinning sword') : c.body.attackRange >= 200 ? 'long range' : 'melee range';
     const sub = text(this, 70, 526, `${c.role} · ${c.baseHp} HP · ${reach} · starts with ${starter}`, 18, hex(C.accent), { wordWrap: { width: W - 140 } });
     root.add(sub);
     const kit = text(this, 70, 526 + sub.height + 16,
