@@ -34,7 +34,7 @@ describe('combat', () => {
   it('Iron Plate adds armor (with Brakka +20%) on top of base armor', () => {
     const plated: Board = { bags: [bag], items: [{ uid: 2, defId: 'iron_plate', x: 2, y: 1, rot: 0 }] };
     const r = simulate(fighter(plated), fighter({ bags: [bag], items: [] }), 3);
-    expect(r.snapshots[0].armor[0]).toBe(40); // 10 base + 25 * 1.2
+    expect(r.snapshots[0].armor[0]).toBe(36); // 10 base + 22 * 1.2, rounded
   });
 
   it('items add stats: whetstone gives adjacent Weapons attack damage', () => {

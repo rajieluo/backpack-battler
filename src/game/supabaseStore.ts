@@ -6,7 +6,7 @@
  * player insert and update only their own runs. Nobody can delete runs from the client.
  * Table and policies: supabase/migrations/0001_ghost_runs.sql.
  */
-import type { GhostBackend, GhostRun } from './ghosts';
+import { POOL_MIN_BUILD, type GhostBackend, type GhostRun } from './ghosts';
 
 const TABLE = 'ghost_runs';
 const LOAD_LIMIT = 400;
@@ -121,7 +121,8 @@ export async function supabaseBackend(cfg: SupabaseConfig): Promise<GhostBackend
     kind: 'supabase',
     ownerId: auth.userId,
     async load() {
-      const res = await rest(`${TABLE}?select=data&order=updated_at.desc&limit=${LOAD_LIMIT}`);
+      // Only runs from the current item set (older builds are kept for analytics but not fought).
+      const res = await rest(`${TABLE}?select=data&build=gte.${encodeURIComponent(POOL_MIN_BUILD)}&order=updated_at.desc&limit=${LOAD_LIMIT}`);
       const rows: { data: GhostRun }[] = await res.json();
       return rows.map((r) => r.data);
     },

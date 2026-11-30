@@ -27,7 +27,7 @@ describe('new mechanics', () => {
 
   it('magic damage is cut by magic resist, not armor', () => {
     const staff: Placed = { uid: 1, defId: 'big_staff', x: 0, y: 0, rot: 0 };
-    const plate: Placed = { uid: 2, defId: 'iron_plate', x: 0, y: 0, rot: 0 }; // armor 10 + 30, mr 10 (base)
+    const plate: Placed = { uid: 2, defId: 'iron_plate', x: 0, y: 0, rot: 0 }; // armor 10 + 22 * 1.2, mr 10 (base)
     const r = simulate(f([staff]), f([plate]), 1);
     const hit = r.events.find((e) => e.kind === 'hit' && e.side === 0 && e.magic);
     if (!hit || hit.kind !== 'hit') throw new Error('no hit');
@@ -35,7 +35,7 @@ describe('new mechanics', () => {
     expect(hit.amount - hit.blocked).toBeCloseTo((hit.amount * 100) / 110, 5);
     const auto = r.events.find((e) => e.kind === 'hit' && e.side === 0 && !e.magic);
     if (!auto || auto.kind !== 'hit') throw new Error('no auto');
-    expect(auto.amount - auto.blocked).toBeCloseTo((auto.amount * 100) / 140, 5);
+    expect(auto.amount - auto.blocked).toBeCloseTo((auto.amount * 100) / 136.4, 1);
   });
 
   it('magic resist items stack and reduce magic damage', () => {

@@ -15,8 +15,15 @@ import { canPlaceBag, canPlaceItem, findSpot, normRot, type Board, type Placed }
 import type { RunState } from './run';
 
 export const GHOST_VERSION = 1;
-/** Bump when combat changes enough that old snapshots should count for less (not enforced yet). */
-export const GAME_BUILD = '2026-11-30';
+/** Stamped on every run this build records. Date-based, so builds compare as strings. */
+export const GAME_BUILD = '2026-11-30.2';
+/**
+ * Runs recorded by older builds are ignored (never loaded as opponents). Bump this to GAME_BUILD
+ * when items change so much that old boards no longer make sense, e.g. when basic components
+ * became 2 cells (Roger, Nov 30). Old rows stay in storage for analytics; they just aren't fought.
+ */
+export const POOL_MIN_BUILD = '2026-11-30.2';
+export const isCurrentBuild = (build: unknown) => typeof build === 'string' && build >= POOL_MIN_BUILD;
 
 export interface GhostRound {
   round: number;
@@ -128,7 +135,7 @@ export class GhostPool {
   async refresh(): Promise<void> {
     try {
       const list = await this.backend.load();
-      for (const r of list) if (isGhostRun(r)) {
+      for (const r of list) if (isGhostRun(r) && isCurrentBuild(r.build)) {
         const mine = this.runs.get(r.runId);
         // Keep our own newer in-memory copy.
         if (!mine || mine.updatedAt <= r.updatedAt) this.runs.set(r.runId, r);

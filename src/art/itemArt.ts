@@ -58,7 +58,7 @@ export const ITEM_ART: Record<string, string> = {
     rect(16, 126, 68, 15, woodD, 6) + rect(41, 141, 18, 38, '#5b3720', 3) +
     line('M41 150 L59 156 M41 162 L59 168', '#8a5a36', 3) + circ(50, 184, 10, woodD),
 
-  leather_buckler: // 2x2, armor
+  leather_buckler: // drawn 2x2, refit to 1x2 below
     circ(100, 100, 86, leather) + circ(100, 100, 74, '#b06c3c', NS) +
     circ(100, 100, 77, 'none', `stroke="${cream}" stroke-width="4" stroke-dasharray="10 9"`) +
     [0, 1, 2, 3].map((i) => circ(100 + Math.cos(i * Math.PI / 2 + 0.78) * 52, 100 + Math.sin(i * Math.PI / 2 + 0.78) * 52, 7, steelD)).join('') +
@@ -95,19 +95,19 @@ export const ITEM_ART: Record<string, string> = {
     line('M50 50 Q56 62 54 70', greenD, 4) +
     path('M22 38 A30 30 0 0 1 40 18', 'none', `stroke="${HI}" stroke-width="6" stroke-linecap="round"`),
 
-  garnet_shard: // 1x1, +HP
+  garnet_shard: // drawn 1x1, refit to 1x2 below
     poly([50, 9, 79, 34, 68, 90, 32, 90, 21, 34], '#c81f37') +
     poly([50, 9, 79, 34, 50, 44, 21, 34], '#f0566c', NS) +
     poly([50, 44, 68, 90, 32, 90], '#9d1429', NS) +
     line('M21 34 L50 44 L79 34 M50 44 L32 90 M50 44 L68 90', O, 3) +
     spark(36, 26, 8),
 
-  primer_tome: // 1x1, AP
+  primer_tome: // drawn 1x1, refit to 1x2 below
     rect(20, 76, 64, 14, cream, 3) + rect(17, 14, 64, 70, '#2f6fd6', 6) +
     rect(17, 14, 13, 70, '#2353a8', 4) + line('M84 80 v8 M22 80 h60', '#c7b48a', 2) +
     star(56, 46, 15, gold) + rect(34, 20, 6, 56, HI, 3, NS),
 
-  agility_cloak: // 1x1, crit
+  agility_cloak: // drawn 1x1, refit to 1x2 below
     path('M32 16 H68 L88 88 Q50 76 12 88 Z', '#2e9e6b') +
     path('M40 22 L30 82 M60 22 L70 82 M50 24 V80', 'none', `stroke="#1d7a50" stroke-width="3"`) +
     path('M32 16 Q50 30 68 16', '#1d7a50') + circ(50, 20, 7, gold) +
@@ -119,7 +119,7 @@ export const ITEM_ART: Record<string, string> = {
     path('M46 26 Q48 50 52 80', 'none', `stroke="${HI}" stroke-width="5" stroke-linecap="round"`) +
     path('M52 86 Q60 96 52 100 Q44 96 52 86Z', red),
 
-  glimmer_mote: // 1x1, +haste
+  glimmer_mote: // drawn 1x1, refit to 1x2 below
     circ(50, 50, 34, 'rgba(90,209,230,0.25)', NS) +
     poly([50, 8, 59, 41, 92, 50, 59, 59, 50, 92, 41, 59, 8, 50, 41, 41], cyan) +
     poly([50, 22, 55, 45, 78, 50, 55, 55, 50, 78, 45, 55, 22, 50, 45, 45], '#c9f6ff', NS) +
@@ -212,7 +212,7 @@ export const ITEM_ART: Record<string, string> = {
     line('M29 30 H82', 'rgba(255,255,255,0.3)', 4),
 
   // ---- 2x2 ----
-  iron_plate: // Common, armor
+  iron_plate: // Common, armor (drawn 2x2, refit to 1x2 below)
     path('M42 26 Q100 48 158 26 L178 68 Q160 92 162 122 Q150 172 100 186 Q50 172 38 122 Q40 92 22 68Z', steel) +
     path('M70 34 Q100 52 130 34 L126 56 Q100 66 74 56Z', steelD) +
     line('M100 60 V182', steelD, 4) +
@@ -456,6 +456,13 @@ export const ITEM_ART: Record<string, string> = {
     circ(150, 150, 16, '#4dffb8') +
     path('M100 330 Q80 300 104 280 M196 380 Q220 350 198 324', 'none', 'stroke="#a8ffe0" stroke-width="5" stroke-linecap="round" opacity=".8"'),
 };
+
+/**
+ * Basic components became 2 cells (Roger, Nov 30): 1x1 art is stretched to the 1x2 box and
+ * 2x2 art is squeezed into it, until these get redrawn for their new size.
+ */
+for (const id of ['garnet_shard', 'primer_tome', 'agility_cloak', 'glimmer_mote']) ITEM_ART[id] = g('scale(1 1.9) translate(0 2.6)', ITEM_ART[id]);
+for (const id of ['leather_buckler', 'iron_plate']) ITEM_ART[id] = g('scale(0.5 0.95) translate(0 5)', ITEM_ART[id]);
 
 /** Bag art (atlas only; in game bags are drawn as leather slots). Same 100-units-per-cell layout. */
 export const BAG_ART: Record<string, string> = {
