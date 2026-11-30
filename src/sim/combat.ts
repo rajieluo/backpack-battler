@@ -74,6 +74,8 @@ export interface Snapshot {
   proj: [number, number, Side, 0 | 1 | 2][];
   /** Boulders on the field (Stonewall): x, y, radius, owner side, hits left before it crumbles. */
   rocks?: [number, number, number, Side, number][];
+  /** Orbiting weapon angle per side in radians, ever increasing (null for champions without one). */
+  wpn?: [number | null, number | null];
 }
 
 /** Exact per-fighter totals for the end-of-fight review (not rounded tick by tick). */
@@ -155,6 +157,9 @@ interface FighterRt extends FighterStats {
   growthCap: number;
   startGrowth: number;
   knockUntil: number;
+  /** Orbiting weapon (Brakka): its angle, and the angle at its last hit (one hit per pass). */
+  wpnAngle: number;
+  wpnHitAt: number;
   knockSpeed: number;
   knockDur: number;
   ultBoltsLeft: number;
@@ -338,6 +343,8 @@ function buildFighter(f: FighterInput): FighterRt {
     stasisUntil: -1,
     veilUntil: -1,
     knockUntil: -1,
+    wpnAngle: 0,
+    wpnHitAt: -Infinity,
     knockSpeed: 0,
     knockDur: 1,
     ultBoltsLeft: 0,
@@ -562,6 +569,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       ult: [Math.min(1, round1(F[0].ultCharge / F[0].champ.ult.charge)), Math.min(1, round1(F[1].ultCharge / F[1].champ.ult.charge))],
       size: [round1(F[0].radius), round1(F[1].radius)],
       proj: projs.map((q) => [Math.round(q.x), Math.round(q.y), q.side, q.kind]),
+      ...(F[0].champ.auto?.orbit || F[1].champ.auto?.orbit
+        ? { wpn: F.map((f) => (f.champ.auto?.orbit ? round1(f.wpnAngle) : null)) as [number | null, number | null] }
+        : {}),
       ...(rocks.length ? { rocks: rocks.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side, k.hits] as [number, number, number, Side, number]) } : {}),
     });
 
@@ -888,9 +898,21 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         as = Math.min(as, MAX_ATTACKS_PER_SEC / f.champ.attackSpeed);
         if (t <= f.slowUntil) as *= 1 - f.slowPct;
         as *= 1 - F[foeSide].chillAura;
+        const orbit = f.champ.auto?.orbit;
+        if (orbit) {
+          // Orbiting weapon: spins faster with attack speed and hits whenever it sweeps over the enemy.
+          const a0 = f.wpnAngle;
+          f.wpnAngle += 2 * Math.PI * orbit.revs * as * TICK;
+          if (canTarget && orbitSweepHits(f, F[foeSide], a0, f.wpnAngle, orbit.length) && a0 - f.wpnHitAt >= Math.PI) {
+            f.wpnHitAt = f.wpnAngle;
+            basicAttack(side, t);
+            checkSaves(foeSide, t);
+            checkSaves(side, t);
+          }
+        }
         // The swing timer charges, then waits until the enemy is in reach.
-        f.attackCd = Math.max(0, f.attackCd - TICK * as);
-        if (f.attackCd <= 1e-9 && canTarget && g <= f.champ.body.attackRange) {
+        else f.attackCd = Math.max(0, f.attackCd - TICK * as);
+        if (!orbit && f.attackCd <= 1e-9 && canTarget && g <= f.champ.body.attackRange) {
           f.attackCd += 1 / f.champ.attackSpeed;
           basicAttack(side, t);
           checkSaves(foeSide, t);
@@ -1068,6 +1090,27 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
 
   if (winner === null) winner = F[0].hp / F[0].maxHp > F[1].hp / F[1].maxHp ? 0 : 1;
   return { winner, duration: t, events, snapshots, totals };
+}
+
+/**
+ * Did an orbiting weapon, turning from angle a0 to a1 around `f`, sweep over `foe`? The weapon is a spoke from the
+ * centre out to the body's edge + `length`; it hits if the enemy's body is in reach and the turn crosses its angular width.
+ */
+export function orbitSweepHits(
+  f: { x: number; y: number; radius: number },
+  foe: { x: number; y: number; radius: number },
+  a0: number,
+  a1: number,
+  length: number,
+): boolean {
+  const dx = foe.x - f.x, dy = foe.y - f.y;
+  const d = Math.hypot(dx, dy);
+  if (d - foe.radius > f.radius + length) return false;
+  const TAU = 2 * Math.PI;
+  // Half the angle the enemy body covers as seen from the centre (all of it when they overlap).
+  const hw = d <= foe.radius ? Math.PI : Math.asin(Math.min(1, foe.radius / d));
+  const start = (((Math.atan2(dy, dx) - hw - a0) % TAU) + TAU) % TAU;
+  return start <= a1 - a0 || start + 2 * hw >= TAU;
 }
 
 /** Does the segment (x0,y0)-(x1,y1) pass within r of (cx,cy)? */

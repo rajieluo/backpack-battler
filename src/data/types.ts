@@ -254,6 +254,17 @@ export interface GrowthDef {
   speed: number;
 }
 
+/**
+ * Orbiting weapon (Brakka): instead of swinging on a timer, the weapon circles the champion and hits the enemy
+ * whenever it sweeps over it, at most once per pass. Attack speed scales the spin.
+ */
+export interface OrbitDef {
+  /** How far the weapon reaches past the body's edge. */
+  length: number;
+  /** Turns per second at 1.0 attack speed (bonus attack speed adds to that multiplier, like the swing timer). */
+  revs: number;
+}
+
 export interface ChampionDef {
   id: string;
   name: string;
@@ -279,7 +290,7 @@ export interface ChampionDef {
   skills: [SkillDef, SkillDef];
   ult: UltDef;
   /** Basic attacks: melee swing by default, or a homing projectile. Damage is AD (+ apRatio × AP), physical unless magic. */
-  auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number };
+  auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number; orbit?: OrbitDef };
   /** Multiplier on ability power granted by items. */
   apMult?: number;
   /** Grows during the fight (see GrowthDef). */

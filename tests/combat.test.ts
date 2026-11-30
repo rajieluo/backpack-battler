@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeStats, simulate, type FighterInput } from '../src/sim/combat';
 import { botBoard } from '../src/game/bot';
+import { BRAKKA } from '../src/data';
 import type { Board } from '../src/game/grid';
 
 const fighter = (board: Board, round = 1): FighterInput => ({ name: 'x', championId: 'brakka', round, board });
@@ -49,7 +50,7 @@ describe('combat', () => {
     const sword: Board = { bags: [bag], items: [{ uid: 2, defId: 'wooden_sword', x: 2, y: 1, rot: 0 }] };
     const r = simulate(fighter(sword), fighter({ bags: [bag], items: [] }), 5);
     const autos = r.events.filter((e) => e.kind === 'hit' && e.side === 0 && !e.skill);
-    for (const h of autos) if (h.kind === 'hit' && !h.crit) expect(h.amount).toBe(13);
+    for (const h of autos) if (h.kind === 'hit' && !h.crit) expect(h.amount).toBe(Math.round(13 * (BRAKKA.auto?.adRatio ?? 1)));
     const casts = r.events.filter((e) => e.kind === 'cast' && e.side === 0);
     expect(casts.length).toBeGreaterThan(1);
     casts.forEach((c, i) => c.kind === 'cast' && expect(c.slot).toBe(i % 2));
