@@ -13,10 +13,10 @@ const bigBag = (): Board => ({
 });
 
 describe('irregular item shapes', () => {
-  it('keep the same cell count as the old rectangle, except the Epics that grew to 7', () => {
+  it('keep the same cell count as the old rectangle, except the listed ones (Epics that grew to 7, the 5-cell War Hammer)', () => {
     for (const id of Object.keys(SHAPES)) {
       const d = getDef(id);
-      expect(cellCount(id), id).toBe(SHAPE_CELLS_CHANGED.includes(id) ? 7 : d.w * d.h);
+      expect(cellCount(id), id).toBe(SHAPE_CELLS_CHANGED[id] ?? d.w * d.h);
     }
   });
 
