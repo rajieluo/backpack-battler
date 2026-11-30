@@ -43,12 +43,13 @@ describe('bruiser tree: War Hammer → Colossus Maul', () => {
     }
   });
   it('Crushing Blow adds 2% of your own max HP to the hit', () => {
-    const plain = simulate(f('brakka', ['ogre_sash', 'ga_sword']), f('brakka', []), 1);
-    const maul = simulate(f('brakka', ['ogre_sash', 'ga_sword', 'colossus_maul']), f('brakka', []), 1);
-    const firstAuto = (r: typeof plain) => r.events.find((e) => e.kind === 'hit' && e.side === 0 && !e.skill && !e.magic);
-    const a = firstAuto(plain), b = firstAuto(maul);
-    if (a?.kind !== 'hit' || b?.kind !== 'hit') throw new Error('no auto');
-    const maxHp = maul.snapshots[0].maxHp[0];
-    expect(b.amount - a.amount).toBeCloseTo(ITEM_BY_ID.colossus_maul.stats!.ad! + maxHp * 0.02, -0.5);
+    // Wren with fast attacks: the first basic attack is a Crushing Blow, the next one (under 2s later) is not.
+    const r = simulate(f('wren', ['colossus_maul', 'quill_dagger', 'quill_dagger']), f('brakka', []), 1);
+    const autos = r.events.filter((e) => e.kind === 'hit' && e.side === 0 && !e.skill && !e.magic);
+    const [a, b] = autos;
+    if (a?.kind !== 'hit' || b?.kind !== 'hit') throw new Error('no autos');
+    expect(b.t - a.t).toBeLessThan(2);
+    expect(a.crit || b.crit).toBe(false);
+    expect(a.amount - b.amount).toBeCloseTo(r.snapshots[0].maxHp[0] * 0.02, -0.5);
   });
 });
