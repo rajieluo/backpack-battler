@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyResult, buy, fight, newRun, reroll, sell, isOver, move, rotate, combine, combineOnto, buyTo } from '../src/game/run';
+import { priceOf } from '../src/data';
 
 describe('run', () => {
   it('starts with a backpack, Iron Plate, Wooden Sword and 6 gold', () => {
@@ -121,5 +122,21 @@ describe('run', () => {
     expect(buyTo(run, 2, { where: 'bench' }).ok).toBe(true);
     expect(run.bench.map((b) => b.defId)).toEqual(['wooden_sword']);
     expect(run.gold).toBe(20 - 3 - 6 - 3);
+  });
+
+  it('buys a bag into storage, then places it next to the backpack from there', () => {
+    const run = newRun(9);
+    run.gold = 10;
+    run.board.bags = [{ uid: 800, defId: 'backpack', x: 0, y: 0, rot: 0 }];
+    run.shop[0] = { defId: 'satchel', locked: false };
+    expect(buyTo(run, 0, { where: 'bench' }).ok).toBe(true);
+    expect(run.bench.map((b) => b.defId)).toEqual(['satchel']);
+    expect(run.board.bags).toHaveLength(1);
+    expect(run.gold).toBe(10 - priceOf('satchel'));
+    const uid = run.bench[0].uid;
+    expect(move(run, uid, { where: 'board', x: 7, y: 4, rot: 0 })).toBe(false); // not touching a bag
+    expect(move(run, uid, { where: 'board', x: 4, y: 0, rot: 0 })).toBe(true);
+    expect(run.bench).toHaveLength(0);
+    expect(run.board.bags.some((b) => b.defId === 'satchel' && b.x === 4)).toBe(true);
   });
 });

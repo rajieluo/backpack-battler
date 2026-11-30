@@ -338,7 +338,7 @@ export function combineOnto(run: RunState, uid: number, targetUid: number): { ok
 
 export type BuyTarget = Where | { combine: number };
 
-/** Drag-to-buy: buy shop offer `idx` straight into a backpack spot, storage, or onto a recipe partner. */
+/** Drag-to-buy: buy shop offer `idx` straight into a backpack spot, storage (bags too, to place later), or onto a recipe partner. */
 export function buyTo(run: RunState, idx: number, to: BuyTarget): { ok: boolean; reason?: string; result?: string } {
   const o = run.shop[idx];
   if (!o?.defId) return { ok: false, reason: 'Sold out' };
@@ -356,7 +356,6 @@ export function buyTo(run: RunState, idx: number, to: BuyTarget): { ok: boolean;
     if (spot) run.board.items.push({ ...spot, uid: nextUid(run) });
     else run.bench.push({ uid: nextUid(run), defId: result, rot: 0 });
   } else if (to.where === 'bench') {
-    if (def.kind === 'bag') return { ok: false, reason: 'Bags go on the board' };
     if (run.bench.length >= BENCH_SIZE) return { ok: false, reason: 'Storage is full' };
     run.bench.push({ uid: nextUid(run), defId: def.id, rot: to.rot ?? 0 });
   } else {

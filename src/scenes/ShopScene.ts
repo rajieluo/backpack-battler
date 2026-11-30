@@ -161,7 +161,7 @@ export class ShopScene extends Phaser.Scene {
       this.commit();
     }, { size: 21 }).setEnabled(run.gold >= REROLL_COST);
     L(rr);
-    L(text(this, 190, SHOP_BOTTOM, 'Drag a card into your bag to buy it (or tap it, then Buy). 🔒 keeps it. Tap an item to rotate. Drop a part on its partner to combine.', 16, '#a59fc0', { wordWrap: { width: 510 } }).setOrigin(0, 0.5));
+    L(text(this, 190, SHOP_BOTTOM, 'Drag a card into your bag or storage to buy it (or tap it, then Buy). 🔒 keeps it. Tap an item to rotate. Drop a part on its partner to combine.', 16, '#a59fc0', { wordWrap: { width: 510 } }).setOrigin(0, 0.5));
 
     // ---- board ----
     const bg = this.add.graphics();
