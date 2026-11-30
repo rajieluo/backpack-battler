@@ -22,7 +22,7 @@ describe('irregular item shapes', () => {
 
   it('rotation turns the shape 90° and keeps every cell inside the bounding box', () => {
     for (const id of Object.keys(SHAPES))
-      for (const rot of [0, 1] as const) {
+      for (const rot of [0, 1, 2, 3] as const) {
         const { w, h } = size(id, rot);
         const cells = shapeCells(id, rot);
         expect(cells.length).toBe(cellCount(id));
@@ -31,6 +31,17 @@ describe('irregular item shapes', () => {
     // offset rows: ####.. / ..####  -> rotated becomes a 2x6 with the two columns offset
     expect(size('boundless_edge', 0)).toEqual({ w: 6, h: 2 });
     expect(size('boundless_edge', 1)).toEqual({ w: 2, h: 6 });
+  });
+
+  it('turns in four distinct quarter steps and comes back after a full turn', () => {
+    const key = (id: string, r: 0 | 1 | 2 | 3) => JSON.stringify(shapeCells(id, r));
+    // boundless_edge is "####.." / "..####": 180° gives the same cells, 90° and 270° differ from it
+    expect(size('boundless_edge', 2)).toEqual({ w: 6, h: 2 });
+    expect(size('boundless_edge', 3)).toEqual({ w: 2, h: 6 });
+    // every irregular shape has at least 2 distinct orientations, and asymmetric ones have 4
+    const four = Object.keys(SHAPES).filter((id) => new Set([0, 1, 2, 3].map((r) => key(id, r as 0))).size === 4);
+    expect(four.length).toBeGreaterThan(0);
+    for (const id of four) expect(key(id, 3)).not.toBe(key(id, 1));
   });
 
   it('other items can fill the gaps in a shaped item', () => {

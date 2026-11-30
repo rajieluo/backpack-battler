@@ -1,7 +1,7 @@
 import { BAG_BY_ID, RARITY_MIN_ROUND, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
-import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, type Board, type Placed } from './grid';
+import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, itemPoolFor, starterBoard } from './bot';
 import { ghosts, newRunId } from './ghosts';
 
@@ -17,7 +17,7 @@ export const incomeFor = (round: number) => Math.min(12, 5 + round);
 export interface Owned {
   uid: number;
   defId: string;
-  rot: 0 | 1;
+  rot: Rot;
 }
 export interface Offer {
   defId: string | null;
@@ -41,7 +41,7 @@ export interface RunState {
   runId?: string;
 }
 
-export type Where = { where: 'board'; x: number; y: number; rot: 0 | 1 } | { where: 'bench'; rot?: 0 | 1 };
+export type Where = { where: 'board'; x: number; y: number; rot: Rot } | { where: 'bench'; rot?: Rot };
 
 
 export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, championId = 'brakka'): RunState {
@@ -210,16 +210,30 @@ export function move(run: RunState, uid: number, to: Where): boolean {
   return true;
 }
 
-/** Rotates in place. On the board it only succeeds if the rotated shape still fits. */
+/**
+ * Turns an item a quarter turn clockwise (four taps bring it back). On the board the shape turns
+ * around its centre and nudges to a nearby spot if needed; if no turn fits, it tries the next ones.
+ */
 export function rotate(run: RunState, uid: number): boolean {
   const f = find(run, uid);
   if (!f) return false;
-  const rot = (1 - f.p.rot) as 0 | 1;
   if (f.at === 'bench') {
-    f.p.rot = rot;
+    f.p.rot = ((f.p.rot + 1) % 4) as Rot;
     return true;
   }
-  return move(run, uid, { where: 'board', x: f.p.x, y: f.p.y, rot });
+  const { x, y, defId } = f.p as Placed;
+  const { w, h } = size(defId, f.p.rot);
+  for (let step = 1; step < 4; step++) {
+    const rot = ((f.p.rot + step) % 4) as Rot;
+    const nw = size(defId, rot);
+    const cx = x + (w - nw.w) / 2;
+    const cy = y + (h - nw.h) / 2;
+    const tries: [number, number][] = [
+      [Math.floor(cx), Math.floor(cy)], [Math.ceil(cx), Math.ceil(cy)], [Math.floor(cx), Math.ceil(cy)], [Math.ceil(cx), Math.floor(cy)], [x, y],
+    ];
+    for (const [tx, ty] of tries) if (move(run, uid, { where: 'board', x: tx, y: ty, rot })) return true;
+  }
+  return false;
 }
 
 export interface BattleSetup {

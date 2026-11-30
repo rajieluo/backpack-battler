@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { getDef, priceOf, craftCost, sellValue, CHAMPIONS, ITEM_BY_ID, RECIPES, SHAPES } from '../data';
-import { BOARD_H, BOARD_W, canPlaceBag, canPlaceItem, cellsOf, recipeFor, neighbours, pendingMerges, size, shapeCells, cellCount } from '../game/grid';
+import { BOARD_H, BOARD_W, canPlaceBag, canPlaceItem, cellsOf, recipeFor, neighbours, pendingMerges, size, shapeCells, cellCount, type Rot } from '../game/grid';
 import { computeStats } from '../sim/combat';
 import {
   BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, canMove, buyTo, canSell, combine, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
@@ -528,7 +528,7 @@ export class ShopScene extends Phaser.Scene {
     this.resultPanel?.setVisible(false);
   }
 
-  private drawCombineGlow(item: { defId: string; x: number; y: number; rot: 0 | 1 }, hint: string, result?: string) {
+  private drawCombineGlow(item: { defId: string; x: number; y: number; rot: Rot }, hint: string, result?: string) {
     if (result) this.showResult(result);
     this.preview.fillStyle(C.gold, 0.45);
     this.preview.lineStyle(4, C.gold, 1);

@@ -11,7 +11,7 @@
  */
 import { BAG_BY_ID, CHAMPIONS, ITEM_BY_ID, migrateId } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
-import { canPlaceBag, canPlaceItem, findSpot, type Board, type Placed } from './grid';
+import { canPlaceBag, canPlaceItem, findSpot, normRot, type Board, type Placed } from './grid';
 import type { RunState } from './run';
 
 export const GHOST_VERSION = 1;
@@ -72,7 +72,7 @@ export function restoreBoard(stored: Board): { board: Board; dropped: string[] }
   let uid = 1;
   for (const b of stored?.bags ?? []) {
     if (!BAG_BY_ID[b.defId]) { dropped.push(b.defId); continue; }
-    const p = { defId: b.defId, x: b.x | 0, y: b.y | 0, rot: (b.rot ? 1 : 0) as 0 | 1 };
+    const p = { defId: b.defId, x: b.x | 0, y: b.y | 0, rot: normRot(b.rot) };
     if (canPlaceBag(board, p)) board.bags.push({ ...p, uid: uid++ });
     else dropped.push(b.defId);
   }
@@ -80,7 +80,7 @@ export function restoreBoard(stored: Board): { board: Board; dropped: string[] }
   for (const raw of stored?.items ?? []) {
     const it = { ...raw, defId: migrateId(raw.defId) };
     if (!ITEM_BY_ID[it.defId]) { dropped.push(it.defId); continue; }
-    const p = { defId: it.defId, x: it.x | 0, y: it.y | 0, rot: (it.rot ? 1 : 0) as 0 | 1 };
+    const p = { defId: it.defId, x: it.x | 0, y: it.y | 0, rot: normRot(it.rot) };
     if (canPlaceItem(board, p)) board.items.push({ ...p, uid: uid++ });
     else moved.push(it.defId);
   }

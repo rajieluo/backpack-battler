@@ -121,7 +121,7 @@ section h2 small{font-family:var(--body);font-size:12px;color:var(--muted);font-
   <p class="sub" id="sub"></p>
   <div class="legend">
     <span><i style="background:var(--slot)"></i>empty space in the bounding box (other items can use it)</span>
-    <span>Shapes shown unrotated and scaled to fit the card; in game items can turn 90°.</span>
+    <span>Shapes shown unrotated and scaled to fit the card; in game items turn in 90° steps all the way around.</span>
   </div>
 </header>
 <div class="bar" role="toolbar" aria-label="Filters">
