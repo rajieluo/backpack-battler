@@ -58,13 +58,6 @@ export const ITEM_ART: Record<string, string> = {
     rect(16, 126, 68, 15, woodD, 6) + rect(41, 141, 18, 38, '#5b3720', 3) +
     line('M41 150 L59 156 M41 162 L59 168', '#8a5a36', 3) + circ(50, 184, 10, woodD),
 
-  leather_buckler: // 2x2, armor
-    circ(100, 100, 86, leather) + circ(100, 100, 74, '#b06c3c', NS) +
-    circ(100, 100, 77, 'none', `stroke="${cream}" stroke-width="4" stroke-dasharray="10 9"`) +
-    [0, 1, 2, 3].map((i) => circ(100 + Math.cos(i * Math.PI / 2 + 0.78) * 52, 100 + Math.sin(i * Math.PI / 2 + 0.78) * 52, 7, steelD)).join('') +
-    circ(100, 100, 27, steel) + circ(92, 91, 9, HI, NS) +
-    path('M40 64 Q60 34 100 28', 'none', `stroke="${HI}" stroke-width="8" stroke-linecap="round"`),
-
   health_potion: // 1x1, heals at low HP
     rect(39, 14, 22, 22, glass, 3) + rect(35, 7, 30, 12, wood, 4) +
     circ(50, 63, 31, glass) +

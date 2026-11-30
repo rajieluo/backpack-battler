@@ -19,6 +19,7 @@ describe('merged items', () => {
   it('old Seedstone ids map to Garnet Shard, which builds Mountainheart', async () => {
     const { migrateId, RECIPES: R, ITEM_BY_ID } = await import('../src/data');
     expect(migrateId('seedstone')).toBe('garnet_shard');
+    expect(migrateId('leather_buckler')).toBe('iron_plate'); // merged into Iron Plate
     expect(ITEM_BY_ID['seedstone']).toBeUndefined();
     expect(R.find((r) => r.result === 'mountainheart')).toMatchObject({ a: 'ogre_sash', b: 'garnet_shard' });
   });
