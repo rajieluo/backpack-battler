@@ -8,9 +8,15 @@ export interface Placed {
   defId: string;
   x: number;
   y: number;
-  /** 0 = as defined, 1 = rotated 90° (width and height swapped). */
-  rot: 0 | 1;
+  /** Quarter turns clockwise from the defined shape: 0 = as defined, 1 = 90°, 2 = 180°, 3 = 270°. */
+  rot: Rot;
 }
+
+/** Quarter turns clockwise (odd values swap width and height). */
+export type Rot = 0 | 1 | 2 | 3;
+export const ROTS: readonly Rot[] = [0, 1, 2, 3];
+/** Any stored value (old snapshots used 0/1, true/false) as a valid rotation. */
+export const normRot = (v: unknown): Rot => ((Number(v) | 0) & 3) as Rot;
 
 export interface Board {
   bags: Placed[];
@@ -21,28 +27,33 @@ export type Cell = [number, number];
 const key = (x: number, y: number) => `${x},${y}`;
 
 /** Bounding box of an item or bag, in cells. */
-export function size(defId: string, rot: 0 | 1): { w: number; h: number } {
+export function size(defId: string, rot: Rot): { w: number; h: number } {
   const shape = SHAPES[defId];
   const d = getDef(defId);
   const w0 = shape ? Math.max(...shape.map((r) => r.length)) : d.w;
   const h0 = shape ? shape.length : d.h;
-  return rot ? { w: h0, h: w0 } : { w: w0, h: h0 };
+  return rot % 2 ? { w: h0, h: w0 } : { w: w0, h: h0 };
 }
 
 const shapeCache = new Map<string, Cell[]>();
-/** Filled cells relative to the top-left of the bounding box. rot 1 turns the shape 90° clockwise. */
-export function shapeCells(defId: string, rot: 0 | 1): Cell[] {
+/** Filled cells relative to the top-left of the bounding box, turned `rot` quarter turns clockwise. */
+export function shapeCells(defId: string, rot: Rot): Cell[] {
   const k = `${defId}:${rot}`;
   const hit = shapeCache.get(k);
   if (hit) return hit;
   const shape = SHAPES[defId];
-  const d = getDef(defId);
-  const h0 = shape ? shape.length : d.h;
   const out: Cell[] = [];
   if (shape) {
-    const base: Cell[] = [];
-    shape.forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && base.push([x, y])));
-    out.push(...(rot ? base.map(([x, y]) => [h0 - 1 - y, x] as Cell) : base));
+    let cells: Cell[] = [];
+    shape.forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && cells.push([x, y])));
+    let h = shape.length;
+    let w = Math.max(...shape.map((r) => r.length));
+    for (let i = 0; i < rot; i++) {
+      const hh = h;
+      cells = cells.map(([x, y]) => [hh - 1 - y, x] as Cell);
+      [w, h] = [h, w];
+    }
+    out.push(...cells.sort((a, b) => a[1] - b[1] || a[0] - b[0]));
   } else {
     const { w, h } = size(defId, rot);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out.push([x, y]);
@@ -107,9 +118,9 @@ export function neighbours(board: Board, it: Placed): Placed[] {
   return board.items.filter((o) => o.uid !== it.uid && areAdjacent(it, o));
 }
 
-/** Finds the first free spot (row-major, unrotated then rotated). */
+/** Finds the first free spot (row-major, in each rotation). */
 export function findSpot(board: Board, defId: string): Omit<Placed, 'uid'> | null {
-  for (const rot of [0, 1] as const)
+  for (const rot of ROTS)
     for (let y = 0; y < BOARD_H; y++)
       for (let x = 0; x < BOARD_W; x++) {
         const p = { defId, x, y, rot };
@@ -119,7 +130,7 @@ export function findSpot(board: Board, defId: string): Omit<Placed, 'uid'> | nul
 }
 
 export function findBagSpot(board: Board, defId: string): Omit<Placed, 'uid'> | null {
-  for (const rot of [0, 1] as const)
+  for (const rot of ROTS)
     for (let y = 0; y < BOARD_H; y++)
       for (let x = 0; x < BOARD_W; x++) {
         const p = { defId, x, y, rot };
@@ -132,7 +143,7 @@ export function findBagSpot(board: Board, defId: string): Omit<Placed, 'uid'> | 
 export function bestSpot(board: Board, defId: string, preferCells: Set<string>): Omit<Placed, 'uid'> | null {
   let best: Omit<Placed, 'uid'> | null = null;
   let bestScore = -1;
-  for (const rot of [0, 1] as const)
+  for (const rot of ROTS)
     for (let y = 0; y < BOARD_H; y++)
       for (let x = 0; x < BOARD_W; x++) {
         const p = { defId, x, y, rot };

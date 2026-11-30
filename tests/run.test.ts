@@ -58,7 +58,18 @@ describe('run', () => {
     expect(move(run, sword.uid, { where: 'bench' })).toBe(true);
     expect(run.bench).toHaveLength(1);
     expect(move(run, sword.uid, { where: 'board', x: 4, y: 3, rot: 1 })).toBe(true);
-    expect(rotate(run, sword.uid)).toBe(false); // vertical would hang off the bottom edge
+    // turning upright at the bottom edge nudges it up instead of hanging off the bag
+    expect(rotate(run, sword.uid)).toBe(true);
+    expect(run.board.items.find((i) => i.uid === sword.uid)).toMatchObject({ rot: 2, x: 4, y: 2 });
+  });
+
+  it('rotation steps through all four quarter turns', () => {
+    const run = newRun(3);
+    const sword = run.board.items.find((i) => i.defId === 'wooden_sword')!;
+    move(run, sword.uid, { where: 'bench' });
+    const seen = [sword.rot];
+    for (let i = 0; i < 4; i++) { rotate(run, sword.uid); seen.push(run.bench[0].rot); }
+    expect(seen).toEqual([0, 1, 2, 3, 0]);
   });
 
   it('a full run finishes', () => {

@@ -1,19 +1,19 @@
 import Phaser from 'phaser';
 import { getDef } from '../data';
 import { SHAPES } from '../data';
-import { shapeCells, size, type Cell } from '../game/grid';
+import { shapeCells, size, type Cell, type Rot } from '../game/grid';
 import { C, RARITY_COLOR, RARITY_FILL, text } from './theme';
 import { artKey } from './artTextures';
 
 /** The item's placeholder art, scaled to its cells and turned with the item; null if not loaded (use the emoji). */
-function artImage(scene: Phaser.Scene, defId: string, rot: 0 | 1, cell: number, pw: number, ph: number) {
+function artImage(scene: Phaser.Scene, defId: string, rot: Rot, cell: number, pw: number, ph: number) {
   if (!scene.textures.exists(artKey(defId))) return null;
   const { w, h } = size(defId, 0);
-  return scene.add.image(pw / 2, ph / 2, artKey(defId)).setDisplaySize(w * cell, h * cell).setRotation(rot ? Math.PI / 2 : 0);
+  return scene.add.image(pw / 2, ph / 2, artKey(defId)).setDisplaySize(w * cell, h * cell).setRotation((rot * Math.PI) / 2);
 }
 
 /** Draws an item (or bag) as a flat 2D tile, top-left at (0,0), sized in cells. */
-export function drawItem(scene: Phaser.Scene, defId: string, rot: 0 | 1, cell: number, opts: { badge?: string } = {}): Phaser.GameObjects.Container {
+export function drawItem(scene: Phaser.Scene, defId: string, rot: Rot, cell: number, opts: { badge?: string } = {}): Phaser.GameObjects.Container {
   const def = getDef(defId);
   const { w, h } = size(defId, rot);
   const pw = w * cell;
