@@ -51,8 +51,8 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
       { stat: 'ad', why: 'Each Growth stack adds 4% AD, so attack damage pays off more as he grows.' },
       { stat: 'mr', why: 'Pebble starts small and slow. Resists keep mages from killing him before he grows.' },
     ],
-    item: 'spirit_mantle',
-    why: '+100 max HP, +30 magic resist and regen: the HP feeds every Growth stack.',
+    item: 'mountainheart',
+    why: 'His own core item: starts every fight with 2 Growth stacks, and each stack gives 50% more max HP.',
   },
   wren: {
     stats: [
