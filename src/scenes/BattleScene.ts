@@ -388,11 +388,41 @@ export class BattleScene extends Phaser.Scene {
       const same = nb && nb[2] === q[2] && nb[3] === q[3] && Math.hypot(nb[0] - q[0], nb[1] - q[1]) < 90;
       const x = same ? q[0] + (nb[0] - q[0]) * k : q[0], y = same ? q[1] + (nb[1] - q[1]) * k : q[1];
       const p = this.screen([x, y]);
+      if (this.champs[q[2] as Side].id === 'wren') {
+        // Wren shoots arrows: they home on the foe, so point at them (else along the bolt's motion).
+        const foe = this.ballPos((1 - q[2]) as Side);
+        let ang = Math.atan2(foe.y - p.y, foe.x - p.x);
+        if (Math.hypot(foe.x - p.x, foe.y - p.y) < 4 && same) ang = Math.atan2(nb[1] - q[1], nb[0] - q[0]);
+        this.drawArrow(g, p.x, p.y, ang, q[3] as 0 | 1 | 2);
+        return;
+      }
       const [r, color] = q[3] === 0 ? [7, 0xc4b5fd] : q[3] === 1 ? [13, 0xe879f9] : [11, 0xfde047];
       g.fillStyle(color, 0.25).fillCircle(p.x, p.y, r * 2);
       g.fillStyle(color, 1).fillCircle(p.x, p.y, r);
       g.fillStyle(0xffffff, 0.9).fillCircle(p.x, p.y, r * 0.45);
     });
+  }
+
+  /** An arrow with its tip at (x, y) pointing along `ang`: plain for autos, big glowing shaft for Piercing Arrow, gold for Volley. */
+  private drawArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, ang: number, kind: 0 | 1 | 2) {
+    const [len, w, shaft, head, glow] =
+      kind === 1 ? [64, 5, 0xe0f2fe, 0x38bdf8, 0x38bdf8] : kind === 2 ? [40, 3, 0xfef3c7, 0xfbbf24, 0xfde047] : [42, 3, 0xd6b38a, 0xe5e7eb, 0];
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const at = (along: number, side: number) => ({ x: x + c * along - s * side, y: y + s * along + c * side });
+    const tail = at(-len, 0), neck = at(-len * 0.3, 0);
+    if (glow) g.lineStyle(w * 4, glow, 0.25).lineBetween(tail.x, tail.y, x, y);
+    // shaft
+    g.lineStyle(w, shaft, 1).lineBetween(tail.x, tail.y, neck.x, neck.y);
+    // head
+    const hl = len * 0.32, hw = w * 2.4;
+    const b1 = at(-hl, hw), b2 = at(-hl, -hw);
+    g.fillStyle(head, 1).fillTriangle(x, y, b1.x, b1.y, b2.x, b2.y);
+    // fletching
+    const fl = len * 0.22, fw = w * 2;
+    for (const sd of [1, -1]) {
+      const f0 = at(-len + fl * 0.2, 0), f1 = at(-len - fl * 0.2, sd * fw), f2 = at(-len + fl, 0);
+      g.fillStyle(kind === 2 ? 0xfbbf24 : 0xf8fafc, 0.95).fillTriangle(f0.x, f0.y, f1.x, f1.y, f2.x, f2.y);
+    }
   }
 
   // ---------- effects ----------
