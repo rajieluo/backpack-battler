@@ -57,11 +57,11 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
   wren: {
     stats: [
       { stat: 'ad', why: 'Her arrows, Piercing Arrow and every Volley arrow scale with AD. It beats attack speed for her.' },
+      { stat: 'crit', why: 'Every 4th arrow already crits, and with a Boundless item her Piercing Arrow and Volley crit too.' },
       { stat: 'manaRegen', why: 'More Piercing Arrow knockbacks and Quickdraw tumbles keep melee champions off her.' },
-      { stat: 'hp', why: 'Marksman HP is low. A little extra survives the first assassin dive.' },
     ],
-    item: 'crimson_drinker',
-    why: '+28 attack damage and 18% lifesteal on fast arrows, with an overheal shield on top.',
+    item: 'boundless_edge',
+    why: '+18 AD and crit chance, her crits deal 2.2x, and Piercing Arrow and all 6 Volley arrows can crit.',
   },
   kesh: {
     stats: [
