@@ -1,4 +1,4 @@
-// Recommended stats and one signature item per champion, shown in the champion picker and the shop.
+// Recommended stats and one recommended item per champion, shown in the champion picker and the shop.
 // Picked from each kit's scaling and checked with scripts/recommend.ts (win-rate gain from adding
 // one stat bundle or one finished item to a round-8 bot board, vs bots of every champion).
 
@@ -21,7 +21,7 @@ export const REC_STAT: Record<RecStat, { icon: string; name: string; color: stri
 export interface RecommendedBuild {
   /** Most important first. */
   stats: { stat: RecStat; why: string }[];
-  /** Signature item id. */
+  /** Recommended item id. */
   item: string;
   why: string;
 }
