@@ -1,0 +1,60 @@
+/**
+ * Finished runs, kept on this device so the end screen can show past runs.
+ * Only the most recent MAX_PAST runs are kept; each holds its full round history (with boards).
+ */
+import { BAG_BY_ID, ITEM_BY_ID, migrateId } from '../data';
+import type { Board } from './grid';
+import type { RoundRecord, RunState } from './run';
+
+export const MAX_PAST = 10;
+const KEY = 'backpack-battler:past-runs:v1';
+
+export interface PastRun {
+  runId: string;
+  championId: string;
+  wins: number;
+  lives: number;
+  endedAt: number;
+  history: RoundRecord[];
+}
+
+export function summarize(run: RunState, endedAt = Date.now()): PastRun {
+  return { runId: run.runId ?? `local-${run.seed}`, championId: run.championId, wins: run.wins, lives: run.lives, endedAt, history: run.history };
+}
+
+/** Saved runs, newest first. */
+export function loadPastRuns(): PastRun[] {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const list = raw ? (JSON.parse(raw) as PastRun[]) : [];
+    return Array.isArray(list) ? list.filter((r) => r && Array.isArray(r.history)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Adds a finished run (once per run id) and trims the list. Returns the new list. */
+export function rememberRun(run: PastRun): PastRun[] {
+  const list = [run, ...loadPastRuns().filter((r) => r.runId !== run.runId)].slice(0, MAX_PAST);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list));
+  } catch {
+    // Storage full or unavailable: drop the stored boards and try once more with just the results.
+    try {
+      localStorage.setItem(KEY, JSON.stringify(list.map((r) => ({ ...r, history: r.history.map(({ board, enemyBoard, ...h }) => h) }))));
+    } catch {
+      /* no storage: past runs just aren't kept */
+    }
+  }
+  return list;
+}
+
+/** A stored board made safe to draw: renamed items mapped to their new id, removed ones left out. */
+export function drawableBoard(board: Board | undefined): Board | null {
+  if (!board) return null;
+  const known = (id: string) => !!(ITEM_BY_ID[id] ?? BAG_BY_ID[id]);
+  return {
+    bags: (board.bags ?? []).filter((b) => known(b.defId)),
+    items: (board.items ?? []).map((p) => ({ ...p, defId: migrateId(p.defId) })).filter((p) => known(p.defId)),
+  };
+}
