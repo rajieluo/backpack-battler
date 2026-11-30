@@ -7,6 +7,7 @@ import { C, H, W, button, hex, text } from '../ui/theme';
 import { volumeSlider } from '../ui/soundButton';
 import { sfx } from '../audio/sfx';
 import { champIcon } from '../ui/championView';
+import { buildSummary, showBuildInfo } from '../ui/buildInfo';
 
 const PICK_KEY = 'backpack-battler:champion';
 
@@ -14,6 +15,9 @@ export class MenuScene extends Phaser.Scene {
   private picked = CHAMPION_LIST[0].id;
   private detail?: Phaser.GameObjects.Container;
   private cards: Phaser.GameObjects.Graphics[] = [];
+  /** Run buttons sit just under the champion panel, whose height depends on the champion. */
+  private runButtons: Phaser.GameObjects.Container[] = [];
+  private panelBottom = 950;
 
   constructor() {
     super('menu');
@@ -28,7 +32,7 @@ export class MenuScene extends Phaser.Scene {
     text(this, W / 2, 120, '🎒', 90).setOrigin(0.5);
     volumeSlider(this, W - 250, 44, 180);
     text(this, W / 2, 222, 'Backpack Battler', 56, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
-    text(this, W / 2, 278, 'Core prototype · pick your champion', 22, '#a59fc0').setOrigin(0.5);
+    text(this, W / 2, 278, 'Win 10 battles before you lose 5 lives · pick your champion', 22, '#a59fc0').setOrigin(0.5);
 
     // Champion cards side by side.
     const n = CHAMPION_LIST.length, gap = 16, cw = (W - 80 - gap * (n - 1)) / n, cy = 320, ch = 120;
@@ -43,27 +47,24 @@ export class MenuScene extends Phaser.Scene {
       g.setData('rect', [x, cy, cw, ch]);
       return g;
     });
-    this.pick(this.picked);
-
     const saved = loadRun();
-    let y = 990;
+    this.runButtons = [];
     if (saved) {
       const sc = CHAMPION_LIST.find((c) => c.id === saved.championId);
-      button(this, W / 2, y, 500, 86, `Continue run (${sc?.name ?? 'Brakka'}, round ${saved.round})`, () => {
+      this.runButtons.push(button(this, W / 2, 0, 500, 76, `Continue run (${sc?.name ?? 'Brakka'}, round ${saved.round})`, () => {
         session.run = saved;
         this.scene.start('shop');
-      }, { size: 26, fill: 0x166534 });
-      y += 110;
+      }, { size: 26, fill: 0x166534 }));
     }
-    button(this, W / 2, y, 500, 86, 'New run', () => {
+    this.runButtons.push(button(this, W / 2, 0, 500, 76, 'New run', () => {
       session.run = newRun(undefined, this.picked);
       saveRun(session.run);
       this.scene.start('shop');
-    }, { size: 30, fill: saved ? C.button : 0x166534 });
+    }, { size: 30, fill: saved ? C.button : 0x166534 }));
+    this.pick(this.picked);
 
-    text(this, W / 2, H - 40, 'Placeholder art · numbers will change in playtesting', 16, '#6b6585').setOrigin(0.5);
     // Async PvP pool: other players' recorded runs you can be matched against.
-    const poolText = text(this, W / 2, H - 70, '', 16, '#a59fc0').setOrigin(0.5);
+    const poolText = text(this, W / 2, H - 34, '', 16, '#a59fc0').setOrigin(0.5);
     const showPool = () => {
       const where = ghosts.kind === 'shared' ? 'shared with everyone on this page' : ghosts.kind === 'local' ? 'on this device only' : '';
       poolText.setText(ghosts.loaded
@@ -90,7 +91,7 @@ export class MenuScene extends Phaser.Scene {
     const root = this.add.container(0, 0);
     this.detail = root;
     const g = this.add.graphics();
-    g.fillStyle(C.panel, 1).fillRoundedRect(40, 460, W - 80, 490, 20);
+    // Panel height is set once the text below is laid out.
     root.add(g);
     root.add(champIcon(this, 92, 501, c.id, 46).root);
     root.add(text(this, 126, 484, `${c.name}, ${c.title}`, 28, '#f3efe0', { fontStyle: 'bold' }));
@@ -98,9 +99,22 @@ export class MenuScene extends Phaser.Scene {
     const reach = c.body.attackRange >= 200 ? 'long range' : 'melee range';
     const sub = text(this, 70, 526, `${c.role} · ${c.baseHp} HP · ${reach} · starts with ${starter}`, 18, hex(C.accent), { wordWrap: { width: W - 140 } });
     root.add(sub);
-    root.add(text(this, 70, 526 + sub.height + 16,
+    const kit = text(this, 70, 526 + sub.height + 16,
       `Passive: ${c.passive}\n\nQ · ${c.skills[0].desc}\n\nW · ${c.skills[1].desc}\n\nR · ${c.ultimate}`,
-      17, '#e7e2f7', { wordWrap: { width: W - 140 }, lineSpacing: 3 }));
-    root.add(text(this, 70, 900, 'Win 10 battles before you lose 5 lives. Drag a recipe part onto its partner to combine them.', 16, '#a59fc0', { wordWrap: { width: W - 140 } }));
+      15, '#e7e2f7', { wordWrap: { width: W - 140 }, lineSpacing: 1 });
+    root.add(kit);
+    // Recommended stats and signature item: tap for the full tooltip.
+    const ry = kit.y + kit.height + 14, rh = 50;
+    const rg = this.add.graphics();
+    rg.fillStyle(0x3b2f14, 1).fillRoundedRect(60, ry, W - 120, rh, 12);
+    rg.lineStyle(2, C.gold, 1).strokeRoundedRect(60, ry, W - 120, rh, 12);
+    root.add(rg);
+    root.add(text(this, 76, ry + rh / 2, `⭐ ${buildSummary(c.id)}`, 16, '#fde68a', { fontStyle: 'bold', wordWrap: { width: W - 260 } }).setOrigin(0, 0.5));
+    root.add(text(this, W - 76, ry + rh / 2, 'Build ›', 16, '#f3efe0').setOrigin(1, 0.5));
+    root.add(this.add.zone(60, ry, W - 120, rh).setOrigin(0).setInteractive({ useHandCursor: true })
+      .on('pointerup', () => { sfx.play('click'); showBuildInfo(this, c); }));
+    this.panelBottom = Math.max(900, ry + rh + 18);
+    g.fillStyle(C.panel, 1).fillRoundedRect(40, 460, W - 80, this.panelBottom - 460, 20);
+    this.runButtons.forEach((b, i) => b.setY(this.panelBottom + 58 + i * 92));
   }
 }

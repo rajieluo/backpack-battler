@@ -8,6 +8,7 @@ import {
 import { session } from '../game/session';
 import { drawItem, itemIcon, outlineCells } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo } from '../ui/skillInfo';
+import { isRecommendedItem, showBuildInfo } from '../ui/buildInfo';
 import { drawShapeFit, recipesUsing, resultCard, showRecipesFor } from '../ui/recipeView';
 import { C, H, RARITY_COLOR, RARITY_FILL, W, button, floatText, hex, text } from '../ui/theme';
 import { sfx } from '../audio/sfx';
@@ -270,7 +271,16 @@ export class ShopScene extends Phaser.Scene {
         });
         L(z);
       });
-      L(text(this, W - 36, INFO_Y + 20, 'Tap a skill for details', 13, '#6b6585').setOrigin(1, 0));
+      // Recommended build chip (tooltip with stats + signature item).
+      const bx = W - 36 - 150, by = INFO_Y + 12;
+      const bg = this.add.graphics();
+      bg.fillStyle(0x3b2f14, 1).fillRoundedRect(bx, by, 150, 34, 10);
+      bg.lineStyle(2, C.gold, 1).strokeRoundedRect(bx, by, 150, 34, 10);
+      L(bg);
+      L(text(this, bx + 75, by + 17, '⭐ Best build', 15, '#fde68a', { fontStyle: 'bold' }).setOrigin(0.5));
+      const bz = this.add.zone(bx, by, 150, 34).setOrigin(0).setInteractive({ useHandCursor: true });
+      bz.on('pointerup', () => { sfx.play('click'); showBuildInfo(this, champ, 60); });
+      L(bz);
       if (mergeNames.length)
         L(text(this, 36, INFO_Y + ih - 22, `✨ Ready to combine: ${mergeNames.join(', ')}. Drag one part onto the other.`, 14, '#fde68a'));
       return;
@@ -278,7 +288,8 @@ export class ShopScene extends Phaser.Scene {
     const def = getDef(defId);
     const color = def.kind === 'bag' ? hex(C.leatherLine) : hex(RARITY_COLOR[def.rarity]);
     L(text(this, 36, INFO_Y + 16, `${def.icon} ${def.name}`, 24, '#f3efe0', { fontStyle: 'bold' }));
-    const tags = def.kind === 'bag' ? 'Bag' : `${def.rarity} · ${def.tags.join(', ')}`;
+    const tags = def.kind === 'bag' ? 'Bag' : `${def.rarity} · ${def.tags.join(', ')}`
+      + (isRecommendedItem(run.championId, defId) ? `  ·  ⭐ Recommended for ${CHAMPIONS[run.championId].name.split(' ')[0]}` : '');
     L(text(this, 36, INFO_Y + 52, tags, 17, color));
     const strip = recipesUsing(defId).length > 0;
     L(text(this, 36, INFO_Y + 80, def.desc, strip ? 16 : 18, '#e7e2f7', { wordWrap: { width: W - 260 }, maxLines: strip ? 2 : 4 }));
