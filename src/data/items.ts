@@ -5,8 +5,8 @@ export const ITEMS: ItemDef[] = [
   // Neutral
   { kind: 'item', id: 'wooden_sword', name: 'Wooden Sword', rarity: 'Common', w: 1, h: 2, tags: ['Weapon'], icon: '🗡️',
     desc: '+8 attack damage.', stats: { ad: 8 } },
-  { kind: 'item', id: 'leather_buckler', name: 'Leather Buckler', rarity: 'Common', w: 1, h: 2, tags: ['Armor'], icon: '🛡️',
-    desc: '+22 armor (cuts physical damage).', stats: { armor: 22 } },
+  { kind: 'item', id: 'leather_buckler', name: 'Leather Buckler', rarity: 'Common', w: 2, h: 2, tags: ['Armor'], icon: '🛡️',
+    desc: '+25 armor (cuts physical damage).', stats: { armor: 25 } },
   { kind: 'item', id: 'health_potion', name: 'Healing Draught', rarity: 'Common', w: 1, h: 1, tags: ['Potion'], icon: '🧪',
     desc: 'At 50% HP: heal 30 (once).', lowHpHeal: { threshold: 0.5, amount: 30 } },
   { kind: 'item', id: 'apple', name: 'Apple', rarity: 'Common', w: 1, h: 1, tags: ['Food'], icon: '🍎',
@@ -23,8 +23,8 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'ogre_sash', name: "Ogre's Sash", rarity: 'Rare', w: 1, h: 3, tags: ['Armor'], icon: '🎀',
     desc: '+70 max HP.', stats: { hp: 70 } },
   // Brakka's items
-  { kind: 'item', id: 'iron_plate', name: 'Iron Plate', rarity: 'Common', w: 1, h: 2, tags: ['Armor'], icon: '🔩',
-    desc: '+22 armor.', stats: { armor: 22 } },
+  { kind: 'item', id: 'iron_plate', name: 'Iron Plate', rarity: 'Common', w: 2, h: 2, tags: ['Armor'], icon: '🔩',
+    desc: '+25 armor.', stats: { armor: 25 } },
   { kind: 'item', id: 'spiked_shield', name: 'Spiked Shield', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🌵',
     desc: '+25 armor. Thorns 5: attackers take 5 damage per basic attack.', stats: { armor: 25, thorns: 5 } },
   { kind: 'item', id: 'troll_hide', name: 'Troll Hide', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🧌', champion: 'brakka',

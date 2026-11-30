@@ -84,7 +84,7 @@ describe('run', () => {
     const run = newRun(5);
     run.board.items = [
       { uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 },
-      { uid: 901, defId: 'spiked_shield', x: 3, y: 1, rot: 0 },
+      { uid: 901, defId: 'spiked_shield', x: 4, y: 1, rot: 0 },
     ];
     run.board.bags.push({ uid: 902, defId: 'satchel', x: 6, y: 1, rot: 0 });
     const r = combine(run, 901);
@@ -97,7 +97,7 @@ describe('run', () => {
     const run = newRun(5);
     run.board.items = [
       { uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 },
-      { uid: 901, defId: 'spiked_shield', x: 3, y: 1, rot: 0 },
+      { uid: 901, defId: 'spiked_shield', x: 4, y: 1, rot: 0 },
     ];
     run.board.bags.push({ uid: 902, defId: 'satchel', x: 6, y: 1, rot: 0 });
     const setup = fight(run);
