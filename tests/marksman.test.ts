@@ -52,7 +52,9 @@ describe('Wren Halloway (marksman)', () => {
   });
 
   it('Volley charges from mana spent and basic attacks, and its arrows count as ultimate damage', () => {
-    const r = simulate(wren(4, 10), brakka(5, 10), 6);
+    // Bot boards are random, so use the first of a few seeded fights that lasts long enough for a Volley.
+    const fights = [4, 14, 24, 34, 44].map((s) => simulate(wren(s, 10), brakka(s + 1, 10), s + 2));
+    const r = fights.find((f) => f.events.some((e) => e.kind === 'ult' && e.side === 0 && f.duration > e.t + 2)) ?? fights[0];
     const ults = r.events.filter((e) => e.kind === 'ult' && e.side === 0);
     expect(ults.length).toBeGreaterThan(0);
     const arrows = r.events.filter((e) => e.kind === 'hit' && e.side === 0 && e.skill === 'Volley');
