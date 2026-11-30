@@ -10,6 +10,7 @@ import { C, H, W, button, floatText, hex, text } from '../ui/theme';
 import { sfx, voice, type Sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { ULT_VOICE } from '../data/voiceLines';
+import { champIcon, type ChampIcon } from '../ui/championView';
 
 // Arena on screen
 const AX = 40;
@@ -42,7 +43,7 @@ export class BattleScene extends Phaser.Scene {
   private balls: Phaser.GameObjects.Container[] = [];
   private shieldRing: Phaser.GameObjects.Graphics[] = [];
   /** Ball parts per side, redrawn when the body radius changes (Pebble's Growth). */
-  private ballParts: { aura: Phaser.GameObjects.Graphics; body: Phaser.GameObjects.Graphics; icon: Phaser.GameObjects.Text; r: number }[] = [];
+  private ballParts: { aura: Phaser.GameObjects.Graphics; body: Phaser.GameObjects.Graphics; icon: ChampIcon; r: number }[] = [];
   private ultCount: [number, number] = [0, 0];
   /** Taunt (Brakka's ultimate): when each side's taunt on the enemy ends, and the chain drawn between them. */
   private tauntEnd: [number, number] = [-1, -1];
@@ -112,7 +113,7 @@ export class BattleScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(SIDE_COLOR[side], 1).fillCircle(56, y + 22, 34);
     g.lineStyle(3, 0xffffff, 0.8).strokeCircle(56, y + 22, 34);
-    text(this, 56, y + 22, this.champs[side].icon, 34).setOrigin(0.5);
+    champIcon(this, 56, y + 22, this.champs[side].id, 64);
     // Tap the portrait (or the bag badge) to look inside this fighter's backpack.
     const badge = this.add.graphics();
     badge.fillStyle(0x2a2440, 1).fillCircle(84, y + 46, 15).lineStyle(2, 0xc8a24a, 1).strokeCircle(84, y + 46, 15);
@@ -146,8 +147,8 @@ export class BattleScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(10);
     const aura = this.add.graphics();
     const body = this.add.graphics();
-    const icon = text(this, 0, 0, champ.icon, 20).setOrigin(0.5);
-    c.add([aura, body, icon]);
+    const icon = champIcon(this, 0, 0, champ.id, 20);
+    c.add([aura, body, icon.root]);
     this.ballParts[side] = { aura, body, icon, r: 0 };
     this.sizeBall(side, champ.body.radius);
     const ring = this.add.graphics().setDepth(11);
@@ -173,7 +174,7 @@ export class BattleScene extends Phaser.Scene {
     parts.body.clear();
     parts.body.fillStyle(0x15121f, 1).fillCircle(0, 0, r);
     parts.body.lineStyle(5, SIDE_COLOR[side], 1).strokeCircle(0, 0, r);
-    parts.icon.setFontSize(Math.round(r * 1.1));
+    parts.icon.setSize(r * 2 - 4);
   }
 
   private makeTiles(name: string, y: number, side: Side): SkillTiles {

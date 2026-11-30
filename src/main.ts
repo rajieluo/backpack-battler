@@ -7,6 +7,7 @@ import { EndScene } from './scenes/EndScene';
 import { C, H, W } from './ui/theme';
 import { initGhostStore } from './game/ghostStore';
 import { loadItemArt } from './ui/artTextures';
+import { loadChampionArt } from './ui/championView';
 
 // Load other players' recorded runs (async PvP) in the background; bots fill in until then.
 void initGhostStore();
@@ -23,3 +24,5 @@ const game = new Phaser.Game({
 
 // Placeholder item art (SVG -> textures); items show their emoji until it is ready.
 loadItemArt(game);
+// Placeholder champion portraits, same approach.
+loadChampionArt(game);
