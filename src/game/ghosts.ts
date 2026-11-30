@@ -99,6 +99,8 @@ const snapshotBoard = (b: Board): Board => ({ bags: b.bags.map(strip), items: b.
 export const newRunId = (seed: number) => `${Date.now().toString(36)}-${(seed >>> 0).toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 
 const NAME_FALLBACK = 'A player';
+/** Opponent slots per round: the closest ghosts, topped up with bots. */
+export const POOL_SIZE = 6;
 
 export class GhostPool {
   private runs = new Map<string, GhostRun>();
@@ -198,35 +200,28 @@ export class GhostPool {
   }
 
   /**
-   * Weight of "fight a bot instead" when picking, next to ghosts that weigh up to 1 each.
-   * With one fresh ghost for a round it's about a coin flip; as the pool grows, bots fade out.
-   */
-  botWeight = 1;
-
-  /**
-   * Picks a ghost for this round, or null for a bot (none exists, or the bot share won the roll).
-   * Never the current run, and never a run already faced this run, so a small pool doesn't
-   * hand out the same opponent round after round. Prefers a ghost with a similar record.
+   * Picks this round's opponent from a pool of POOL_SIZE slots: the ghosts at this round with the
+   * closest record (never the current run), and bots in any slots left over. Each slot is equally
+   * likely. So with 1 ghost you meet it about 1 round in 6: repeats happen, just not every time.
+   * The previous round's ghost is left out, so the same opponent never comes twice in a row.
+   * Returns null for a bot.
    */
   pick(run: RunState): GhostOpponent | null {
     const key = String(run.round);
-    const faced = new Set(run.history.map((h) => h.ghost).filter(Boolean));
-    const cands = this.all().filter((r) => r.runId !== run.runId && !faced.has(r.runId) && r.rounds[key] && CHAMPIONS[r.championId]);
-    if (!cands.length) return null;
-    const weight = (r: GhostRun) => {
-      const s = r.rounds[key];
-      const recDiff = Math.abs(s.wins - run.wins) + 0.5 * Math.abs(s.lives - run.lives);
-      return 1 / (1 + recDiff);
-    };
     const rng = new Rng(hashSeed(run.seed, 'ghost', run.round, run.history.length));
-    const total = cands.reduce((s, r) => s + weight(r), 0);
-    let roll = rng.next() * (total + this.botWeight);
-    if (roll >= total) return null; // bot this round
-    let chosen = cands[cands.length - 1];
-    for (const r of cands) {
-      roll -= weight(r);
-      if (roll <= 0) { chosen = r; break; }
-    }
+    const recDiff = (r: GhostRun) => {
+      const s = r.rounds[key];
+      return Math.abs(s.wins - run.wins) + 0.5 * Math.abs(s.lives - run.lives);
+    };
+    const lastGhost = run.history[run.history.length - 1]?.ghost;
+    const pool = this.all()
+      .filter((r) => r.runId !== run.runId && r.runId !== lastGhost && r.rounds[key] && CHAMPIONS[r.championId])
+      .map((r) => ({ r, d: recDiff(r), tie: rng.next() }))
+      .sort((x, y) => x.d - y.d || x.tie - y.tie)
+      .slice(0, POOL_SIZE);
+    const slot = Math.floor(rng.next() * POOL_SIZE);
+    if (slot >= pool.length) return null; // a bot slot
+    const chosen = pool[slot].r;
     const snap = chosen.rounds[key];
     const { board, dropped } = restoreBoard(snap.board);
     if (!board.bags.length) return null;
