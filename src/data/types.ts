@@ -95,6 +95,8 @@ export interface ItemDef {
   nthHit?: { every: number; base: number; ad: number };
   /** Basic attacks deal this share of the enemy's current HP as bonus physical damage. */
   currentHpOnHit?: number;
+  /** Crushing Blow (War Hammer, Colossus Maul): at most once per `cooldown` s, a basic attack deals `maxHpPct` of YOUR max HP as bonus physical damage and stuns for `stun` s. Highest applies. */
+  crushingBlow?: { maxHpPct: number; stun: number; cooldown: number };
   /** Giant slayer: your physical damage +this share for every 100 max HP the enemy has above yours (up to +30%). */
   giantSlayer?: number;
   // ---- neighbour effects: each adjacent item of the right tag adds this to your champion ----

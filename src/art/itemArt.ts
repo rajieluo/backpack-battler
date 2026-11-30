@@ -243,7 +243,7 @@ export const ITEM_ART: Record<string, string> = {
     path('M40 70 Q60 26 100 20', 'none', `stroke="${HI}" stroke-width="7" stroke-linecap="round"`),
 
   // ---- 2x3 ----
-  war_hammer: // Rare, Brakka
+  war_hammer: // Rare, AD + HP + stun (neutral)
     rect(89, 92, 22, 198, wood, 8) + line('M89 236 L111 246 M89 252 L111 262 M89 268 L111 278', woodD, 4) +
     poly([100, 4, 114, 30, 86, 30], steel) +
     rect(14, 28, 172, 78, steelD, 12) + rect(14, 28, 30, 78, steel, 8) + rect(156, 28, 30, 78, steel, 8) +
@@ -403,6 +403,15 @@ export const ITEM_ART: Record<string, string> = {
     [[150, 50], [250, 150], [150, 250], [50, 150]].map(([x, y]) => poly([x, y - 16, x + 12, y, x, y + 16, x - 12, y], gold, 'stroke-width="3"')).join('') +
     spark(78, 70, 9) + spark(232, 238, 8) + spark(236, 70, 6) + spark(66, 226, 6) +
     path('M54 96 A110 110 0 0 1 96 50', 'none', `stroke="${HI}" stroke-width="7" stroke-linecap="round"`),
+
+  colossus_maul: // ['###','###','.#.','.#.']: huge two-faced maul, a ruby belt-buckle set in its head
+    rect(136, 150, 28, 244, wood, 8) + line('M136 300 L164 312 M136 322 L164 334 M136 344 L164 356 M136 366 L164 378', woodD, 4) +
+    rect(126, 376, 48, 18, steelD, 6) +
+    rect(10, 34, 280, 150, steelD, 18) + rect(10, 34, 64, 150, steel, 14) + rect(226, 34, 64, 150, steel, 14) +
+    rect(110, 22, 80, 174, leather, 10) + line('M118 22 V196 M182 22 V196', leatherD, 3, 'stroke-dasharray="8 7"') +
+    rect(116, 72, 68, 70, gold, 10) + heart(150, 106, 22, red) +
+    [[42, 60], [42, 158], [258, 60], [258, 158]].map(([x, y]) => circ(x, y, 8, steelD)).join('') +
+    rect(18, 44, 22, 16, HI, 5, NS),
 
   frostcore_aegis: // ['.#.','###','###']: ice shield, point up
     poly([150, 6, 196, 96, 288, 118, 278, 232, 150, 294, 22, 232, 12, 118, 104, 96], '#9ad8f5') +
