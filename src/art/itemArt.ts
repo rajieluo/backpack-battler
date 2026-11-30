@@ -58,13 +58,6 @@ export const ITEM_ART: Record<string, string> = {
     rect(16, 126, 68, 15, woodD, 6) + rect(41, 141, 18, 38, '#5b3720', 3) +
     line('M41 150 L59 156 M41 162 L59 168', '#8a5a36', 3) + circ(50, 184, 10, woodD),
 
-  leather_buckler: // drawn 2x2, refit to 1x2 below
-    circ(100, 100, 86, leather) + circ(100, 100, 74, '#b06c3c', NS) +
-    circ(100, 100, 77, 'none', `stroke="${cream}" stroke-width="4" stroke-dasharray="10 9"`) +
-    [0, 1, 2, 3].map((i) => circ(100 + Math.cos(i * Math.PI / 2 + 0.78) * 52, 100 + Math.sin(i * Math.PI / 2 + 0.78) * 52, 7, steelD)).join('') +
-    circ(100, 100, 27, steel) + circ(92, 91, 9, HI, NS) +
-    path('M40 64 Q60 34 100 28', 'none', `stroke="${HI}" stroke-width="8" stroke-linecap="round"`),
-
   health_potion: // 1x1, heals at low HP
     rect(39, 14, 22, 22, glass, 3) + rect(35, 7, 30, 12, wood, 4) +
     circ(50, 63, 31, glass) +
@@ -212,7 +205,7 @@ export const ITEM_ART: Record<string, string> = {
     line('M29 30 H82', 'rgba(255,255,255,0.3)', 4),
 
   // ---- 2x2 ----
-  iron_plate: // Common, armor (drawn 2x2, refit to 1x2 below)
+  iron_plate: // Common, armor
     path('M42 26 Q100 48 158 26 L178 68 Q160 92 162 122 Q150 172 100 186 Q50 172 38 122 Q40 92 22 68Z', steel) +
     path('M70 34 Q100 52 130 34 L126 56 Q100 66 74 56Z', steelD) +
     line('M100 60 V182', steelD, 4) +
@@ -458,11 +451,10 @@ export const ITEM_ART: Record<string, string> = {
 };
 
 /**
- * Basic components became 2 cells (Roger, Nov 30): 1x1 art is stretched to the 1x2 box and
- * 2x2 art is squeezed into it, until these get redrawn for their new size.
+ * Basic components became 2 cells (Roger, Nov 30): 1x1 art is stretched to the 1x2 box
+ * until these get redrawn for their new size.
  */
 for (const id of ['garnet_shard', 'primer_tome', 'agility_cloak', 'glimmer_mote']) ITEM_ART[id] = g('scale(1 1.9) translate(0 2.6)', ITEM_ART[id]);
-for (const id of ['leather_buckler', 'iron_plate']) ITEM_ART[id] = g('scale(0.5 0.95) translate(0 5)', ITEM_ART[id]);
 
 /** Bag art (atlas only; in game bags are drawn as leather slots). Same 100-units-per-cell layout. */
 export const BAG_ART: Record<string, string> = {

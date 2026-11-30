@@ -5,8 +5,8 @@ export const ITEMS: ItemDef[] = [
   // Neutral
   { kind: 'item', id: 'wooden_sword', name: 'Wooden Sword', rarity: 'Common', w: 1, h: 2, tags: ['Weapon'], icon: '🗡️',
     desc: '+8 attack damage.', stats: { ad: 8 } },
-  { kind: 'item', id: 'leather_buckler', name: 'Leather Buckler', rarity: 'Common', w: 1, h: 2, tags: ['Armor'], icon: '🛡️',
-    desc: '+22 armor (cuts physical damage).', stats: { armor: 22 } },
+  { kind: 'item', id: 'iron_plate', name: 'Iron Plate', rarity: 'Common', w: 2, h: 2, tags: ['Armor'], icon: '🔩',
+    desc: '+25 armor (cuts physical damage).', stats: { armor: 25 } },
   { kind: 'item', id: 'health_potion', name: 'Healing Draught', rarity: 'Common', w: 1, h: 1, tags: ['Potion'], icon: '🧪',
     desc: 'At 50% HP: heal 30 (once).', lowHpHeal: { threshold: 0.5, amount: 30 } },
   { kind: 'item', id: 'apple', name: 'Apple', rarity: 'Common', w: 1, h: 1, tags: ['Food'], icon: '🍎',
@@ -23,8 +23,6 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'ogre_sash', name: "Ogre's Sash", rarity: 'Rare', w: 1, h: 3, tags: ['Armor'], icon: '🎀',
     desc: '+70 max HP.', stats: { hp: 70 } },
   // Brakka's items
-  { kind: 'item', id: 'iron_plate', name: 'Iron Plate', rarity: 'Common', w: 1, h: 2, tags: ['Armor'], icon: '🔩',
-    desc: '+22 armor.', stats: { armor: 22 } },
   { kind: 'item', id: 'spiked_shield', name: 'Spiked Shield', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🌵',
     desc: '+25 armor. Thorns 5: attackers take 5 damage per basic attack.', stats: { armor: 25, thorns: 5 } },
   { kind: 'item', id: 'troll_hide', name: 'Troll Hide', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🧌', champion: 'brakka',
@@ -128,10 +126,10 @@ export const ITEMS: ItemDef[] = [
 
 export const RECIPES: { a: string; b: string; result: string }[] = [
   { a: 'iron_plate', b: 'spiked_shield', result: 'bramble_mail' },
-  { a: 'leather_buckler', b: 'troll_hide', result: 'giants_belt' },
+  { a: 'iron_plate', b: 'troll_hide', result: 'giants_belt' },
   { a: 'ga_sword', b: 'agility_cloak', result: 'boundless_edge' },
   { a: 'ga_sword', b: 'leech_fang', result: 'crimson_drinker' },
-  { a: 'ga_sword', b: 'leather_buckler', result: 'angels_bargain' },
+  { a: 'ga_sword', b: 'iron_plate', result: 'angels_bargain' },
   { a: 'ga_sword', b: 'recurve_bow', result: 'galeshot_longbow' },
   { a: 'big_staff', b: 'blasting_wand', result: 'wizards_overhat' },
   { a: 'big_staff', b: 'warded_bracer', result: 'stillstone_hourglass' },
@@ -143,7 +141,7 @@ export const RECIPES: { a: string; b: string; result: string }[] = [
   { a: 'big_staff', b: 'agility_cloak', result: 'boundless_orb' },
   { a: 'wraith_cowl', b: 'troll_hide', result: 'spirit_mantle' },
   { a: 'warding_cloak', b: 'null_mantle', result: 'natures_bulwark' },
-  { a: 'leather_buckler', b: 'glimmer_mote', result: 'frostcore_aegis' },
+  { a: 'iron_plate', b: 'glimmer_mote', result: 'frostcore_aegis' },
   { a: 'ogre_sash', b: 'garnet_shard', result: 'mountainheart' },
   { a: 'garnet_shard', b: 'wooden_sword', result: 'war_hammer' },
   { a: 'ogre_sash', b: 'war_hammer', result: 'colossus_maul' },

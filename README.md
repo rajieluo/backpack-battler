@@ -13,7 +13,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
   - **Arcane Lance** (Q, 40 mana, 5 s cooldown): a projectile, 14 + 25% AP magic damage.
   - **Repulse** (W, 30 mana, 6 s cooldown, range 140): a blast, 5 + 15% AP magic damage, 0.25 s stun, knocks the enemy away.
   - **Starfall** (R, at 8 s): 5 homing stars over 2 s, each 3 + 8% AP magic damage.
-  - Starts with Sparkcaster Wand and Leather Buckler. Shops only offer neutral items and your own champion's items. Bots play a random champion.
+  - Starts with Sparkcaster Wand and Iron Plate. Shops only offer neutral items and your own champion's items. Bots play a random champion.
   - `npx vite-node scripts/matchups.ts` prints Lyra vs Brakka win rates and fight lengths by round.
 - **Pebble, the Rising Mountain**, the growing juggernaut: starts as the smallest ball (radius 22) and grows all fight. 82 HP +5/round. Starts with Wooden Sword + Seedstone in a 4x2 Small Rucksack. Growth cap: 4 stacks in round 1, +1 every 2 rounds, up to 10.
   - **Growth** (passive): +1 stack per skill, +3 per ultimate, up to 10. Each stack: 10% bigger, +3.5% max HP (healed), +4% AD, 2% slower. Bigger Pebble is pushed back less.
@@ -31,13 +31,13 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
 | --- | --- | --- | --- |
 | G.A. Sword | Nimble Cloak | Boundless Edge (crits deal 2.5x) | Infinity Edge |
 | G.A. Sword | Leech Fang | Crimson Drinker (lifesteal, overheal shield) | Bloodthirster |
-| G.A. Sword | Leather Buckler | Angel's Bargain (revive once) | Guardian Angel |
+| G.A. Sword | Iron Plate | Angel's Bargain (revive once) | Guardian Angel |
 | G.A. Sword | Hornbow | Galeshot Longbow (attack speed ramps each attack) | Yun Tal Wildarrows |
 | Unnecessarily Big Staff | Sparkcaster Wand | Wizard's Overhat (+35% magic damage) | Rabadon's Deathcap |
 | Unnecessarily Big Staff | Warded Bracer | Stillstone Hourglass (invulnerable at low HP) | Zhonya's Hourglass |
 | Unnecessarily Big Staff | Dark Shard | Gloomfire Staff (+60% magic damage below 50% HP) | Shadowflame |
 | Iron Plate | Spiked Shield | Thornweave Mail | |
-| Leather Buckler | Troll Hide | Titan's Girdle | |
+| Iron Plate | Troll Hide | Titan's Girdle | |
 | Wraith Cowl | Troll Hide | Spirit Mantle (MR, HP, regen) | Spirit Visage |
 | Warding Cloak | Null Mantle | Nature's Bulwark (big MR, some armor) | Force of Nature |
 | Garnet Shard | Wooden Sword | War Hammer (AD, HP, stun at most once per second) | |

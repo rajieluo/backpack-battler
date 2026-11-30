@@ -62,5 +62,5 @@ export * from './champions';
 export * from './shapes';
 
 /** Item ids that were merged into another item: old saves and ghost builds are mapped on load. */
-export const RENAMED_IDS: Record<string, string> = { seedstone: 'garnet_shard' };
+export const RENAMED_IDS: Record<string, string> = { seedstone: 'garnet_shard', leather_buckler: 'iron_plate' };
 export const migrateId = (id: string) => RENAMED_IDS[id] ?? id;

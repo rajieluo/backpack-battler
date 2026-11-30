@@ -33,7 +33,7 @@ if (process.env.SKIP_ITEMS) process.exit(0);
 console.log('\n== Item value at round 7: win-rate gain from adding the item, vs a stronger bot (130% gold) ==');
 console.log('Neighbour-based items are scored with 3/4 of their best-case neighbours in place (in both runs).');
 const round = Number(process.env.ITEM_ROUND ?? 7);
-const NEIGHBOUR: Record<string, string> = { weapon: 'wooden_sword', magic: 'blasting_wand', armor: 'leather_buckler' };
+const NEIGHBOUR: Record<string, string> = { weapon: 'wooden_sword', magic: 'blasting_wand', armor: 'iron_plate' };
 // The sim only reads coordinates, so test items go in a spare area far from the real board.
 const OX = 40, OY = 40;
 function cluster(id: string | null, needs: string | undefined, k: number, uid0: number): Placed[] {
