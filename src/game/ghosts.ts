@@ -198,22 +198,30 @@ export class GhostPool {
   }
 
   /**
-   * Picks a ghost for this round, or null when none exists (the caller falls back to a bot).
-   * Never the current run. Prefers a ghost with a similar record and one not faced yet this run.
+   * Weight of "fight a bot instead" when picking, next to ghosts that weigh up to 1 each.
+   * With one fresh ghost for a round it's about a coin flip; as the pool grows, bots fade out.
+   */
+  botWeight = 1;
+
+  /**
+   * Picks a ghost for this round, or null for a bot (none exists, or the bot share won the roll).
+   * Never the current run, and never a run already faced this run, so a small pool doesn't
+   * hand out the same opponent round after round. Prefers a ghost with a similar record.
    */
   pick(run: RunState): GhostOpponent | null {
     const key = String(run.round);
     const faced = new Set(run.history.map((h) => h.ghost).filter(Boolean));
-    const cands = this.all().filter((r) => r.runId !== run.runId && r.rounds[key] && CHAMPIONS[r.championId]);
+    const cands = this.all().filter((r) => r.runId !== run.runId && !faced.has(r.runId) && r.rounds[key] && CHAMPIONS[r.championId]);
     if (!cands.length) return null;
     const weight = (r: GhostRun) => {
       const s = r.rounds[key];
       const recDiff = Math.abs(s.wins - run.wins) + 0.5 * Math.abs(s.lives - run.lives);
-      return (1 / (1 + recDiff)) * (faced.has(r.runId) ? 0.25 : 1);
+      return 1 / (1 + recDiff);
     };
     const rng = new Rng(hashSeed(run.seed, 'ghost', run.round, run.history.length));
     const total = cands.reduce((s, r) => s + weight(r), 0);
-    let roll = rng.next() * total;
+    let roll = rng.next() * (total + this.botWeight);
+    if (roll >= total) return null; // bot this round
     let chosen = cands[cands.length - 1];
     for (const r of cands) {
       roll -= weight(r);
