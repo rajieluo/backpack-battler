@@ -31,7 +31,7 @@ describe('Pebble (growing juggernaut)', () => {
     expect(end.size[1]).toBe(first.size[1]);
   });
 
-  it('Landslide charges from mana spent, adds 3 stacks and heals', () => {
+  it('Landslide charges from mana spent, adds its stacks and heals', () => {
     let found = false;
     for (let s = 0; s < 20 && !found; s++) {
       const r = simulate(pebble(s, 10), brakka(s + 50, 10), s);
@@ -45,7 +45,8 @@ describe('Pebble (growing juggernaut)', () => {
       // Stacks are capped by the round (round 10 here), not only by maxStacks.
       const g = PEBBLE.growth!;
       const cap = Math.min(g.maxStacks, Math.floor(g.capStart + g.capPerRound * (10 - 1)));
-      expect(at.stacks).toBe(Math.min(cap, prev + 3));
+      const add = PEBBLE.ult.kind === 'grow' ? PEBBLE.ult.stacks : 0;
+      expect(at.stacks).toBe(Math.min(cap, prev + add));
       found = true;
     }
     expect(found).toBe(true);
