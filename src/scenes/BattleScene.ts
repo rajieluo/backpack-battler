@@ -31,6 +31,11 @@ interface SkillTiles {
   y: number;
 }
 
+/** Ability tiles under the arena: slot 0 Q, 1 W, 2 R (ultimate), 3 basic attack (first in the row). */
+const ATTACK = 3;
+const tileX = (slot: number) => (slot === ATTACK ? 150 : 250 + slot * 100);
+const TILE_W = 80;
+
 export class BattleScene extends Phaser.Scene {
   private elapsed = 0;
   private speed = 1;
@@ -61,6 +66,11 @@ export class BattleScene extends Phaser.Scene {
   private wpnG!: Phaser.GameObjects.Graphics;
   /** Last snapshot checked for wall and ball-to-ball bounces (sound only). */
   private bounceSnap = 0;
+  /** The one ability whose range is shown on the arena (tap its tile; tap it again or anywhere else to hide). */
+  private rangeSel?: { side: Side; slot: number };
+  private rangeG!: Phaser.GameObjects.Graphics;
+  private rangeLabel!: Phaser.GameObjects.Text;
+  private infoBtn!: Phaser.GameObjects.Container;
 
   constructor() {
     super('battle');
@@ -79,6 +89,7 @@ export class BattleScene extends Phaser.Scene {
     this.tauntEnd = [-1, -1];
     this.chain = undefined;
     this.bounceSnap = 0;
+    this.rangeSel = undefined;
     this.events.once('shutdown', () => voice.stop());
     const ids = battle.champions ?? [run.championId, 'brakka'];
     this.champs = [CHAMPIONS[ids[0]] ?? CHAMPIONS.brakka, CHAMPIONS[ids[1]] ?? CHAMPIONS.brakka];
@@ -92,6 +103,8 @@ export class BattleScene extends Phaser.Scene {
     this.bars = [this.makeBars('You', 150, 0), this.makeBars(battle.enemyName, 64, 1)];
     this.drawArena();
     this.rockG = this.add.graphics().setDepth(3);
+    this.rangeG = this.add.graphics().setDepth(4);
+    this.rangeLabel = text(this, 0, 0, '', 18, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 5, align: 'center' }).setOrigin(0.5).setDepth(16).setVisible(false);
     this.wpnG = this.add.graphics().setDepth(9);
     this.balls = [0, 1].map((s) => this.makeBall(s as Side));
     this.projG = this.add.graphics().setDepth(15);
@@ -99,6 +112,7 @@ export class BattleScene extends Phaser.Scene {
     const clip = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(AX, AY, ARENA.w * AS, ARENA.h * AS);
     const mask = clip.createGeometryMask();
     this.balls.forEach((b) => b.setMask(mask));
+    this.rangeG.setMask(mask);
     this.tiles = [this.makeTiles('You', 930, 0), this.makeTiles(battle.enemyName, 1032, 1)];
 
     this.speedBtn = button(this, 150, H - 56, 200, 70, `Speed ${this.speed}x`, () => {
@@ -107,6 +121,11 @@ export class BattleScene extends Phaser.Scene {
     }, { size: 24 });
     button(this, W - 150, H - 56, 200, 70, 'Skip ⏭', () => this.finish(), { size: 24 });
     soundButton(this, W / 2, H - 56, 80, 70);
+    this.infoBtn = this.makeInfoButton();
+    // Tapping anywhere other than an ability tile (or the Details button) hides the range.
+    this.input.on('pointerup', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (!over.some((o) => o.getData('keepRange'))) this.selectRange(undefined);
+    });
     this.drawState();
   }
 
@@ -164,19 +183,14 @@ export class BattleScene extends Phaser.Scene {
     return this.ballParts[side]?.r || this.champs[side].body.radius;
   }
 
-  /** Draw a ball at body radius `radius` (arena units): body, icon and attack-reach aura. */
+  /** Draw a ball at body radius `radius` (arena units): body and icon. */
   private sizeBall(side: Side, radius: number) {
     const parts = this.ballParts[side];
     if (Math.abs(parts.r - radius) < 0.05) return;
     parts.r = radius;
-    const champ = this.champs[side];
     const r = radius * AS;
+    // No always-on reach ring: tap an ability tile to see its range (drawRange).
     parts.aura.clear();
-    // No reach ring for an orbiting weapon: the sword itself shows how far it reaches.
-    if (!champ.auto?.orbit) {
-      parts.aura.fillStyle(SIDE_COLOR[side], 0.08).fillCircle(0, 0, r + champ.body.attackRange * AS);
-      parts.aura.lineStyle(2, SIDE_COLOR[side], 0.35).strokeCircle(0, 0, r + champ.body.attackRange * AS);
-    }
     parts.body.clear();
     parts.body.fillStyle(0x15121f, 1).fillCircle(0, 0, r);
     parts.body.lineStyle(5, SIDE_COLOR[side], 1).strokeCircle(0, 0, r);
@@ -184,18 +198,27 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private makeTiles(name: string, y: number, side: Side): SkillTiles {
-    if (side === 0) text(this, 40, y + 58, 'tap a skill\nfor details', 12, '#6b6585');
+    if (side === 0) text(this, 40, y + 58, 'tap to see\nits range', 12, '#6b6585');
     text(this, 40, y + 30, name.length > 9 ? name.slice(0, 9) : name, 18, hex(SIDE_COLOR[side]), { fontStyle: 'bold' }).setOrigin(0, 0.5);
     const labels = ['Q', 'W', 'R'];
     const champ = this.champs[side];
     const icons = [SKILL_ICON[champ.skills[0].fx], SKILL_ICON[champ.skills[1].fx], champ.ult.icon];
     const g = this.add.graphics();
+    const tap = (slot: number) => () => {
+      const cur = this.rangeSel;
+      this.selectRange(cur && cur.side === side && cur.slot === slot ? undefined : { side, slot });
+    };
+    // Basic attack tile, first in the row.
+    const ax = tileX(ATTACK);
+    text(this, ax + 40, y + 30, champ.auto?.orbit ? '🗡️' : champ.auto?.projectile ? '🎯' : '⚔️', 30).setOrigin(0.5);
+    text(this, ax + 40, y + 74, 'Attack', 13, '#a59fc0').setOrigin(0.5);
+    this.add.zone(ax - 8, y - 6, 96, 96).setOrigin(0).setData('keepRange', true).setInteractive({ useHandCursor: true }).on('pointerup', tap(ATTACK));
     const cdText = [0, 1, 2].map((i) => {
-      const x = 200 + i * 120;
+      const x = tileX(i);
       text(this, x + 40, y + 30, icons[i], 34).setOrigin(0.5);
       text(this, x + 40, y + 74, i < 2 ? `${labels[i]} · ${champ.skills[i].cost}💧` : ultTrigger(champ), 13, '#a59fc0').setOrigin(0.5);
       text(this, x + 40, y + 90, scalingTag(champ, i), 12, '#fde68a').setOrigin(0.5);
-      this.add.zone(x - 10, y - 6, 100, 96).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.showSkill(side, i));
+      this.add.zone(x - 8, y - 6, 96, 96).setOrigin(0).setData('keepRange', true).setInteractive({ useHandCursor: true }).on('pointerup', tap(i));
       return text(this, x + 40, y + 30, '', 30, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setDepth(5);
     }) as SkillTiles['cdText'];
     return { g, cdText, y };
@@ -250,8 +273,10 @@ export class BattleScene extends Phaser.Scene {
 
       const t = this.tiles[side];
       t.g.clear();
+      t.g.fillStyle(0x2a2440, 1).fillRoundedRect(tileX(ATTACK), t.y, TILE_W, 60, 10);
+      t.g.lineStyle(2, SIDE_COLOR[side], 1).strokeRoundedRect(tileX(ATTACK), t.y, TILE_W, 60, 10);
       [0, 1, 2].forEach((i) => {
-        const x = 200 + i * 120;
+        const x = tileX(i);
         const cd = i < 2 ? s.cd[side][i] : 0;
         const off = i < 2 && cd > 0;
         t.g.fillStyle(off ? 0x1b1828 : 0x2a2440, 1).fillRoundedRect(x, t.y, 80, 60, 10);
@@ -265,7 +290,10 @@ export class BattleScene extends Phaser.Scene {
         t.g.lineStyle(2, off ? 0x3d3560 : i === 2 ? 0xc8a24a : SIDE_COLOR[side], 1).strokeRoundedRect(x, t.y, 80, 60, 10);
         t.cdText[i].setText(i < 2 ? (cd > 0 ? String(Math.ceil(cd)) : '') : this.ultCount[side] ? `×${this.ultCount[side]}` : '');
       });
+      const sel = this.rangeSel;
+      if (sel?.side === side) t.g.lineStyle(4, 0xffffff, 1).strokeRoundedRect(tileX(sel.slot) - 4, t.y - 4, TILE_W + 8, 68, 12);
     }
+    this.drawRange(pos);
     this.drawChain(pos);
     this.drawWeapons(pos, wpn);
     this.clock.setText(`${s.t.toFixed(1)}s`);
@@ -754,6 +782,71 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Skill popup during the fight; pauses until closed. */
+  /** Show one ability's range (or none). Only one is shown at a time. */
+  private selectRange(sel: { side: Side; slot: number } | undefined) {
+    this.rangeSel = sel;
+    if (sel) {
+      const champ = this.champs[sel.side];
+      const name = sel.slot === ATTACK ? 'Basic attack' : sel.slot < 2 ? champ.skills[sel.slot].name : champ.ult.name;
+      this.infoBtn.setY(this.tiles[sel.side].y + 30).setVisible(sel.slot !== ATTACK);
+      this.rangeLabel.setText(name);
+    } else this.infoBtn.setVisible(false);
+    this.rangeLabel.setVisible(!!sel);
+    if (this.bars.length) this.drawState();
+  }
+
+  /** Reach from the edge of the ball (arena units), or null when it reaches anywhere in the arena. */
+  private reach(side: Side, slot: number): number | null {
+    const champ = this.champs[side];
+    if (slot === ATTACK) return champ.auto?.orbit ? champ.auto.orbit.length : champ.body.attackRange;
+    if (slot < 2) return champ.skills[slot].range;
+    return champ.ult.kind === 'grow' ? champ.ult.range : null;
+  }
+
+  /** Draw the selected ability's range around its champion, following the ball. */
+  private drawRange(pos: [number, number][]) {
+    const g = this.rangeG;
+    g.clear();
+    const sel = this.rangeSel;
+    if (!sel) return;
+    const col = SIDE_COLOR[sel.side];
+    const reach = this.reach(sel.side, sel.slot);
+    const c = this.screen(pos[sel.side]);
+    const name = this.rangeLabel.text.split('\n')[0];
+    if (reach == null) {
+      // Ultimates that fire from anywhere: tint the whole arena.
+      g.fillStyle(col, 0.12).fillRect(AX, AY, ARENA.w * AS, ARENA.h * AS);
+      g.lineStyle(4, col, 0.8).strokeRect(AX + 2, AY + 2, ARENA.w * AS - 4, ARENA.h * AS - 4);
+      this.rangeLabel.setText(`${name}\nreaches the whole arena`).setPosition(AX + (ARENA.w * AS) / 2, AY + 30);
+      return;
+    }
+    const R = (this.rad(sel.side) + reach) * AS;
+    g.fillStyle(col, 0.16).fillCircle(c.x, c.y, R);
+    g.lineStyle(3, 0xffffff, 0.9).strokeCircle(c.x, c.y, R);
+    g.lineStyle(2, col, 1).strokeCircle(c.x, c.y, R + 3);
+    // Keep the label inside the arena: above the ring, or below it near the top wall.
+    const above = c.y - R - 16 > AY + 14;
+    const ly = Phaser.Math.Clamp(above ? c.y - R - 16 : c.y + R + 16, AY + 22, AY + ARENA.h * AS - 22);
+    const lx = Phaser.Math.Clamp(c.x, AX + 90, AX + ARENA.w * AS - 90);
+    this.rangeLabel.setText(`${name}\nrange ${reach}`).setPosition(lx, ly);
+  }
+
+  /** "Details" button beside the selected ability's row: opens the full skill card. */
+  private makeInfoButton() {
+    const x = tileX(2) + TILE_W + 16 + 50;
+    const c = this.add.container(x, 0).setDepth(6).setVisible(false);
+    const g = this.add.graphics();
+    g.fillStyle(0x2a2440, 1).fillRoundedRect(-50, -30, 100, 60, 12);
+    g.lineStyle(2, 0xc8a24a, 1).strokeRoundedRect(-50, -30, 100, 60, 12);
+    const zone = this.add.zone(-56, -40, 112, 80).setOrigin(0).setData('keepRange', true).setInteractive({ useHandCursor: true });
+    zone.on('pointerup', () => {
+      const sel = this.rangeSel;
+      if (sel && sel.slot !== ATTACK) this.showSkill(sel.side, sel.slot);
+    });
+    c.add([g, text(this, 0, 0, 'ⓘ Details', 17, '#fde68a', { fontStyle: 'bold' }).setOrigin(0.5), zone]);
+    return c;
+  }
+
   private showSkill(side: Side, slot: number) {
     if (this.done) return;
     this.peek?.destroy();
