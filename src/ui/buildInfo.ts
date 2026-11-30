@@ -11,10 +11,10 @@ export function buildSummary(champId: string): string {
   return `${r.stats.map((s) => REC_STAT[s.stat].name).join(' · ')} · ${ITEM_BY_ID[r.item]?.name ?? r.item}`;
 }
 
-/** Whether `itemId` is the signature item recommended for this champion. */
+/** Whether `itemId` is the item recommended for this champion. */
 export const isRecommendedItem = (champId: string, itemId: string) => RECOMMENDED[champId]?.item === itemId;
 
-/** Popup with a champion's recommended stats and signature item. Tap anywhere to close. */
+/** Popup with a champion's recommended stats and item. Tap anywhere to close. */
 export function showBuildInfo(scene: Phaser.Scene, champ: ChampionDef, depth = 70): Phaser.GameObjects.Container | null {
   const rec = RECOMMENDED[champ.id];
   if (!rec) return null;
@@ -48,7 +48,7 @@ export function showBuildInfo(scene: Phaser.Scene, champ: ChampionDef, depth = 7
 
   y += 14;
   const def = ITEM_BY_ID[rec.item];
-  body.add(text(scene, PX + 28, y, 'Signature item', 17, '#f3efe0', { fontStyle: 'bold' }));
+  body.add(text(scene, PX + 28, y, 'Recommended item', 17, '#f3efe0', { fontStyle: 'bold' }));
   y += 32;
   const box = 112;
   const shape = drawShapeFit(scene, def.id, box, box, 36);
