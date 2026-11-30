@@ -172,8 +172,11 @@ export class BattleScene extends Phaser.Scene {
     const champ = this.champs[side];
     const r = radius * AS;
     parts.aura.clear();
-    parts.aura.fillStyle(SIDE_COLOR[side], 0.08).fillCircle(0, 0, r + champ.body.attackRange * AS);
-    parts.aura.lineStyle(2, SIDE_COLOR[side], 0.35).strokeCircle(0, 0, r + champ.body.attackRange * AS);
+    // No reach ring for an orbiting weapon: the sword itself shows how far it reaches.
+    if (!champ.auto?.orbit) {
+      parts.aura.fillStyle(SIDE_COLOR[side], 0.08).fillCircle(0, 0, r + champ.body.attackRange * AS);
+      parts.aura.lineStyle(2, SIDE_COLOR[side], 0.35).strokeCircle(0, 0, r + champ.body.attackRange * AS);
+    }
     parts.body.clear();
     parts.body.fillStyle(0x15121f, 1).fillCircle(0, 0, r);
     parts.body.lineStyle(5, SIDE_COLOR[side], 1).strokeCircle(0, 0, r);
@@ -315,7 +318,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Orbiting weapon: a war hammer on a long haft circling the ball, with a faint trail behind its head. */
+  /** Orbiting weapon: a long sword circling the ball, with a faint trail behind the blade. */
   private drawWeapons(pos: [number, number][], wpn: (number | null)[]) {
     const g = this.wpnG;
     g.clear();
@@ -326,29 +329,28 @@ export class BattleScene extends Phaser.Scene {
       const c = this.screen(pos[side]);
       const r = this.rad(side) * AS;
       const tip = r + orbit.length * AS;
-      const at = (a: number, d: number) => ({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d });
-      // Trail: the arc the head just swept, fading out behind it.
-      for (let i = 1; i <= 6; i++) {
-        const a0 = ang - i * 0.12, a1 = ang - (i - 1) * 0.12;
-        g.lineStyle(14, SIDE_COLOR[side], 0.22 * (1 - i / 7));
-        g.beginPath().arc(c.x, c.y, tip - 10, a0, a1).strokePath();
-      }
-      // Haft from under the ball out to the head.
-      const h0 = at(ang, r * 0.6), h1 = at(ang, tip - 6);
-      g.lineStyle(10, 0x3b2414, 1).lineBetween(h0.x, h0.y, h1.x, h1.y);
-      g.lineStyle(5, 0x8b5a2b, 1).lineBetween(h0.x, h0.y, h1.x, h1.y);
-      // Hammer head: a block across the haft at the tip.
+      const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
       const ux = Math.cos(ang), uy = Math.sin(ang), px = -uy, py = ux;
-      const hc = at(ang, tip - 14), hl = 22, hw = 14;
-      const pts = [
-        new Phaser.Math.Vector2(hc.x + px * hl + ux * hw, hc.y + py * hl + uy * hw),
-        new Phaser.Math.Vector2(hc.x - px * hl + ux * hw, hc.y - py * hl + uy * hw),
-        new Phaser.Math.Vector2(hc.x - px * hl - ux * hw, hc.y - py * hl - uy * hw),
-        new Phaser.Math.Vector2(hc.x + px * hl - ux * hw, hc.y + py * hl - uy * hw),
-      ];
-      g.fillStyle(0x9ca3af, 1).fillPoints(pts, true);
-      g.lineStyle(3, 0x1f2937, 1).strokePoints(pts, true, true);
-      g.fillStyle(SIDE_COLOR[side], 1).fillCircle(hc.x, hc.y, 4);
+      const at = (d: number, w = 0) => V(c.x + ux * d + px * w, c.y + uy * d + py * w);
+      // Trail: a fading wedge over the arc the blade just swept.
+      for (let i = 1; i <= 5; i++) {
+        const a0 = ang - i * 0.09, a1 = ang - (i - 1) * 0.09;
+        g.fillStyle(SIDE_COLOR[side], 0.16 * (1 - i / 6));
+        g.slice(c.x, c.y, tip, a0, a1, false).fillPath();
+      }
+      // Grip from under the ball, crossguard just past the edge, then the blade out to the point.
+      const guard = r + 6, w = 7;
+      g.lineStyle(8, 0x3b2414, 1).lineBetween(c.x + ux * r * 0.5, c.y + uy * r * 0.5, c.x + ux * guard, c.y + uy * guard);
+      const blade = [at(guard, w), at(tip - 16, w), at(tip, 0), at(tip - 16, -w), at(guard, -w)];
+      g.fillStyle(0xd1d5db, 1).fillPoints(blade, true);
+      g.lineStyle(2, 0x374151, 1).strokePoints(blade, true, true);
+      // Fuller: a darker groove down the middle of the blade.
+      const f0 = at(guard + 6), f1 = at(tip - 22);
+      g.lineStyle(2, 0x9ca3af, 1).lineBetween(f0.x, f0.y, f1.x, f1.y);
+      // Crossguard in the owner's colour.
+      const g0 = at(guard, 16), g1 = at(guard, -16);
+      g.lineStyle(7, 0x1f2937, 1).lineBetween(g0.x, g0.y, g1.x, g1.y);
+      g.lineStyle(4, SIDE_COLOR[side], 1).lineBetween(g0.x, g0.y, g1.x, g1.y);
     }
   }
 
