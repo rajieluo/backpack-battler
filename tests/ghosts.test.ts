@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GhostPool, restoreBoard, type GhostRun } from '../src/game/ghosts';
+import { GhostPool, GAME_BUILD, restoreBoard, type GhostRun } from '../src/game/ghosts';
 import { applyResult, fight, newRun } from '../src/game/run';
 import { canPlaceItem } from '../src/game/grid';
 
@@ -10,6 +10,15 @@ const ghostOf = (r: ReturnType<typeof newRun>, round: number, extra: Partial<Gho
 });
 
 describe('ghosts (async PvP)', () => {
+  it('ignores runs recorded before the pool was reset (old item sizes)', async () => {
+    const run = newRun(3);
+    const old = { ...ghostOf(run, 1), build: '2026-11-30' };
+    const cur = { ...ghostOf(run, 1), build: GAME_BUILD };
+    const pool = new GhostPool();
+    await pool.use({ kind: 'memory', load: async () => [old, cur], save: async () => {} });
+    expect(pool.all().map((r) => r.runId)).toEqual([cur.runId]);
+  });
+
   it('records the board every round for the whole run', () => {
     const pool = new GhostPool();
     const run = newRun(42);

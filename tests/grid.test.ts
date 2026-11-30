@@ -12,10 +12,10 @@ describe('grid', () => {
   it('items must sit on bag cells without overlapping', () => {
     const b = base();
     expect(canPlaceItem(b, { defId: 'iron_plate', x: 2, y: 1, rot: 0 })).toBe(true);
-    expect(canPlaceItem(b, { defId: 'iron_plate', x: 5, y: 1, rot: 0 })).toBe(false); // hangs off the bag
+    expect(canPlaceItem(b, { defId: 'iron_plate', x: 6, y: 1, rot: 0 })).toBe(false); // off the bag
     b.items.push({ uid: 2, defId: 'iron_plate', x: 2, y: 1, rot: 0 });
-    expect(canPlaceItem(b, { defId: 'apple', x: 3, y: 2, rot: 0 })).toBe(false); // overlap
-    expect(canPlaceItem(b, { defId: 'apple', x: 4, y: 2, rot: 0 })).toBe(true);
+    expect(canPlaceItem(b, { defId: 'apple', x: 2, y: 2, rot: 0 })).toBe(false); // overlap
+    expect(canPlaceItem(b, { defId: 'apple', x: 3, y: 2, rot: 0 })).toBe(true);
   });
 
   it('bags must touch the backpack and not overlap it', () => {
@@ -30,7 +30,7 @@ describe('grid', () => {
   it('adjacent recipe items merge into the result', () => {
     const b = base();
     b.items.push({ uid: 2, defId: 'iron_plate', x: 2, y: 1, rot: 0 });
-    b.items.push({ uid: 3, defId: 'spiked_shield', x: 4, y: 1, rot: 0 });
+    b.items.push({ uid: 3, defId: 'spiked_shield', x: 3, y: 1, rot: 0 });
     expect(pendingMerges(b)).toHaveLength(1);
     let uid = 10;
     const { merged, toStorage } = applyMerges(b, () => uid++);

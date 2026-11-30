@@ -11,7 +11,7 @@ describe('haste and the magic item tree', () => {
   it('haste follows the League formula and adds up across items', () => {
     expect(hasteMult(0)).toBe(1);
     expect(hasteMult(100)).toBe(0.5);
-    expect(computeStats('lyra', 1, board(['glimmer_mote', 'torn_chapter'])).haste).toBe(25);
+    expect(computeStats('lyra', 1, board(['glimmer_mote', 'torn_chapter'])).haste).toBe(27);
   });
 
   it('haste shortens skill cooldowns in the fight', () => {
