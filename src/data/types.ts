@@ -257,7 +257,7 @@ export interface GrowthDef {
 }
 
 /**
- * Orbiting weapon (Brakka): instead of swinging on a timer, the weapon circles the champion and hits the enemy
+ * Orbiting weapon (Brakka's sword, Pebble's boulder): instead of swinging on a timer, the weapon circles the champion and hits the enemy
  * whenever it sweeps over it, at most once per pass. Attack speed scales the spin.
  */
 export interface OrbitDef {
@@ -265,6 +265,8 @@ export interface OrbitDef {
   length: number;
   /** Turns per second at 1.0 attack speed (bonus attack speed adds to that multiplier, like the swing timer). */
   revs: number;
+  /** How it is drawn: a long sword (default, Brakka) or a boulder on a chain (Pebble; grows with Growth). */
+  look?: 'sword' | 'boulder';
 }
 
 export interface ChampionDef {

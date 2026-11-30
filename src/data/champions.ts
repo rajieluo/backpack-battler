@@ -104,7 +104,7 @@ export const PEBBLE: ChampionDef = {
   attackSpeed: 0.7,
   body: { radius: 22, speed: 290, attackRange: 120, chase: 0 },
   icon: '🪨',
-  passive: 'Growth: each skill cast adds 1 Growth stack, and each ultimate adds 3 (up to 10). Every stack makes Pebble 10% bigger, gives 3.5% more max HP (and heals it) and 4% more AD, and slows Pebble by 2%. Stacks last for the whole fight.',
+  passive: 'Growth: each skill cast adds 1 Growth stack, and each ultimate adds 3 (up to 10). Every stack makes Pebble 10% bigger, gives 3.5% more max HP (and heals it) and 4% more AD, and slows Pebble by 2%. Stacks last for the whole fight. Basic attack: a boulder on a chain swings around Pebble and hits the enemy each time it sweeps over them. Attack speed makes it spin faster, and the boulder grows with Pebble.',
   ultimate: 'Landslide: charges as you spend mana on skills and land basic attacks. Each time it fills, gain 3 Growth stacks, heal 10% of max HP and slam the ground for 4 + 5% max HP physical damage if the enemy is close.',
   armorMult: 1,
   baseArmor: 10,
@@ -135,7 +135,8 @@ export const PEBBLE: ChampionDef = {
   ],
   ult: { kind: 'grow', name: 'Landslide', icon: '⛰️', charge: 70, chargePerAuto: 6, stacks: 3, healPct: 0.1, range: 160, damage: { base: 4, maxHp: 0.05 } },
   startBag: 'rucksack',
-  starter: ['wooden_sword', 'garnet_shard'],
+  starter: ['garnet_shard', 'apple'],
+  auto: { orbit: { length: 120, revs: 1.3, look: 'boulder' } },
 };
 
 export const WREN: ChampionDef = {

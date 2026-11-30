@@ -57,7 +57,7 @@ export class BattleScene extends Phaser.Scene {
   private projG!: Phaser.GameObjects.Graphics;
   /** Stonewall boulders (Pebble), drawn from the snapshots under the balls. */
   private rockG!: Phaser.GameObjects.Graphics;
-  /** Orbiting weapons (Brakka's basic attack), drawn just under the balls. */
+  /** Orbiting weapons (Brakka's sword, Pebble's boulder), drawn just under the balls. */
   private wpnG!: Phaser.GameObjects.Graphics;
   /** Last snapshot checked for wall and ball-to-ball bounces (sound only). */
   private bounceSnap = 0;
@@ -172,7 +172,7 @@ export class BattleScene extends Phaser.Scene {
     const champ = this.champs[side];
     const r = radius * AS;
     parts.aura.clear();
-    // No reach ring for an orbiting weapon: the sword itself shows how far it reaches.
+    // No reach ring for an orbiting weapon: the sword or boulder itself shows how far it reaches.
     if (!champ.auto?.orbit) {
       parts.aura.fillStyle(SIDE_COLOR[side], 0.08).fillCircle(0, 0, r + champ.body.attackRange * AS);
       parts.aura.lineStyle(2, SIDE_COLOR[side], 0.35).strokeCircle(0, 0, r + champ.body.attackRange * AS);
@@ -318,7 +318,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Orbiting weapon: a long sword circling the ball, with a faint trail behind the blade. */
+  /** Orbiting weapons: Brakka's long sword (with a faint trail behind the blade) or Pebble's boulder on a chain. */
   private drawWeapons(pos: [number, number][], wpn: (number | null)[]) {
     const g = this.wpnG;
     g.clear();
@@ -329,6 +329,10 @@ export class BattleScene extends Phaser.Scene {
       const c = this.screen(pos[side]);
       const r = this.rad(side) * AS;
       const tip = r + orbit.length * AS;
+      if (orbit.look === 'boulder') {
+        this.drawBoulderFlail(g, side, c, r, tip, ang);
+        continue;
+      }
       const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
       const ux = Math.cos(ang), uy = Math.sin(ang), px = -uy, py = ux;
       const at = (d: number, w = 0) => V(c.x + ux * d + px * w, c.y + uy * d + py * w);
@@ -352,6 +356,39 @@ export class BattleScene extends Phaser.Scene {
       g.lineStyle(7, 0x1f2937, 1).lineBetween(g0.x, g0.y, g1.x, g1.y);
       g.lineStyle(4, SIDE_COLOR[side], 1).lineBetween(g0.x, g0.y, g1.x, g1.y);
     }
+  }
+
+  /**
+   * Pebble's basic attack: a boulder on a chain, its far edge at the reach `tip`. The boulder scales with the body,
+   * so it grows with Growth like the Stonewall boulders do. It rolls as it swings and leaves a dusty trail.
+   */
+  private drawBoulderFlail(g: Phaser.GameObjects.Graphics, side: Side, c: { x: number; y: number }, r: number, tip: number, ang: number) {
+    const R = Math.max(9, r * 0.55);
+    const d = tip - R;
+    const ux = Math.cos(ang), uy = Math.sin(ang);
+    const bx = c.x + ux * d, by = c.y + uy * d;
+    // Trail: fading dust puffs over the arc the boulder just swept.
+    for (let i = 1; i <= 5; i++) {
+      const a = ang - i * 0.11;
+      g.fillStyle(SIDE_COLOR[side], 0.18 * (1 - i / 6)).fillCircle(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, R * (1 - i * 0.1));
+    }
+    // Chain: dark links from the body's edge to the boulder.
+    g.lineStyle(4, 0x2a221b, 1).lineBetween(c.x + ux * r, c.y + uy * r, bx - ux * R * 0.8, by - uy * R * 0.8);
+    for (let s = r + 4; s < d - R * 0.8; s += 12) {
+      g.fillStyle(s % 24 < 12 ? 0x8a7a66 : 0x5b4e42, 1).fillCircle(c.x + ux * s, c.y + uy * s, 3.5);
+    }
+    // Lumpy boulder that turns with the swing, outlined in the owner's colour.
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2 + ang * 1.6;
+      const wob = 0.84 + 0.16 * Math.abs(Math.sin(k * 2.3 + 1));
+      pts.push(new Phaser.Math.Vector2(bx + Math.cos(a) * R * wob, by + Math.sin(a) * R * wob));
+    }
+    g.lineStyle(4, SIDE_COLOR[side], 0.7).strokeCircle(bx, by, R + 3);
+    g.fillStyle(0x6b5d4f, 1).fillPoints(pts, true);
+    g.fillStyle(0x8a7a66, 1).fillCircle(bx - R * 0.2, by - R * 0.22, R * 0.55);
+    g.fillStyle(0xb3a58f, 0.8).fillCircle(bx - R * 0.35, by - R * 0.38, R * 0.2);
+    g.lineStyle(3, 0x3b3128, 1).strokePoints(pts, true, true);
   }
 
   /** Taunt: a glowing chain from the taunter to the enemy it is dragging in. */

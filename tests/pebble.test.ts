@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { simulate } from '../src/sim/combat';
+import { simulate, type FighterInput } from '../src/sim/combat';
+import { RECIPES } from '../src/data/items';
 import { botBoard, starterBoard } from '../src/game/bot';
 import { PEBBLE } from '../src/data';
 
@@ -115,5 +116,48 @@ describe('Pebble (growing juggernaut)', () => {
     const b = simulate(pebble(9), lyra(10), 11);
     expect(a.winner).toBe(b.winner);
     expect(a.events.length).toBe(b.events.length);
+  });
+});
+
+describe('Pebble: swinging boulder basic attack', () => {
+  const orbit = PEBBLE.auto!.orbit!;
+  const bag = { uid: 1, defId: 'backpack', x: 2, y: 1, rot: 0 as const };
+  const only = (champ: string, ...ids: string[]): FighterInput => ({
+    name: champ, championId: champ, round: 8,
+    board: { bags: [bag], items: ids.map((defId, i) => ({ uid: 10 + i, defId, x: 2 + (i % 2) * 2, y: 1 + Math.floor(i / 2) * 2, rot: 0 as const })) },
+  });
+
+  it('is a boulder orbit at his old basic attack reach', () => {
+    expect(orbit.look).toBe('boulder');
+    expect(orbit.length).toBe(PEBBLE.body.attackRange);
+  });
+
+  it('starting items do not combine into anything straight away', () => {
+    const [a, b] = PEBBLE.starter;
+    expect(RECIPES.some((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a))).toBe(false);
+  });
+
+  it('boulder hits land, charge Landslide and keep landing as Pebble grows', () => {
+    const fights = Array.from({ length: 30 }, (_, s) => simulate(pebble(s, 8), lyra(s + 40, 8), s));
+    let late = 0;
+    for (const r of fights) {
+      const autos = r.events.filter((e) => e.kind === 'hit' && e.side === 0 && !e.skill);
+      for (let i = 1; i < autos.length; i++) expect(autos[i].t - autos[i - 1].t).toBeGreaterThan(0.5 / (orbit.revs * 4.2) - 1e-9);
+      const grown = r.events.find((e) => e.kind === 'grow' && e.side === 0 && e.stacks >= 3);
+      if (grown && autos.some((e) => e.t > grown.t)) late++;
+    }
+    expect(fights.some((r) => r.events.some((e) => e.kind === 'ult' && e.side === 0))).toBe(true);
+    expect(late).toBeGreaterThan(5);
+  });
+
+  it("on-hit items still work: Colossus Maul's Crushing Blow stuns and lifesteal heals on boulder hits", () => {
+    let stuns = 0, heals = 0;
+    for (let s = 0; s < 10; s++) {
+      const r = simulate(only('pebble', 'colossus_maul', 'crimson_drinker'), only('brakka'), s);
+      stuns += r.events.filter((e) => e.kind === 'stun' && e.side === 0).length;
+      heals += r.events.filter((e) => e.kind === 'heal' && e.side === 0 && e.uid === -1).length;
+    }
+    expect(stuns).toBeGreaterThan(0);
+    expect(heals).toBeGreaterThan(0);
   });
 });
