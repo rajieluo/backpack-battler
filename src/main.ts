@@ -1,0 +1,25 @@
+import Phaser from 'phaser';
+import { MenuScene } from './scenes/MenuScene';
+import { ShopScene } from './scenes/ShopScene';
+import { RecipesScene } from './scenes/RecipesScene';
+import { BattleScene } from './scenes/BattleScene';
+import { EndScene } from './scenes/EndScene';
+import { C, H, W } from './ui/theme';
+import { initGhostStore } from './game/ghostStore';
+import { loadItemArt } from './ui/artTextures';
+
+// Load other players' recorded runs (async PvP) in the background; bots fill in until then.
+void initGhostStore();
+
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  backgroundColor: C.bg,
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: W, height: H },
+  resolution: Math.min(window.devicePixelRatio || 1, 2),
+  scene: [MenuScene, ShopScene, RecipesScene, BattleScene, EndScene],
+  input: { activePointers: 2 },
+} as Phaser.Types.Core.GameConfig);
+
+// Placeholder item art (SVG -> textures); items show their emoji until it is ready.
+loadItemArt(game);

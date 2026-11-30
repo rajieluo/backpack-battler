@@ -1,0 +1,853 @@
+import Phaser from 'phaser';
+import { CHAMPIONS, getDef, type ChampionDef } from '../data';
+import { BOARD_H, BOARD_W, size, type Board } from '../game/grid';
+import { drawItem } from '../ui/itemView';
+import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
+import { applyResult, isOver, saveRun, type BattleSetup } from '../game/run';
+import { session } from '../game/session';
+import { ARENA, TICK, computeStats, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
+import { C, H, W, button, floatText, hex, text } from '../ui/theme';
+import { sfx, voice, type Sfx } from '../audio/sfx';
+import { soundButton } from '../ui/soundButton';
+import { ULT_VOICE } from '../data/voiceLines';
+
+// Arena on screen
+const AX = 40;
+const AY = 262;
+const AS = 640 / ARENA.w; // arena units -> pixels
+const SIDE_COLOR = [0x3b82f6, 0xef4444] as const; // you, enemy
+
+interface Bars {
+  g: Phaser.GameObjects.Graphics;
+  hpText: Phaser.GameObjects.Text;
+  statText: Phaser.GameObjects.Text;
+  y: number;
+}
+
+interface SkillTiles {
+  g: Phaser.GameObjects.Graphics;
+  cdText: [Phaser.GameObjects.Text, Phaser.GameObjects.Text, Phaser.GameObjects.Text];
+  y: number;
+}
+
+export class BattleScene extends Phaser.Scene {
+  private elapsed = 0;
+  private speed = 1;
+  private nextEvent = 0;
+  private done = false;
+  private paused = false;
+  private peek?: Phaser.GameObjects.Container;
+  private bars: Bars[] = [];
+  private tiles: SkillTiles[] = [];
+  private balls: Phaser.GameObjects.Container[] = [];
+  private shieldRing: Phaser.GameObjects.Graphics[] = [];
+  /** Ball parts per side, redrawn when the body radius changes (Pebble's Growth). */
+  private ballParts: { aura: Phaser.GameObjects.Graphics; body: Phaser.GameObjects.Graphics; icon: Phaser.GameObjects.Text; r: number }[] = [];
+  private ultCount: [number, number] = [0, 0];
+  /** Taunt (Brakka's ultimate): when each side's taunt on the enemy ends, and the chain drawn between them. */
+  private tauntEnd: [number, number] = [-1, -1];
+  private chain?: Phaser.GameObjects.Graphics;
+  private clock!: Phaser.GameObjects.Text;
+  private frame!: Phaser.GameObjects.Graphics;
+  private speedBtn!: ReturnType<typeof button>;
+  /** Champion per side: [you, enemy]. */
+  private champs: [ChampionDef, ChampionDef] = [CHAMPIONS.brakka, CHAMPIONS.brakka];
+  /** Projectiles in flight (star bolts, Arcane Lance, Starfall). */
+  private projG!: Phaser.GameObjects.Graphics;
+  /** Stonewall boulders (Pebble), drawn from the snapshots under the balls. */
+  private rockG!: Phaser.GameObjects.Graphics;
+  /** Last snapshot checked for wall and ball-to-ball bounces (sound only). */
+  private bounceSnap = 0;
+
+  constructor() {
+    super('battle');
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor(0x0e0c16);
+    const run = session.run!;
+    const battle = session.battle!;
+    this.elapsed = 0;
+    this.nextEvent = 0;
+    this.done = false;
+    this.paused = false;
+    this.peek = undefined;
+    this.ultCount = [0, 0];
+    this.tauntEnd = [-1, -1];
+    this.chain = undefined;
+    this.bounceSnap = 0;
+    this.events.once('shutdown', () => voice.stop());
+    const ids = battle.champions ?? [run.championId, 'brakka'];
+    this.champs = [CHAMPIONS[ids[0]] ?? CHAMPIONS.brakka, CHAMPIONS[ids[1]] ?? CHAMPIONS.brakka];
+    voice.preload(this.champs.flatMap((c) => ULT_VOICE[c.id]?.lines ?? []));
+
+    text(this, W / 2, 26, `Round ${run.round}`, 24, '#a59fc0', { fontStyle: 'bold' }).setOrigin(0.5);
+    // Who the opponent is: another player's recorded board (async PvP) or a generated bot.
+    text(this, 30, 26, opponentTag(battle), 18, battle.enemySource === 'ghost' ? '#c4b5fd' : '#6b6585', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.clock = text(this, W - 30, 26, '0.0s', 22, '#a59fc0').setOrigin(1, 0.5);
+    // Enemy on top, you below (same order as the skill rows under the arena).
+    this.bars = [this.makeBars('You', 150, 0), this.makeBars(battle.enemyName, 64, 1)];
+    this.drawArena();
+    this.rockG = this.add.graphics().setDepth(3);
+    this.balls = [0, 1].map((s) => this.makeBall(s as Side));
+    this.projG = this.add.graphics().setDepth(15);
+    // Keep the reach circles inside the arena.
+    const clip = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(AX, AY, ARENA.w * AS, ARENA.h * AS);
+    const mask = clip.createGeometryMask();
+    this.balls.forEach((b) => b.setMask(mask));
+    this.tiles = [this.makeTiles('You', 930, 0), this.makeTiles(battle.enemyName, 1032, 1)];
+
+    this.speedBtn = button(this, 150, H - 56, 200, 70, `Speed ${this.speed}x`, () => {
+      this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1;
+      this.speedBtn.label.setText(`Speed ${this.speed}x`);
+    }, { size: 24 });
+    button(this, W - 150, H - 56, 200, 70, 'Skip ⏭', () => this.finish(), { size: 24 });
+    soundButton(this, W / 2, H - 56, 80, 70);
+    this.drawState();
+  }
+
+  // ---------- layout ----------
+
+  private makeBars(name: string, y: number, side: Side): Bars {
+    const g = this.add.graphics();
+    g.fillStyle(SIDE_COLOR[side], 1).fillCircle(56, y + 22, 34);
+    g.lineStyle(3, 0xffffff, 0.8).strokeCircle(56, y + 22, 34);
+    text(this, 56, y + 22, this.champs[side].icon, 34).setOrigin(0.5);
+    // Tap the portrait (or the bag badge) to look inside this fighter's backpack.
+    const badge = this.add.graphics();
+    badge.fillStyle(0x2a2440, 1).fillCircle(84, y + 46, 15).lineStyle(2, 0xc8a24a, 1).strokeCircle(84, y + 46, 15);
+    text(this, 84, y + 46, '🎒', 17).setOrigin(0.5);
+    this.add.zone(14, y - 16, 90, 80).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.showBackpack(side));
+    text(this, 104, y - 14, `${name} · ${this.champs[side].name}`, 18, '#f3efe0', { fontStyle: 'bold' });
+    const hpText = text(this, W - 30, y - 14, '', 18, '#f3efe0', { fontStyle: 'bold' }).setOrigin(1, 0);
+    const statText = text(this, 104, y + 46, '', 15, '#a59fc0');
+    return { g: this.add.graphics(), hpText, statText, y };
+  }
+
+  private drawArena() {
+    const g = this.add.graphics();
+    const w = ARENA.w * AS, h = ARENA.h * AS, c = 34;
+    const oct = (inset: number) => [
+      new Phaser.Math.Vector2(AX + c + inset * 0.4, AY + inset), new Phaser.Math.Vector2(AX + w - c - inset * 0.4, AY + inset),
+      new Phaser.Math.Vector2(AX + w - inset, AY + c + inset * 0.4), new Phaser.Math.Vector2(AX + w - inset, AY + h - c - inset * 0.4),
+      new Phaser.Math.Vector2(AX + w - c - inset * 0.4, AY + h - inset), new Phaser.Math.Vector2(AX + c + inset * 0.4, AY + h - inset),
+      new Phaser.Math.Vector2(AX + inset, AY + h - c - inset * 0.4), new Phaser.Math.Vector2(AX + inset, AY + c + inset * 0.4),
+    ];
+    g.fillStyle(0xc8a24a, 1).fillPoints(oct(-12), true);
+    g.fillStyle(0x6b5320, 1).fillPoints(oct(-6), true);
+    g.fillStyle(0x1d4a6e, 1).fillPoints(oct(0), true);
+    // dark vignette toward the middle
+    for (let i = 0; i < 8; i++) g.fillStyle(0x0b1220, 0.12).fillCircle(AX + w / 2, AY + h / 2, (w / 2) * (1 - i * 0.09));
+    this.frame = this.add.graphics();
+  }
+
+  private makeBall(side: Side): Phaser.GameObjects.Container {
+    const champ = this.champs[side];
+    const c = this.add.container(0, 0).setDepth(10);
+    const aura = this.add.graphics();
+    const body = this.add.graphics();
+    const icon = text(this, 0, 0, champ.icon, 20).setOrigin(0.5);
+    c.add([aura, body, icon]);
+    this.ballParts[side] = { aura, body, icon, r: 0 };
+    this.sizeBall(side, champ.body.radius);
+    const ring = this.add.graphics().setDepth(11);
+    this.shieldRing[side] = ring;
+    return c;
+  }
+
+  /** Current body radius in arena units (grows for Pebble). */
+  private rad(side: Side) {
+    return this.ballParts[side]?.r || this.champs[side].body.radius;
+  }
+
+  /** Draw a ball at body radius `radius` (arena units): body, icon and attack-reach aura. */
+  private sizeBall(side: Side, radius: number) {
+    const parts = this.ballParts[side];
+    if (Math.abs(parts.r - radius) < 0.05) return;
+    parts.r = radius;
+    const champ = this.champs[side];
+    const r = radius * AS;
+    parts.aura.clear();
+    parts.aura.fillStyle(SIDE_COLOR[side], 0.08).fillCircle(0, 0, r + champ.body.attackRange * AS);
+    parts.aura.lineStyle(2, SIDE_COLOR[side], 0.35).strokeCircle(0, 0, r + champ.body.attackRange * AS);
+    parts.body.clear();
+    parts.body.fillStyle(0x15121f, 1).fillCircle(0, 0, r);
+    parts.body.lineStyle(5, SIDE_COLOR[side], 1).strokeCircle(0, 0, r);
+    parts.icon.setFontSize(Math.round(r * 1.1));
+  }
+
+  private makeTiles(name: string, y: number, side: Side): SkillTiles {
+    if (side === 0) text(this, 40, y + 58, 'tap a skill\nfor details', 12, '#6b6585');
+    text(this, 40, y + 30, name.length > 9 ? name.slice(0, 9) : name, 18, hex(SIDE_COLOR[side]), { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    const labels = ['Q', 'W', 'R'];
+    const champ = this.champs[side];
+    const icons = [SKILL_ICON[champ.skills[0].fx], SKILL_ICON[champ.skills[1].fx], champ.ult.icon];
+    const g = this.add.graphics();
+    const cdText = [0, 1, 2].map((i) => {
+      const x = 200 + i * 120;
+      text(this, x + 40, y + 30, icons[i], 34).setOrigin(0.5);
+      text(this, x + 40, y + 74, i < 2 ? `${labels[i]} · ${champ.skills[i].cost}💧` : ultTrigger(champ), 13, '#a59fc0').setOrigin(0.5);
+      text(this, x + 40, y + 90, scalingTag(champ, i), 12, '#fde68a').setOrigin(0.5);
+      this.add.zone(x - 10, y - 6, 100, 96).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.showSkill(side, i));
+      return text(this, x + 40, y + 30, '', 30, '#ffffff', { fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setDepth(5);
+    }) as SkillTiles['cdText'];
+    return { g, cdText, y };
+  }
+
+  // ---------- per-frame drawing ----------
+
+  /** Snapshot interpolated at the current time. */
+  private stateAt(): { s: Snapshot; pos: [number, number][] } {
+    const snaps = session.battle!.result.snapshots;
+    const f = this.elapsed / TICK;
+    const i = Math.min(snaps.length - 1, Math.floor(f + 1e-6));
+    const j = Math.min(snaps.length - 1, i + 1);
+    const k = Math.min(1, Math.max(0, f - i));
+    const a = snaps[i], b = snaps[j];
+    const pos = [0, 1].map((sd) => [a.pos[sd][0] + (b.pos[sd][0] - a.pos[sd][0]) * k, a.pos[sd][1] + (b.pos[sd][1] - a.pos[sd][1]) * k]) as [number, number][];
+    return { s: a, pos };
+  }
+
+  private screen(p: [number, number]) {
+    return { x: AX + p[0] * AS, y: AY + p[1] * AS };
+  }
+
+  private drawState() {
+    const { s, pos } = this.stateAt();
+    for (const side of [0, 1] as Side[]) {
+      const b = this.bars[side];
+      const x0 = 104, bw = W - 30 - x0, y = b.y + 10;
+      const frac = Math.max(0, s.hp[side] / s.maxHp[side]);
+      b.g.clear();
+      b.g.fillStyle(0x3b1a1a, 1).fillRoundedRect(x0, y, bw, 24, 8);
+      b.g.fillStyle(C.hp, 1).fillRoundedRect(x0, y, Math.max(0.001, bw * frac), 24, 8);
+      // tick marks every 50 HP, like hearts
+      b.g.fillStyle(0x0e0c16, 0.6);
+      for (let hp = 50; hp < s.maxHp[side]; hp += 50) b.g.fillRect(x0 + (bw * hp) / s.maxHp[side] - 1, y, 2, 24);
+      if (s.shield[side] > 0) b.g.fillStyle(C.shield, 0.85).fillRoundedRect(x0, y + 18, bw * Math.min(1, s.shield[side] / s.maxHp[side]), 6, 3);
+      b.g.fillStyle(0x1e2a4a, 1).fillRoundedRect(x0, y + 28, bw, 8, 4);
+      b.g.fillStyle(0x60a5fa, 1).fillRoundedRect(x0, y + 28, Math.max(0.001, (bw * s.mana[side]) / this.champs[side].mana.max), 8, 4);
+      b.hpText.setText(`${s.hp[side]} / ${s.maxHp[side]}`);
+      b.statText.setText(`🛡️ ${s.armor[side]}   🧿 ${s.mr[side]}   🔷 ${s.shield[side]}   💧 ${s.mana[side]}`);
+
+      const p = this.screen(pos[side]);
+      this.balls[side].setPosition(p.x, p.y);
+      this.sizeBall(side, s.size?.[side] ?? this.champs[side].body.radius);
+      const ring = this.shieldRing[side];
+      ring.clear();
+      if (s.shield[side] > 0) ring.lineStyle(4, C.shield, 0.9).strokeCircle(p.x, p.y, this.rad(side) * AS + 6);
+
+      const t = this.tiles[side];
+      t.g.clear();
+      [0, 1, 2].forEach((i) => {
+        const x = 200 + i * 120;
+        const cd = i < 2 ? s.cd[side][i] : 0;
+        const off = i < 2 && cd > 0;
+        t.g.fillStyle(off ? 0x1b1828 : 0x2a2440, 1).fillRoundedRect(x, t.y, 80, 60, 10);
+        if (i === 2) {
+          // Ultimate charge fills the tile from the bottom as mana is spent on skills.
+          const ch = s.ult?.[side] ?? 0;
+          if (ch > 0) t.g.fillStyle(0xc8a24a, 0.55).fillRect(x + 2, t.y + 58 - 56 * ch, 76, 56 * ch);
+          t.g.fillStyle(0x0e0c16, 0.9).fillRect(x + 6, t.y + 52, 68, 4);
+          t.g.fillStyle(0xfde68a, 1).fillRect(x + 6, t.y + 52, 68 * ch, 4);
+        }
+        t.g.lineStyle(2, off ? 0x3d3560 : i === 2 ? 0xc8a24a : SIDE_COLOR[side], 1).strokeRoundedRect(x, t.y, 80, 60, 10);
+        t.cdText[i].setText(i < 2 ? (cd > 0 ? String(Math.ceil(cd)) : '') : this.ultCount[side] ? `×${this.ultCount[side]}` : '');
+      });
+    }
+    this.drawChain(pos);
+    this.clock.setText(`${s.t.toFixed(1)}s`);
+    this.drawProjectiles();
+    this.drawRocks();
+  }
+
+  /** Stonewall boulders: a lumpy stone with a ring in the owner's colour; cracks show as it takes hits. */
+  private drawRocks() {
+    const snaps = session.battle!.result.snapshots;
+    const i = Math.min(snaps.length - 1, Math.floor(this.elapsed / TICK + 1e-6));
+    const g = this.rockG;
+    g.clear();
+    const maxHits = this.champs.map((c) => c.skills.find((k) => k.rock)?.rock?.hits ?? 1);
+    for (const [x, y, r, side, left] of snaps[i].rocks ?? []) {
+      const p = this.screen([x, y]);
+      const R = r * AS;
+      // Same lumpy outline every frame for the same boulder.
+      const seed = x * 7 + y * 13;
+      const pts: Phaser.Math.Vector2[] = [];
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2;
+        const wob = 0.86 + 0.14 * Math.abs(Math.sin(seed + k * 2.3));
+        pts.push(new Phaser.Math.Vector2(p.x + Math.cos(a) * R * wob, p.y + Math.sin(a) * R * wob));
+      }
+      g.fillStyle(0x000000, 0.3).fillEllipse(p.x + 4, p.y + R * 0.75, R * 2, R * 0.7);
+      g.lineStyle(5, SIDE_COLOR[side as Side], 0.55).strokeCircle(p.x, p.y, R + 4);
+      g.fillStyle(0x6b5d4f, 1).fillPoints(pts, true);
+      g.fillStyle(0x8a7a66, 1).fillCircle(p.x - R * 0.2, p.y - R * 0.22, R * 0.55);
+      g.fillStyle(0xb3a58f, 0.8).fillCircle(p.x - R * 0.35, p.y - R * 0.38, R * 0.2);
+      g.lineStyle(3, 0x3b3128, 1).strokePoints(pts, true, true);
+      // Cracks: one per hit taken.
+      const hits = maxHits[side] - left;
+      g.lineStyle(3, 0x2a221b, 0.9);
+      for (let c = 0; c < hits; c++) {
+        const a = seed * 0.37 + c * 2.1;
+        const x1 = p.x + Math.cos(a) * R * 0.85, y1 = p.y + Math.sin(a) * R * 0.85;
+        const xm = p.x + Math.cos(a + 0.4) * R * 0.4, ym = p.y + Math.sin(a + 0.4) * R * 0.4;
+        g.lineBetween(x1, y1, xm, ym).lineBetween(xm, ym, p.x + Math.cos(a - 0.3) * R * 0.1, p.y + Math.sin(a - 0.3) * R * 0.1);
+      }
+    }
+  }
+
+  /** Stone chips flying out of a point (boulder landing, blocking or crumbling). */
+  private rubble(x: number, y: number, n: number, spread: number) {
+    for (let i = 0; i < n; i++) {
+      const sq = this.add.rectangle(x, y, 6 + Math.random() * 8, 6 + Math.random() * 6, i % 3 ? 0x6b5d4f : 0xb3a58f).setDepth(20).setAngle(Math.random() * 90);
+      const a = Math.random() * Math.PI * 2, d = spread * (0.5 + Math.random());
+      this.tweens.add({ targets: sq, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, angle: sq.angle + 160, duration: 450 + Math.random() * 300, ease: 'Cubic.easeOut', onComplete: () => sq.destroy() });
+    }
+  }
+
+  /** Taunt: a glowing chain from the taunter to the enemy it is dragging in. */
+  private drawChain(pos: [number, number][]) {
+    this.chain ??= this.add.graphics().setDepth(4);
+    const g = this.chain;
+    g.clear();
+    for (const side of [0, 1] as Side[]) {
+      if (this.elapsed > this.tauntEnd[side]) continue;
+      const a = this.screen(pos[side]), b = this.screen(pos[1 - side]);
+      const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
+      g.lineStyle(10, 0xef4444, 0.25).lineBetween(a.x, a.y, b.x, b.y);
+      // Chain links: alternating short dashes along the line.
+      for (let s = 0; s < d; s += 18) {
+        const e = Math.min(d, s + 11);
+        g.lineStyle(s % 36 === 0 ? 5 : 3, s % 36 === 0 ? 0xfbbf24 : 0xcbd5e1, 0.95);
+        g.lineBetween(a.x + ux * s, a.y + uy * s, a.x + ux * e, a.y + uy * e);
+      }
+    }
+  }
+
+  /** Projectiles from the sim snapshots, interpolated when the same bolt is in both snapshots. */
+  private drawProjectiles() {
+    const snaps = session.battle!.result.snapshots;
+    const f = this.elapsed / TICK;
+    const i = Math.min(snaps.length - 1, Math.floor(f + 1e-6));
+    const a = snaps[i].proj ?? [], b = snaps[Math.min(snaps.length - 1, i + 1)].proj ?? [];
+    const k = Math.min(1, Math.max(0, f - i));
+    const g = this.projG;
+    g.clear();
+    a.forEach((q, n) => {
+      const nb = b[n];
+      const same = nb && nb[2] === q[2] && nb[3] === q[3] && Math.hypot(nb[0] - q[0], nb[1] - q[1]) < 90;
+      const x = same ? q[0] + (nb[0] - q[0]) * k : q[0], y = same ? q[1] + (nb[1] - q[1]) * k : q[1];
+      const p = this.screen([x, y]);
+      const [r, color] = q[3] === 0 ? [7, 0xc4b5fd] : q[3] === 1 ? [13, 0xe879f9] : [11, 0xfde047];
+      g.fillStyle(color, 0.25).fillCircle(p.x, p.y, r * 2);
+      g.fillStyle(color, 1).fillCircle(p.x, p.y, r);
+      g.fillStyle(0xffffff, 0.9).fillCircle(p.x, p.y, r * 0.45);
+    });
+  }
+
+  // ---------- effects ----------
+
+  private ballPos(side: Side) {
+    return { x: this.balls[side].x, y: this.balls[side].y };
+  }
+
+  private burst(x: number, y: number, color: number, n = 8) {
+    for (let i = 0; i < n; i++) {
+      const sq = this.add.rectangle(x, y, 8, 8, color).setDepth(20).setAngle(Math.random() * 90);
+      const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 50;
+      this.tweens.add({ targets: sq, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, angle: sq.angle + 180, duration: 500 + Math.random() * 300, onComplete: () => sq.destroy() });
+    }
+  }
+
+  private wave(side: Side, radius: number, color: number, filled: boolean) {
+    const { x, y } = this.ballPos(side);
+    const g = this.add.graphics().setDepth(9).setPosition(x, y);
+    const o = { r: this.rad(side) * AS, a: 0.9 };
+    this.tweens.add({
+      targets: o, r: radius, a: 0, duration: 450, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        g.clear();
+        if (filled) g.fillStyle(color, o.a * 0.45).fillCircle(0, 0, o.r);
+        g.lineStyle(6, color, o.a).strokeCircle(0, 0, o.r);
+      },
+      onComplete: () => g.destroy(),
+    });
+  }
+
+  private show(e: BattleEvent) {
+    switch (e.kind) {
+      case 'hit': {
+        const foe = (1 - e.side) as Side;
+        const p = this.ballPos(foe);
+        const dmg = Math.round(e.amount - e.blocked);
+        const ranged = !e.skill && !!this.champs[e.side].auto?.projectile;
+        const hs: Sfx = e.crit ? (e.magic ? 'critMagic' : 'crit') : e.magic ? 'hitMagic' : ranged ? 'hitRanged' : 'hit';
+        sfx.play(hs, e.side === 0 ? 1 : 0.9);
+        floatText(this, p.x + (Math.random() - 0.5) * 40, p.y - 50, `${e.crit ? 'CRIT ' : ''}-${dmg}`, e.crit ? '#fde047' : e.magic ? '#d8b4fe' : '#fca5a5', e.crit || e.skill ? 34 : 28);
+        this.burst(p.x, p.y, e.magic ? 0xa855f7 : 0xdc2626, e.skill ? 12 : 6);
+        if (!e.skill && !this.champs[e.side].auto?.projectile) {
+          // swing: a quick line from attacker to target
+          const a = this.ballPos(e.side);
+          const l = this.add.graphics().setDepth(8);
+          l.lineStyle(6, SIDE_COLOR[e.side], 0.9).lineBetween(a.x, a.y, p.x, p.y);
+          this.tweens.add({ targets: l, alpha: 0, duration: 200, onComplete: () => l.destroy() });
+        }
+        break;
+      }
+      case 'cast': {
+        const sk = this.champs[e.side].skills[e.slot];
+        sfx.cast(this.champs[e.side].id, e.slot);
+        const reach = (this.rad(e.side) + sk.range) * AS;
+        if (sk.fx === 'bash') this.wave(e.side, reach, 0xf59e0b, true);
+        else if (sk.fx === 'ring') this.wave(e.side, reach, 0xa855f7, false);
+        else if (sk.fx === 'push') this.wave(e.side, reach, 0x67e8f9, true);
+        else if (sk.fx === 'blink') this.wave(e.side, this.rad(e.side) * AS + 50, 0x6d28d9, true); // Shadowstep: a dark burst where Kesh lands
+        else if (sk.fx === 'rock') { /* Stonewall: the boulder's landing ('rock' event) is the effect */ }
+        else if (sk.fx === 'buff') this.wave(e.side, this.rad(e.side) * AS + 40, 0xfacc15, true); // Quickdraw: a yellow pulse on the caster
+        else this.wave(e.side, this.rad(e.side) * AS + 24, 0xe879f9, false); // bolt: a small flash; the bolt itself flies
+        const p = this.ballPos(e.side);
+        floatText(this, p.x, p.y - 64, e.skill, sk.fx === 'bash' ? '#fdba74' : '#c4b5fd', 22);
+        break;
+      }
+      case 'heal': {
+        const p = this.ballPos(e.side);
+        floatText(this, p.x + 30, p.y - 30, `+${Math.round(e.amount)}`, '#86efac', 20);
+        break;
+      }
+      case 'armor': {
+        if (e.t === 0) break;
+        const p = this.ballPos(e.side);
+        floatText(this, p.x, p.y + 50, `+${e.amount} ${e.stat === 'mr' ? '🧿' : '🛡️'}`, '#cbd5e1', 18);
+        break;
+      }
+      case 'shield': {
+        if (e.t > 0) sfx.play('shield');
+        const p = this.ballPos(e.side);
+        floatText(this, p.x - 30, p.y - 30, `+${e.amount} 🔷`, '#93c5fd', 18);
+        break;
+      }
+      case 'thorns': {
+        sfx.play('thorns');
+        const p = this.ballPos((1 - e.side) as Side);
+        floatText(this, p.x, p.y + 40, `-${e.amount} 🌵`, '#bef264', 18);
+        break;
+      }
+      case 'taunt': {
+        this.tauntEnd[e.side] = e.t + e.duration;
+        const p = this.ballPos((1 - e.side) as Side);
+        floatText(this, p.x, p.y + 56, 'Taunted!', '#f87171', 22);
+        break;
+      }
+      case 'stun': {
+        sfx.play('stun');
+        const p = this.ballPos((1 - e.side) as Side);
+        floatText(this, p.x, p.y + 56, 'Stunned', '#fde68a', 18);
+        break;
+      }
+      case 'block': {
+        sfx.play('block');
+        const p = this.ballPos(e.side);
+        this.wave(e.side, this.rad(e.side) * AS + 30, 0x93c5fd, false);
+        floatText(this, p.x, p.y - 60, 'Blocked!', '#93c5fd', 24);
+        break;
+      }
+      case 'rock': {
+        // Boulder drops in from above: a falling shadow-stone that lands with dust and a thud.
+        sfx.play('rockDrop');
+        const p = this.screen([e.x, e.y]);
+        const R = e.r * AS;
+        const fall = this.add.circle(p.x, p.y - 160, R, 0x8a7a66).setDepth(16).setStrokeStyle(3, 0x3b3128);
+        this.tweens.add({
+          targets: fall, y: p.y, duration: 140, ease: 'Quad.easeIn',
+          onComplete: () => {
+            fall.destroy();
+            this.rubble(p.x, p.y, 10, R + 30);
+            this.cameras.main.shake(120, 0.004);
+          },
+        });
+        break;
+      }
+      case 'rockBlock': {
+        sfx.play(e.left > 0 ? 'rockBlock' : 'rockBreak');
+        const p = this.screen([e.x, e.y]);
+        this.rubble(p.x, p.y, 4, 28);
+        break;
+      }
+      case 'rockGone': {
+        const p = this.screen([e.x, e.y]);
+        if (e.broke) {
+          sfx.play('rockBreak');
+          this.rubble(p.x, p.y, 14, 70);
+          floatText(this, p.x, p.y - 30, 'Crumbled', '#d6c3a5', 18);
+        } else this.rubble(p.x, p.y, 6, 30);
+        break;
+      }
+      case 'knock': {
+        sfx.play('knock');
+        const p = this.ballPos((1 - e.side) as Side);
+        floatText(this, p.x, p.y + 56, 'Knocked back', '#67e8f9', 20);
+        break;
+      }
+      case 'grow': {
+        sfx.play('grow');
+        const p = this.ballPos(e.side);
+        this.wave(e.side, e.radius * AS + 18, 0xd6b370, false);
+        floatText(this, p.x, p.y + e.radius * AS + 14, `Growth ${e.stacks} · +${e.hp} max HP`, '#e7c98a', 18);
+        break;
+      }
+      case 'slow': {
+        sfx.play('slow');
+        const p = this.ballPos((1 - e.side) as Side);
+        floatText(this, p.x, p.y + 56, 'Slowed', '#a5b4fc', 18);
+        break;
+      }
+      case 'ult': {
+        this.ultCount[e.side]++;
+        const ult = this.champs[e.side].ult;
+        const p = this.ballPos(e.side);
+        sfx.ult(this.champs[e.side].id);
+        this.ultLine(e.side, p);
+        if (ult.kind === 'grow') {
+          this.wave(e.side, (this.rad(e.side) + ult.range) * AS, 0xa16207, true);
+          this.cameras.main.shake(220, 0.008);
+          floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} +${e.amount} HP`, '#fbbf24', 30);
+        } else if (ult.kind === 'taunt') {
+          this.wave(e.side, 170, 0xef4444, true);
+          this.cameras.main.shake(160, 0.006);
+          floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} +${e.amount} 🔷 🌵`, hex(C.accent), 30);
+        } else {
+          this.wave(e.side, 200, 0xfde047, false);
+          this.cameras.main.flash(180, 60, 40, 120);
+          floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon}`, '#fde047', 30);
+        }
+        break;
+      }
+      case 'revive': {
+        sfx.play('revive');
+        const p = this.ballPos(e.side);
+        this.wave(e.side, 120, 0xfde68a, true);
+        floatText(this, p.x, p.y - 80, `REVIVED! ${e.amount} HP`, '#fde68a', 30);
+        break;
+      }
+      case 'veil': {
+        sfx.play('veil');
+        const p = this.ballPos(e.side);
+        this.wave(e.side, this.rad(e.side) * AS + 20, 0x4c1d95, false);
+        floatText(this, p.x, p.y + 56, 'Veiled', '#c4b5fd', 18);
+        break;
+      }
+      case 'stasis': {
+        sfx.play('stasis');
+        const p = this.ballPos(e.side);
+        this.wave(e.side, 90, 0xfde68a, false);
+        floatText(this, p.x, p.y - 80, `INVULNERABLE ${e.duration}s`, '#fde68a', 26);
+        break;
+      }
+      case 'fatigue': {
+        sfx.play('fatigue');
+        this.frame.clear();
+        this.frame.lineStyle(10, 0xc084fc, 0.8).strokeRect(AX - 14, AY - 14, ARENA.w * AS + 28, ARENA.h * AS + 28);
+        this.tweens.add({ targets: this.frame, alpha: { from: 1, to: 0 }, duration: 600 });
+        floatText(this, W / 2, AY + 30, `Fatigue -${e.amount}`, '#c084fc', 24);
+        break;
+      }
+    }
+  }
+
+  /** Ultimate voice line: a callout over the ball and a spoken cue (lines rotate; see data/voiceLines.ts). */
+  private ultLine(side: Side, p: { x: number; y: number }) {
+    const v = ULT_VOICE[this.champs[side].id];
+    if (!v?.lines.length) return;
+    const line = v.lines[(this.ultCount[side] - 1) % v.lines.length];
+    const y = Math.max(AY + 30, p.y - 130);
+    const t = text(this, Phaser.Math.Clamp(p.x, 200, W - 200), y, `“${line}”`, 26, v.color, { fontStyle: 'italic bold', stroke: '#000000', strokeThickness: 5 })
+      .setOrigin(0.5).setDepth(55).setScale(0.6);
+    this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: t, y: y - 30, alpha: 0, delay: 1300, duration: 600, onComplete: () => t.destroy() });
+    voice.say(line, { pitch: v.pitch, rate: v.rate });
+  }
+
+  /** Wall bounces and the two balls knocking together, read from the snapshots (positions are clamped to the walls). */
+  private bounceSounds() {
+    const snaps = session.battle!.result.snapshots;
+    const upto = Math.min(snaps.length - 1, Math.floor(this.elapsed / TICK + 1e-6));
+    if (upto - this.bounceSnap > 10) this.bounceSnap = upto - 10; // after a pause or a long frame, don't replay a burst
+    const atWall = (s: Snapshot, sd: Side) => {
+      const [x, y] = s.pos[sd], r = s.size[sd] + 1;
+      return x <= r || y <= r || x >= ARENA.w - r || y >= ARENA.h - r;
+    };
+    const onRock = (s: Snapshot, sd: Side) =>
+      (s.rocks ?? []).some(([x, y, r]) => Math.hypot(s.pos[sd][0] - x, s.pos[sd][1] - y) <= s.size[sd] + r + 1.5);
+    const touching = (s: Snapshot) => Math.hypot(s.pos[0][0] - s.pos[1][0], s.pos[0][1] - s.pos[1][1]) <= s.size[0] + s.size[1] + 1.5;
+    for (let k = this.bounceSnap + 1; k <= upto; k++) {
+      const a = snaps[k - 1], b = snaps[k];
+      for (const sd of [0, 1] as Side[]) if (atWall(b, sd) && !atWall(a, sd)) sfx.play('wall', sd === 0 ? 1.1 : 0.9);
+      if (touching(b) && !touching(a)) sfx.play('clash');
+      for (const sd of [0, 1] as Side[]) if (onRock(b, sd) && !onRock(a, sd)) sfx.play('rockBump', sd === 0 ? 1.1 : 0.9);
+    }
+    this.bounceSnap = Math.max(this.bounceSnap, upto);
+  }
+
+  update(_time: number, delta: number) {
+    if (this.done || this.paused) return;
+    const battle = session.battle!;
+    this.elapsed += (delta / 1000) * this.speed;
+    const events = battle.result.events;
+    let shown = 0;
+    while (this.nextEvent < events.length && events[this.nextEvent].t <= this.elapsed) {
+      this.drawState();
+      if (shown++ < 8) this.show(events[this.nextEvent]);
+      else if (events[this.nextEvent].kind === 'ult') this.ultCount[(events[this.nextEvent] as { side: Side }).side]++;
+      this.nextEvent++;
+    }
+    this.bounceSounds();
+    this.drawState();
+    if (this.elapsed >= battle.result.duration) this.finish();
+  }
+
+  /** Overlay with a fighter's backpack and stats. The fight pauses while it is open. */
+  private showBackpack(side: Side) {
+    if (this.peek) this.peek.destroy();
+    this.paused = true;
+    const battle = session.battle!;
+    const board: Board = side === 0 ? battle.playerBoard : battle.enemyBoard;
+    const name = side === 0 ? 'Your' : `${battle.enemyName}'s`;
+    const root = this.add.container(0, 0).setDepth(this.done ? 90 : 70);
+    this.peek = root;
+    const shade = this.add.rectangle(0, 0, W, H, 0x000000, 0.7).setOrigin(0).setInteractive();
+    const PY = 150, PH = 920;
+    const g = this.add.graphics();
+    g.fillStyle(0x1b1828, 1).fillRoundedRect(16, PY, W - 32, PH, 18);
+    g.lineStyle(3, SIDE_COLOR[side], 1).strokeRoundedRect(16, PY, W - 32, PH, 18);
+    root.add([shade, g, text(this, W / 2, PY + 36, `🎒 ${name} backpack`, 28, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5)]);
+
+    const cell = 72, gx = (W - BOARD_W * cell) / 2, gy = PY + 76;
+    const slots = this.add.graphics();
+    slots.fillStyle(0x12101b, 1).fillRoundedRect(gx - 6, gy - 6, BOARD_W * cell + 12, BOARD_H * cell + 12, 10);
+    root.add(slots);
+    const info = text(this, 40, gy + BOARD_H * cell + 200, 'Tap an item to see what it does.', 18, '#a59fc0', { wordWrap: { width: W - 80 }, lineSpacing: 4 });
+    for (const b of board.bags) {
+      const t = drawItem(this, b.defId, b.rot, cell);
+      t.setPosition(gx + b.x * cell, gy + b.y * cell);
+      root.add(t);
+    }
+    for (const it of board.items) {
+      const t = drawItem(this, it.defId, it.rot, cell);
+      t.setPosition(gx + it.x * cell, gy + it.y * cell);
+      const def = getDef(it.defId);
+      const z = this.add.zone(gx + it.x * cell, gy + it.y * cell, t.getData('pw'), t.getData('ph')).setOrigin(0).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => info.setText(`${def.icon} ${def.name}\n${'desc' in def ? def.desc : ''}`).setColor('#f3efe0'));
+      root.add([t, z]);
+    }
+
+    const st = computeStats(this.champs[side].id, session.run!.round, board);
+    const pct = (v: number) => `${Math.round(v * 100)}%`;
+    const lines = [
+      `❤️ ${st.maxHp} HP   ⚔️ ${st.ad} AD   ✨ ${st.ap} AP   ⚡ +${pct(st.as)} AS`,
+      `🛡️ ${st.armor} armor   🧿 ${st.mr} MR   🎯 ${pct(st.crit)} crit   🩸 ${pct(st.lifesteal)} lifesteal`,
+      `💧 ${st.startMana} start mana, +${st.manaRegen}/s   ⏱️ ${st.haste} haste (-${pct(1 - 100 / (100 + st.haste))} cooldowns)   🌿 ${st.regen} regen/s   🌵 ${st.thorns} thorns`,
+    ];
+    root.add(text(this, 40, gy + BOARD_H * cell + 26, lines.join('\n'), 18, '#e7e2f7', { lineSpacing: 10 }));
+    root.add(info);
+
+    const other = (1 - side) as Side;
+    const close = () => { root.destroy(); this.peek = undefined; this.paused = false; };
+    const b1 = button(this, W / 2 - 160, PY + PH - 60, 280, 70, other === 0 ? '🎒 Your bag' : '🎒 Their bag', () => this.showBackpack(other), { size: 24 });
+    const b2 = button(this, W / 2 + 160, PY + PH - 60, 280, 70, this.done ? '✕ Close' : '▶ Resume', close, { size: 24, fill: 0x166534 });
+    root.add([b1, b2]);
+  }
+
+  /** A board drawn small and centred in the given box, cropped to its bags. */
+  private miniBoard(board: Board, x: number, y: number, w: number, h: number) {
+    const c = this.add.container(0, 0);
+    const cells = [...board.bags, ...board.items].flatMap((p) => {
+      const { w: pw, h: ph } = size(p.defId, p.rot);
+      return [[p.x, p.y], [p.x + pw, p.y + ph]];
+    });
+    if (!cells.length) return c;
+    const x0 = Math.min(...cells.map((q) => q[0])), y0 = Math.min(...cells.map((q) => q[1]));
+    const x1 = Math.max(...cells.map((q) => q[0])), y1 = Math.max(...cells.map((q) => q[1]));
+    const cell = Math.min(48, w / (x1 - x0), h / (y1 - y0));
+    const ox = x + (w - (x1 - x0) * cell) / 2 - x0 * cell, oy = y + (h - (y1 - y0) * cell) / 2 - y0 * cell;
+    for (const p of [...board.bags, ...board.items]) c.add(drawItem(this, p.defId, p.rot, cell).setPosition(ox + p.x * cell, oy + p.y * cell));
+    return c;
+  }
+
+  /** Skill popup during the fight; pauses until closed. */
+  private showSkill(side: Side, slot: number) {
+    if (this.done) return;
+    this.peek?.destroy();
+    this.paused = true;
+    const battle = session.battle!;
+    const st = computeStats(this.champs[side].id, session.run!.round, side === 0 ? battle.playerBoard : battle.enemyBoard);
+    this.peek = showSkillInfo(this, this.champs[side], st, slot, {
+      color: SIDE_COLOR[side],
+      buildLabel: side === 0 ? 'your build' : `${battle.enemyName}'s build`,
+      onClose: () => { this.peek = undefined; this.paused = false; },
+    });
+  }
+
+  /** Per-side totals for the end-of-fight review. */
+  private reviewStats() {
+    const mk = () => ({ dealt: 0, phys: 0, magic: 0, skillDmg: 0, thorns: 0, biggest: 0, autos: 0, crits: 0, casts: 0, stuns: 0, blocked: 0, heal: 0, shield: 0, ultTimes: [] as number[] });
+    const st = [mk(), mk()];
+    for (const e of session.battle!.result.events) {
+      switch (e.kind) {
+        case 'hit': {
+          const a = st[e.side], d = Math.round(e.amount - e.blocked);
+          a.dealt += d;
+          if (e.magic) a.magic += d; else a.phys += d;
+          if (e.skill) a.skillDmg += d; else a.autos++;
+          if (e.crit) a.crits++;
+          a.biggest = Math.max(a.biggest, d);
+          st[1 - e.side].blocked += Math.round(e.blocked);
+          break;
+        }
+        case 'thorns': st[e.side].thorns += Math.round(e.amount); st[e.side].dealt += Math.round(e.amount); break;
+        case 'cast': st[e.side].casts++; break;
+        case 'stun': st[e.side].stuns++; break;
+        case 'heal': st[e.side].heal += Math.round(e.amount); break;
+        case 'shield': st[e.side].shield += Math.round(e.amount); break;
+        case 'ult':
+          st[e.side].ultTimes.push(e.t);
+          if (this.champs[e.side].ult.kind === 'taunt') st[e.side].shield += Math.round(e.amount);
+          break;
+      }
+    }
+    return st;
+  }
+
+  private finish() {
+    if (this.done) return;
+    this.done = true;
+    if (this.peek) { this.peek.destroy(); this.peek = undefined; this.paused = false; }
+    const run = session.run!;
+    const battle = session.battle!;
+    this.elapsed = battle.result.duration;
+    this.drawState();
+    const won = battle.result.winner === 0;
+    applyResult(run, battle);
+    saveRun(run);
+    voice.stop();
+    sfx.play('death', won ? 0.8 : 1);
+    this.time.delayedCall(450, () => sfx.play(won ? 'win' : 'lose'));
+
+    const shade = this.add.graphics().setDepth(80);
+    shade.fillStyle(0x000000, 0.7).fillRect(0, 0, W, H);
+    shade.setInteractive(new Phaser.Geom.Rectangle(0, 0, W, H), Phaser.Geom.Rectangle.Contains);
+    const box = this.add.container(W / 2, H / 2).setDepth(81);
+    const BH = 1200, top = -BH / 2;
+    const g = this.add.graphics();
+    g.fillStyle(C.panel, 1).fillRoundedRect(-330, top, 660, BH, 24);
+    g.lineStyle(4, won ? C.good : C.bad, 1).strokeRoundedRect(-330, top, 660, BH, 24);
+    box.add(g);
+    box.add(text(this, 0, top + 56, won ? 'Victory' : 'Defeat', 52, won ? hex(C.good) : hex(C.bad), { fontStyle: 'bold' }).setOrigin(0.5));
+    box.add(text(this, 0, top + 112, `${won ? '+1 trophy' : '-1 life'}    🏆 ${run.wins}/10    ❤️ ${run.lives}`, 24, '#e7e2f7').setOrigin(0.5));
+    let y = top + 150;
+    {
+      const g0 = battle.ghost;
+      const line = g0
+        ? `👻 You fought ${battle.enemyName}'s recorded board from round ${run.history[run.history.length - 1].round} (they had 🏆${g0.wins} ❤️${g0.lives})` +
+          (g0.dropped.length ? `\nNo longer in the game, left out: ${g0.dropped.join(', ')}` : '')
+        : '🤖 No player board recorded for this round yet, so you fought a bot';
+      box.add(text(this, 0, y, line, 16, g0 ? '#c4b5fd' : '#a59fc0', { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0));
+      y += g0?.dropped.length ? 50 : 28;
+    }
+    if (battle.merged.length) {
+      box.add(text(this, 0, y, `✨ Merged: ${battle.merged.join(', ')}`, 18, '#fde68a', { align: 'center', wordWrap: { width: 600 } }).setOrigin(0.5, 0));
+      y += 34;
+    }
+
+    // Both bags first (tap one for item details), then the fight review.
+    y += 6;
+    for (const side of [0, 1] as Side[]) {
+      const bx = side === 0 ? -316 : 8, bw = 308, bh = 230;
+      const pg = this.add.graphics();
+      pg.fillStyle(0x12101b, 1).fillRoundedRect(bx, y, bw, bh, 12);
+      pg.lineStyle(2, SIDE_COLOR[side], 1).strokeRoundedRect(bx, y, bw, bh, 12);
+      box.add(pg);
+      const who = side === 0 ? 'You' : battle.enemyName;
+      box.add(text(this, bx + 12, y + 8, `🎒 ${who}`, 18, hex(SIDE_COLOR[side]), { fontStyle: 'bold' }));
+      box.add(text(this, bx + bw - 12, y + 10, 'tap for details', 13, '#6b6585').setOrigin(1, 0));
+      box.add(this.miniBoard(side === 0 ? battle.playerBoard : battle.enemyBoard, bx + 10, y + 38, bw - 20, bh - 48));
+      const z = this.add.zone(bx, y, bw, bh).setOrigin(0).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => this.showBackpack(side));
+      box.add(z);
+    }
+    y += 230 + 8;
+
+    // Fight review: You vs enemy.
+    const st = this.reviewStats();
+    const last = battle.result.snapshots[battle.result.snapshots.length - 1];
+    const T = battle.result.totals;
+    const n = (v: number) => Math.round(v);
+    const both = (f: (x: (typeof T)[0]) => number) => [n(f(T[0])), n(f(T[1]))] as const;
+    const row = (label: string, f: (x: (typeof T)[0]) => number): [string, number, number] => [label, ...both(f)];
+    const anyOf = (f: (x: (typeof T)[0]) => number) => both(f).some((v) => v > 0);
+    const dealt = (x: (typeof T)[0]) => x.dealt.auto + x.dealt.skill + (x.dealt.ult ?? 0) + x.dealt.thorns;
+    const taken = (x: (typeof T)[0]) => x.taken.enemy + x.taken.fatigue;
+    const healed = (x: (typeof T)[0]) => x.healed.regen + x.healed.lifesteal + x.healed.items + x.healed.revive;
+    const rows: [string, string | number, string | number][] = [
+      ['Fight length', `${battle.result.duration.toFixed(1)}s`, ''],
+      ['HP left', `${last.hp[0]} / ${last.maxHp[0]}`, `${last.hp[1]} / ${last.maxHp[1]}`],
+      row('Damage dealt', dealt),
+      row('  Basic attacks', (x) => x.dealt.auto),
+      row('  Skills', (x) => x.dealt.skill),
+      ...(anyOf((x) => x.dealt.ult ?? 0) ? [row('  Ultimate', (x) => x.dealt.ult ?? 0)] : []),
+      ...(anyOf((x) => x.dealt.thorns) ? [row('  Thorns', (x) => x.dealt.thorns)] : []),
+      ['  Physical / magic', `${n(T[0].dealt.physical)} / ${n(T[0].dealt.magic)}`, `${n(T[1].dealt.physical)} / ${n(T[1].dealt.magic)}`],
+      ['Biggest hit', st[0].biggest, st[1].biggest],
+      row('Damage taken', taken),
+      ...(anyOf((x) => x.taken.fatigue) ? [row('  From fatigue', (x) => x.taken.fatigue)] : []),
+      row('  Soaked by shields', (x) => x.absorbed),
+      row('Stopped by armor / MR', (x) => x.mitigated),
+      ...(anyOf((x) => x.invulnerable) ? [row('Stopped by invulnerability', (x) => x.invulnerable)] : []),
+      row('Healing', healed),
+      row('  Regen', (x) => x.healed.regen),
+      row('  Lifesteal', (x) => x.healed.lifesteal),
+      ...(anyOf((x) => x.healed.items) ? [row('  Potions', (x) => x.healed.items)] : []),
+      ...(anyOf((x) => x.healed.revive) ? [row('  Revive', (x) => x.healed.revive)] : []),
+      row('Shields gained', (x) => x.shieldGained),
+      ['Basic attacks / crits', `${st[0].autos} / ${st[0].crits}`, `${st[1].autos} / ${st[1].crits}`],
+      ['Skills cast / stuns', `${st[0].casts} / ${st[0].stuns}`, `${st[1].casts} / ${st[1].stuns}`],
+      ['Ultimates fired', ...st.map((x) => (x.ultTimes.length ? `${x.ultTimes.length}× (first ${x.ultTimes[0].toFixed(1)}s)` : '—'))] as [string, string, string],
+    ];
+    // Lower is better for damage taken.
+    const lowerBetter = new Set(['Damage taken', '  From fatigue']);
+    const cx = [-300, 130, 250];
+    const tg = this.add.graphics();
+    box.add(tg);
+    y += 14;
+    box.add(text(this, cx[1], y, 'You', 20, hex(SIDE_COLOR[0]), { fontStyle: 'bold' }).setOrigin(0.5, 0));
+    box.add(text(this, cx[2], y, battle.enemyName.length > 10 ? battle.enemyName.slice(0, 10) : battle.enemyName, 20, hex(SIDE_COLOR[1]), { fontStyle: 'bold' }).setOrigin(0.5, 0));
+    y += 30;
+    rows.forEach(([label, a, b], i) => {
+      if (i % 2 === 0) tg.fillStyle(0xffffff, 0.04).fillRect(-316, y - 3, 632, 28);
+      const sub = label.startsWith('  ');
+      box.add(text(this, cx[0] + (sub ? 20 : 0), y, label.trim(), sub ? 15 : 17, sub ? '#a59fc0' : '#e7e2f7'));
+      const na = typeof a === 'number' ? a : NaN, nb = typeof b === 'number' ? b : NaN;
+      const lb = lowerBetter.has(label);
+      const better = (v: number, o: number) => (!isNaN(v) && !isNaN(o) && (lb ? v < o : v > o) ? '#86efac' : '#f3efe0');
+      box.add(text(this, cx[1], y, String(a), sub ? 15 : 17, better(na, nb), { fontStyle: 'bold' }).setOrigin(0.5, 0));
+      box.add(text(this, cx[2], y, String(b), sub ? 15 : 17, better(nb, na), { fontStyle: 'bold' }).setOrigin(0.5, 0));
+      y += 28;
+    });
+    box.add(text(this, -316, y + 6, 'Damage is counted after the target\'s armor and MR. "Stopped by armor / MR" is what your own defenses blocked.', 13, '#6b6585', { wordWrap: { width: 632 } }));
+
+    const over = isOver(run);
+    box.add(button(this, 0, BH / 2 - 52, 440, 72, over ? 'See results' : 'Next round', () => {
+      session.battle = null;
+      this.scene.start(over ? 'end' : 'shop');
+    }, { size: 30, fill: 0x166534 }));
+    box.setScale(0.8).setAlpha(0);
+    this.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 220, ease: 'Back.easeOut' });
+  }
+}
+
+/** Short label for the opponent's source, shown at the top of the fight. */
+function opponentTag(battle: BattleSetup): string {
+  if (battle.enemySource !== 'ghost' || !battle.ghost) return '🤖 Bot opponent';
+  return `👻 Player ghost · 🏆${battle.ghost.wins} ❤️${battle.ghost.lives}`;
+}

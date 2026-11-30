@@ -1,0 +1,147 @@
+import Phaser from 'phaser';
+import type { ChampionDef } from '../data';
+import type { FighterStats } from '../sim/combat';
+import { C, H, W, hex, text } from './theme';
+
+export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨' };
+/** Ultimate icon for a champion. */
+export const ultIcon = (champ: ChampionDef) => champ.ult.icon;
+/** Short trigger label for the ultimate tile, e.g. "R · 50% HP" or "R · 8s". */
+export const ultTrigger = (champ: ChampionDef) => `R · ${champ.ult.charge} charge`;
+
+const STAT_LABEL = {
+  ad: { icon: '⚔️', name: 'AD', color: '#fdba74' },
+  ap: { icon: '✨', name: 'AP', color: '#c4b5fd' },
+  armor: { icon: '🛡️', name: 'Armor', color: '#cbd5e1' },
+  mr: { icon: '🧿', name: 'MR', color: '#93c5fd' },
+  maxHp: { icon: '❤️', name: 'Max HP', color: '#fca5a5' },
+} as const;
+type ScaleKey = keyof typeof STAT_LABEL;
+
+/** Whether this build's skills and ultimate can crit (only Boundless Orb / Boundless Edge allow it). */
+const critNote = (st: FighterStats) =>
+  st.skillCrit
+    ? `Crits: yes, with this build (${Math.round(st.crit * 100)}% chance, ${st.critMult}x damage).`
+    : `Crits: skills and ultimates only crit with Boundless Orb (Big Staff + Nimble Cloak) or Boundless Edge (G.A. Sword + Nimble Cloak).`;
+
+/** Short "what does it scale with" label for a skill button, e.g. "AD · Armor". Slot 2 is the ultimate. */
+export function scalingTag(champ: ChampionDef, slot: number): string {
+  if (slot === 2) return champ.ult.kind === 'taunt' ? 'Armor'  : champ.ult.kind === 'grow' ? 'Max HP' : champ.ult.kind === 'volley' ? 'AD' : 'AP';
+  const d = champ.skills[slot].damage;
+  if (!d) return '';
+  return (Object.keys(STAT_LABEL) as ScaleKey[]).filter((k) => d[k]).map((k) => STAT_LABEL[k].name).join(' · ');
+}
+
+/**
+ * Popup explaining a skill (slot 0/1) or the ultimate (slot 2): cost, cooldown, range, what it does,
+ * and a "scales with" table showing how much each stat adds with the given build.
+ * Tapping anywhere closes it and calls onClose.
+ */
+export function showSkillInfo(
+  scene: Phaser.Scene,
+  champ: ChampionDef,
+  st: FighterStats,
+  slot: number,
+  opts: { color: number; buildLabel: string; onClose: () => void; depth?: number },
+): Phaser.GameObjects.Container {
+  const root = scene.add.container(0, 0).setDepth(opts.depth ?? 70);
+  const close = () => {
+    root.destroy();
+    opts.onClose();
+  };
+  const PW = W - 64, PX = 32, PY = 330;
+  const shade = scene.add.rectangle(0, 0, W, H, 0x000000, 0.6).setOrigin(0).setInteractive().on('pointerup', close);
+  const g = scene.add.graphics();
+  root.add([shade, g]);
+
+  const clean = (s: string) => {
+    const b = s.replace(/^[^:]*:\s*/, '');
+    return b.charAt(0).toUpperCase() + b.slice(1);
+  };
+  let icon: string, title: string, meta: string, body: string;
+  const scales: { key: ScaleKey; label: string; value: number }[] = [];
+  let total = '';
+  if (slot < 2) {
+    const sk = champ.skills[slot];
+    icon = SKILL_ICON[sk.fx];
+    title = sk.name;
+    const cd = Math.round(sk.cooldown * (100 / (100 + st.haste)) * 10) / 10;
+    meta = `${['Q', 'W'][slot]} · ${sk.cost} mana · ${cd}s cooldown${st.haste > 0 ? ` (${sk.cooldown}s base, ${st.haste} haste)` : ''} · range ${sk.range}`;
+    body = clean(sk.desc) + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate Q, W, Q, W. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
+    const d = sk.damage;
+    if (d) {
+      let sum = d.base;
+      for (const k of Object.keys(STAT_LABEL) as ScaleKey[]) {
+        const r = d[k];
+        if (!r) continue;
+        const v = r * st[k];
+        sum += v;
+        scales.push({ key: k, label: `${Math.round(r * 100)}% of ${STAT_LABEL[k].name} (${Math.round(st[k])})`, value: v });
+      }
+      total = `${d.base} base + scaling = ${Math.round(sum)} ${d.magic ? 'magic' : 'physical'} damage, before the target's ${d.magic ? 'MR' : 'armor'}${st.skillCrit ? `. Can crit (${Math.round(st.crit * 100)}% chance, ${st.critMult}x)` : ''}`;
+    }
+  } else {
+    const ult = champ.ult;
+    icon = ult.icon;
+    title = `${ult.name} (ultimate)`;
+    meta = `R · ${ult.charge} charge · fires every time it fills`;
+    body = clean(champ.ultimate) + `\n\nCharge: +1 for each mana spent on Q and W, and +${ult.chargePerAuto} for each basic attack that lands. More mana and more attack speed both mean more ultimates.`;
+    body += `\n\n${critNote(st)}`;
+    body += `\n\nPassive: ${champ.passive}`;
+    if (ult.kind === 'taunt') {
+      const v = st.armor * ult.thorns.armor;
+      scales.push({ key: 'armor', label: `${Math.round(ult.thorns.armor * 100)}% of Armor (${st.armor}) as Thorns`, value: v });
+      total = `Taunt ${ult.taunt}s, Thorns ${Math.round(ult.thorns.base + v)} for ${ult.thorns.duration}s (on top of item Thorns) and about ${Math.round(st.maxHp * ult.shieldMaxHp)} shield. A taunted enemy charges in and keeps swinging, so it hits your Thorns over and over.`;
+    } else if (ult.kind === 'grow') {
+      const g = champ.growth!;
+      const hpAfter = st.maxHp * (1 + g.hp * ult.stacks);
+      const v = ult.damage.maxHp * hpAfter;
+      scales.push({ key: 'maxHp', label: `${Math.round(ult.damage.maxHp * 100)}% of Max HP (${Math.round(hpAfter)} after growing)`, value: v });
+      total = `${ult.damage.base} base + scaling = ${Math.round(ult.damage.base + v)} physical damage before armor, plus a ${Math.round(ult.healPct * 100)}% max HP heal. Both get bigger as Pebble grows.`;
+    } else if (ult.kind === 'volley') {
+      const v = ult.damage.ad * st.ad;
+      scales.push({ key: 'ad', label: `${Math.round(ult.damage.ad * 100)}% of AD (${Math.round(st.ad)}) per arrow`, value: v });
+      const each = ult.damage.base + v;
+      total = `${ult.damage.base} base + scaling = ${Math.round(each)} physical damage per arrow, ${Math.round(each * ult.arrows)} if all ${ult.arrows} land, before crits, on-hit effects and the target's armor`;
+    } else if (ult.kind === 'flurry') {
+      const v = ult.damage.ap * st.ap;
+      scales.push({ key: 'ap', label: `${Math.round(ult.damage.ap * 100)}% of AP (${st.ap}) per strike`, value: v });
+      const each = ult.damage.base + v;
+      total = `${ult.damage.base} base + scaling = ${Math.round(each)} magic damage per strike, ${Math.round(each * ult.strikes)} for all ${ult.strikes}, before crits and the target's MR`;
+    } else {
+      const v = ult.damage.ap * st.ap;
+      scales.push({ key: 'ap', label: `${Math.round(ult.damage.ap * 100)}% of AP (${st.ap}) per star`, value: v });
+      const each = ult.damage.base + v;
+      total = `${ult.damage.base} base + scaling = ${Math.round(each)} magic damage per star, ${Math.round(each * ult.bolts)} if all ${ult.bolts} land, before the target's MR`;
+    }
+  }
+
+  root.add(text(scene, PX + 56, PY + 56, icon, 48).setOrigin(0.5));
+  root.add(text(scene, PX + 100, PY + 24, title, 28, '#f3efe0', { fontStyle: 'bold' }));
+  root.add(text(scene, PX + 100, PY + 62, meta, 16, hex(C.accent)));
+  const bodyT = text(scene, PX + 28, PY + 112, body, 18, '#e7e2f7', { wordWrap: { width: PW - 56 }, lineSpacing: 5 });
+  root.add(bodyT);
+
+  let y = PY + 112 + bodyT.height + 22;
+  if (scales.length) {
+    root.add(text(scene, PX + 28, y, `Scales with (${opts.buildLabel})`, 17, '#f3efe0', { fontStyle: 'bold' }));
+    y += 32;
+    for (const s of scales) {
+      const L = STAT_LABEL[s.key];
+      const cg = scene.add.graphics();
+      cg.fillStyle(0x2a2440, 1).fillRoundedRect(PX + 28, y, PW - 56, 36, 10);
+      root.add(cg);
+      root.add(text(scene, PX + 42, y + 18, `${L.icon}  ${s.label}`, 17, L.color, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      root.add(text(scene, PX + PW - 42, y + 18, `+${Math.round(s.value)}`, 18, L.color, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      y += 42;
+    }
+    const tt = text(scene, PX + 28, y + 4, total, 16, '#86efac', { wordWrap: { width: PW - 56 } });
+    root.add(tt);
+    y += tt.height + 8;
+  }
+  const PH = y - PY + 56;
+  g.fillStyle(0x1b1828, 1).fillRoundedRect(PX, PY, PW, PH, 18);
+  g.lineStyle(3, opts.color, 1).strokeRoundedRect(PX, PY, PW, PH, 18);
+  root.add(text(scene, W / 2, PY + PH - 26, 'Tap anywhere to close', 15, '#6b6585').setOrigin(0.5));
+  return root;
+}

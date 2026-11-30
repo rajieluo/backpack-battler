@@ -1,0 +1,372 @@
+import { BAG_BY_ID, RARITY_MIN_ROUND, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
+import { Rng, hashSeed } from '../sim/rng';
+import { simulate, type BattleResult } from '../sim/combat';
+import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, type Board, type Placed } from './grid';
+import { botBoard, botChampion, itemPoolFor, starterBoard } from './bot';
+import { ghosts, newRunId } from './ghosts';
+
+export const WINS_TO_WIN = 10;
+export const START_LIVES = 5;
+export const START_GOLD = 6;
+export const SHOP_SIZE = 5;
+export const BENCH_SIZE = 8;
+export const REROLL_COST = 1;
+
+export const incomeFor = (round: number) => Math.min(12, 5 + round);
+
+export interface Owned {
+  uid: number;
+  defId: string;
+  rot: 0 | 1;
+}
+export interface Offer {
+  defId: string | null;
+  locked: boolean;
+}
+export interface RunState {
+  version: 1;
+  seed: number;
+  championId: string;
+  round: number;
+  gold: number;
+  lives: number;
+  wins: number;
+  board: Board;
+  bench: Owned[];
+  shop: Offer[];
+  rerolls: number;
+  uidCounter: number;
+  history: { round: number; won: boolean; enemy: string; ghost?: string }[];
+  /** Id of this run in the ghost pool (async PvP). Older saves get one on load. */
+  runId?: string;
+}
+
+export type Where = { where: 'board'; x: number; y: number; rot: 0 | 1 } | { where: 'bench'; rot?: 0 | 1 };
+
+
+export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, championId = 'brakka'): RunState {
+  const run: RunState = {
+    version: 1, seed, championId, round: 1, gold: START_GOLD, lives: START_LIVES, wins: 0,
+    board: { bags: [], items: [] }, bench: [], shop: Array.from({ length: SHOP_SIZE }, () => ({ defId: null, locked: false })),
+    rerolls: 0, uidCounter: 1, history: [], runId: newRunId(seed),
+  };
+  run.board = starterBoard(() => nextUid(run), championId);
+  rollShop(run);
+  return run;
+}
+
+export function nextUid(run: RunState): number {
+  return run.uidCounter++;
+}
+
+export const isOver = (run: RunState) => run.wins >= WINS_TO_WIN || run.lives <= 0;
+
+/**
+ * Chance (in %) that an item offer is each rarity, by round (Roger: fewer purples late, more blue parts).
+ * Rarities with nothing in the pool are skipped and the rest re-weighted.
+ */
+export function rarityOdds(round: number): Record<Rarity, number> {
+  if (round < RARITY_MIN_ROUND.Rare) return { Common: 100, Rare: 0, Epic: 0, Legendary: 0 };
+  if (round < RARITY_MIN_ROUND.Epic) return { Common: 75, Rare: 25, Epic: 0, Legendary: 0 };
+  // Midgame and early lategame: purples are rare, blue parts common. Purples pick up again from round 10.
+  if (round <= 7) return { Common: 62, Rare: 32, Epic: 6, Legendary: 0 };
+  if (round <= 9) return { Common: 56, Rare: 36, Epic: 6, Legendary: round >= RARITY_MIN_ROUND.Legendary ? 2 : 0 };
+  return { Common: 50, Rare: 35, Epic: 12, Legendary: 3 };
+}
+/** Within a rarity every item is equally likely (Roger), except your own champion's items at 1.3x. */
+const itemWeight = (i: ItemDef, championId: string) => (i.champion === championId ? 1.3 : 1);
+
+export function rollShop(run: RunState): void {
+  const rng = new Rng(hashSeed(run.seed, 'shop', run.round, run.rerolls));
+  const pool = itemPoolFor(run.championId).filter((i) => RARITY_MIN_ROUND[i.rarity] <= run.round);
+  const odds = rarityOdds(run.round);
+  const tiers = (Object.keys(odds) as Rarity[]).filter((r) => odds[r] > 0 && pool.some((i) => i.rarity === r));
+  const tierTotal = tiers.reduce((s, r) => s + odds[r], 0);
+  for (const offer of run.shop) {
+    if (offer.locked && offer.defId) continue;
+    offer.locked = false;
+    // ~1 in 6 offers is a bag, a bit more often early when space is tight.
+    if (rng.next() < (run.round <= 4 ? 0.22 : 0.14)) {
+      offer.defId = rng.next() < 0.5 ? 'pouch' : 'satchel';
+      continue;
+    }
+    // First the rarity, then an item of that rarity.
+    let t = rng.next() * tierTotal;
+    let tier = tiers[tiers.length - 1];
+    for (const r of tiers) {
+      t -= odds[r];
+      if (t <= 0) {
+        tier = r;
+        break;
+      }
+    }
+    const list = pool.filter((i) => i.rarity === tier);
+    const total = list.reduce((s, i) => s + itemWeight(i, run.championId), 0);
+    let roll = rng.next() * total;
+    offer.defId = list[list.length - 1].id;
+    for (const i of list) {
+      roll -= itemWeight(i, run.championId);
+      if (roll <= 0) {
+        offer.defId = i.id;
+        break;
+      }
+    }
+  }
+}
+
+export function reroll(run: RunState): boolean {
+  if (run.gold < REROLL_COST) return false;
+  run.gold -= REROLL_COST;
+  run.rerolls++;
+  rollShop(run);
+  return true;
+}
+
+export function toggleLock(run: RunState, idx: number): void {
+  const o = run.shop[idx];
+  if (o.defId) o.locked = !o.locked;
+}
+
+/** Buys an offer. Puts it straight into the backpack if there's room, else into storage. */
+export function buy(run: RunState, idx: number): { ok: boolean; reason?: string } {
+  const o = run.shop[idx];
+  if (!o.defId) return { ok: false, reason: 'Sold out' };
+  const price = priceOf(o.defId);
+  if (run.gold < price) return { ok: false, reason: 'Not enough gold' };
+  const def = getDef(o.defId);
+  const spot = def.kind === 'bag' ? findBagSpot(run.board, def.id) : findSpot(run.board, def.id);
+  if (!spot && run.bench.length >= BENCH_SIZE) return { ok: false, reason: 'Storage is full' };
+  run.gold -= price;
+  const uid = nextUid(run);
+  if (spot) (def.kind === 'bag' ? run.board.bags : run.board.items).push({ ...spot, uid });
+  else run.bench.push({ uid, defId: def.id, rot: 0 });
+  o.defId = null;
+  o.locked = false;
+  return { ok: true };
+}
+
+type Found =
+  | { at: 'item'; p: Placed }
+  | { at: 'bag'; p: Placed }
+  | { at: 'bench'; p: Owned; idx: number };
+
+export function find(run: RunState, uid: number): Found | null {
+  const it = run.board.items.find((i) => i.uid === uid);
+  if (it) return { at: 'item', p: it };
+  const bag = run.board.bags.find((b) => b.uid === uid);
+  if (bag) return { at: 'bag', p: bag };
+  const idx = run.bench.findIndex((b) => b.uid === uid);
+  if (idx >= 0) return { at: 'bench', p: run.bench[idx], idx };
+  return null;
+}
+
+export function canSell(run: RunState, uid: number): boolean {
+  const f = find(run, uid);
+  if (!f) return false;
+  if (f.at === 'bag') return BAG_BY_ID[f.p.defId].sellable && itemsOnBag(run.board, f.p).length === 0;
+  return true;
+}
+
+export function sell(run: RunState, uid: number): boolean {
+  if (!canSell(run, uid)) return false;
+  const f = find(run, uid)!;
+  run.gold += sellValue(f.p.defId);
+  remove(run, uid);
+  return true;
+}
+
+function remove(run: RunState, uid: number) {
+  run.board.items = run.board.items.filter((i) => i.uid !== uid);
+  run.board.bags = run.board.bags.filter((i) => i.uid !== uid);
+  run.bench = run.bench.filter((i) => i.uid !== uid);
+}
+
+/** Can this thing be moved to `to`? */
+export function canMove(run: RunState, uid: number, to: Where): boolean {
+  const f = find(run, uid);
+  if (!f) return false;
+  const def = getDef(f.p.defId);
+  if (f.at === 'bag' && (!BAG_BY_ID[def.id].sellable || itemsOnBag(run.board, f.p).length > 0)) return false;
+  if (to.where === 'bench') return f.at === 'bench' || run.bench.length < BENCH_SIZE;
+  const p = { defId: def.id, x: to.x, y: to.y, rot: to.rot };
+  return def.kind === 'bag' ? canPlaceBag(run.board, p, uid) : canPlaceItem(run.board, p, uid);
+}
+
+export function move(run: RunState, uid: number, to: Where): boolean {
+  if (!canMove(run, uid, to)) return false;
+  const f = find(run, uid)!;
+  const def = getDef(f.p.defId);
+  if (to.where === 'bench') {
+    if (f.at === 'bench') {
+      if (to.rot !== undefined) f.p.rot = to.rot;
+      return true;
+    }
+    remove(run, uid);
+    run.bench.push({ uid, defId: def.id, rot: to.rot ?? f.p.rot });
+    return true;
+  }
+  remove(run, uid);
+  (def.kind === 'bag' ? run.board.bags : run.board.items).push({ uid, defId: def.id, x: to.x, y: to.y, rot: to.rot });
+  return true;
+}
+
+/** Rotates in place. On the board it only succeeds if the rotated shape still fits. */
+export function rotate(run: RunState, uid: number): boolean {
+  const f = find(run, uid);
+  if (!f) return false;
+  const rot = (1 - f.p.rot) as 0 | 1;
+  if (f.at === 'bench') {
+    f.p.rot = rot;
+    return true;
+  }
+  return move(run, uid, { where: 'board', x: f.p.x, y: f.p.y, rot });
+}
+
+export interface BattleSetup {
+  enemyName: string;
+  /** 'ghost' = another player's recorded board for this round; 'bot' = generated fallback. */
+  enemySource: 'ghost' | 'bot';
+  /** For ghosts: which run, its record at this round, and items that no longer exist or fit. */
+  ghost?: { runId: string; wins: number; lives: number; dropped: string[] };
+  /** Champion each side plays: [you, enemy]. */
+  champions: [string, string];
+  enemyBoard: Board;
+  playerBoard: Board;
+  result: BattleResult;
+  merged: string[];
+}
+
+/**
+ * Ends the shop phase: finds an opponent and runs the fight.
+ * Recipes no longer merge on their own here (Roger); the player combines by dragging or with the Combine button.
+ */
+export function fight(run: RunState, useGhosts = true): BattleSetup {
+  const merged: { defId: string }[] = [];
+  const toStorage: string[] = [];
+  const enemySeed = hashSeed(run.seed, 'enemy', run.round, run.history.length);
+  // Async PvP: fight another player's board from this round if one is recorded, else a bot.
+  const g = useGhosts ? ghosts.pick(run) : null;
+  const enemyChampion = g ? g.championId : botChampion(enemySeed);
+  const enemy = g ? { name: g.name, board: g.board } : botBoard(run.round, enemySeed, undefined, enemyChampion);
+  const playerBoard: Board = structuredClone(run.board);
+  const result = simulate(
+    { name: 'You', championId: run.championId, round: run.round, board: playerBoard },
+    { name: enemy.name, championId: enemyChampion, round: run.round, board: enemy.board },
+    hashSeed(run.seed, 'battle', run.round),
+  );
+  return {
+    enemyName: enemy.name,
+    enemySource: g ? 'ghost' : 'bot',
+    ghost: g ? { runId: g.runId, wins: g.wins, lives: g.lives, dropped: g.dropped } : undefined,
+    champions: [run.championId, enemyChampion],
+    enemyBoard: enemy.board,
+    playerBoard,
+    result,
+    merged: [...merged.map((m) => m.defId), ...toStorage].map((id) => ITEM_BY_ID[id].name),
+  };
+}
+
+export function applyResult(run: RunState, setup: BattleSetup): void {
+  const won = setup.result.winner === 0;
+  const before = { wins: run.wins, lives: run.lives };
+  if (won) run.wins++;
+  else run.lives--;
+  run.history.push({ round: run.round, won, enemy: setup.enemyName, ...(setup.ghost ? { ghost: setup.ghost.runId } : {}) });
+  // Record the board this player fought with, so later players at this round can fight it.
+  ghosts.record(run, run.round, setup.playerBoard, won, before);
+  if (isOver(run)) return;
+  run.round++;
+  run.rerolls = 0;
+  const coins = run.board.items.reduce((s, i) => s + (ITEM_BY_ID[i.defId].goldPerRound ?? 0), 0);
+  run.gold += incomeFor(run.round) + coins + (won ? 1 : 0);
+  rollShop(run);
+}
+
+const SAVE_KEY = 'backpack-battler:run:v1';
+export function saveRun(run: RunState | null): void {
+  try {
+    if (run && !isOver(run)) localStorage.setItem(SAVE_KEY, JSON.stringify(run));
+    else localStorage.removeItem(SAVE_KEY);
+  } catch {
+    /* storage unavailable: runs just won't resume */
+  }
+}
+export function loadRun(): RunState | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const run = JSON.parse(raw) as RunState;
+    if (run.version !== 1) return null;
+    run.runId ??= newRunId(run.seed);
+    // Items merged into others (Seedstone -> Garnet Shard) keep working in old saves.
+    for (const p of [...run.board.items, ...run.bench]) p.defId = migrateId(p.defId);
+    for (const o of run.shop) if (o.defId) o.defId = migrateId(o.defId);
+    return run;
+  } catch {
+    return null;
+  }
+}
+
+/** Combines the recipe pair that this item is part of, right away in the shop. */
+export function combine(run: RunState, uid: number): { ok: boolean; result?: string } {
+  const { merged, toStorage } = applyMerges(run.board, () => nextUid(run), (m) => m.a.uid === uid || m.b.uid === uid);
+  for (const id of toStorage) run.bench.push({ uid: nextUid(run), defId: id, rot: 0 });
+  const result = merged[0]?.defId ?? toStorage[0];
+  return result ? { ok: true, result } : { ok: false };
+}
+
+/**
+ * Drag-and-drop combine: drop item `uid` (from the backpack or storage) onto `targetUid` in the backpack.
+ * The finished item takes the target's spot (or the nearest place it fits); if nothing fits it goes to storage.
+ */
+export function combineOnto(run: RunState, uid: number, targetUid: number): { ok: boolean; result?: string } {
+  if (uid === targetUid) return { ok: false };
+  const src = find(run, uid);
+  const target = run.board.items.find((i) => i.uid === targetUid);
+  if (!src || src.at === 'bag' || !target) return { ok: false };
+  const result = recipeFor(src.p.defId, target.defId);
+  if (!result) return { ok: false };
+  const prefer = new Set(cellsOf(target).map(([x, y]) => `${x},${y}`));
+  if (src.at === 'item') for (const [x, y] of cellsOf(src.p as Placed)) prefer.add(`${x},${y}`);
+  run.board.items = run.board.items.filter((i) => i.uid !== uid && i.uid !== targetUid);
+  run.bench = run.bench.filter((i) => i.uid !== uid);
+  const spot = bestSpot(run.board, result, prefer);
+  if (spot) run.board.items.push({ ...spot, uid: nextUid(run) });
+  else run.bench.push({ uid: nextUid(run), defId: result, rot: 0 });
+  return { ok: true, result };
+}
+
+export type BuyTarget = Where | { combine: number };
+
+/** Drag-to-buy: buy shop offer `idx` straight into a backpack spot, storage, or onto a recipe partner. */
+export function buyTo(run: RunState, idx: number, to: BuyTarget): { ok: boolean; reason?: string; result?: string } {
+  const o = run.shop[idx];
+  if (!o?.defId) return { ok: false, reason: 'Sold out' };
+  const price = priceOf(o.defId);
+  if (run.gold < price) return { ok: false, reason: 'Not enough gold' };
+  const def = getDef(o.defId);
+  let result: string | undefined;
+  if ('combine' in to) {
+    const target = run.board.items.find((i) => i.uid === to.combine);
+    result = (target && def.kind === 'item' && recipeFor(def.id, target.defId)) || undefined;
+    if (!target || !result) return { ok: false, reason: "Those don't combine" };
+    const prefer = new Set(cellsOf(target).map(([x, y]) => `${x},${y}`));
+    run.board.items = run.board.items.filter((i) => i.uid !== target.uid);
+    const spot = bestSpot(run.board, result, prefer);
+    if (spot) run.board.items.push({ ...spot, uid: nextUid(run) });
+    else run.bench.push({ uid: nextUid(run), defId: result, rot: 0 });
+  } else if (to.where === 'bench') {
+    if (def.kind === 'bag') return { ok: false, reason: 'Bags go on the board' };
+    if (run.bench.length >= BENCH_SIZE) return { ok: false, reason: 'Storage is full' };
+    run.bench.push({ uid: nextUid(run), defId: def.id, rot: to.rot ?? 0 });
+  } else {
+    const p = { defId: def.id, x: to.x, y: to.y, rot: to.rot };
+    const fits = def.kind === 'bag' ? canPlaceBag(run.board, p) : canPlaceItem(run.board, p);
+    if (!fits) return { ok: false, reason: "Doesn't fit there" };
+    (def.kind === 'bag' ? run.board.bags : run.board.items).push({ ...p, uid: nextUid(run) });
+  }
+  run.gold -= price;
+  o.defId = null;
+  o.locked = false;
+  return { ok: true, result };
+}

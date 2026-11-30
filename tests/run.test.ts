@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { applyResult, buy, fight, newRun, reroll, sell, isOver, move, rotate, combine, combineOnto, buyTo } from '../src/game/run';
+
+describe('run', () => {
+  it('starts with a backpack, Iron Plate, Wooden Sword and 6 gold', () => {
+    const run = newRun(123);
+    expect(run.gold).toBe(6);
+    expect(run.board.items.map((i) => i.defId).sort()).toEqual(['iron_plate', 'wooden_sword']);
+    expect(run.shop.every((o) => o.defId)).toBe(true);
+  });
+
+  it('shop rolls are reproducible from the seed', () => {
+    expect(newRun(5).shop).toEqual(newRun(5).shop);
+  });
+
+  it('buying spends gold and selling refunds half', () => {
+    const run = newRun(77);
+    run.gold = 50;
+    const before = run.gold;
+    const r = buy(run, 0);
+    expect(r.ok).toBe(true);
+    expect(run.gold).toBeLessThan(before);
+    const uid = run.uidCounter - 1;
+    const g = run.gold;
+    expect(sell(run, uid)).toBe(true);
+    expect(run.gold).toBeGreaterThan(g);
+  });
+
+  it('reroll costs 1 gold and keeps locked offers', () => {
+    const run = newRun(9);
+    run.shop[0].locked = true;
+    const kept = run.shop[0].defId;
+    reroll(run);
+    expect(run.gold).toBe(5);
+    expect(run.shop[0].defId).toBe(kept);
+  });
+
+  it('a locked offer stays through rerolls and into the next round', () => {
+    const run = newRun(11);
+    run.gold = 20;
+    run.shop[2].locked = true;
+    const kept = run.shop[2].defId;
+    reroll(run);
+    reroll(run);
+    expect(run.shop[2].defId).toBe(kept);
+    applyResult(run, fight(run));
+    expect(run.shop[2].defId).toBe(kept);
+    expect(run.shop[2].locked).toBe(true);
+    // Buying it clears the lock
+    run.gold = 99;
+    buy(run, 2);
+    expect(run.shop[2].locked).toBe(false);
+  });
+
+  it('items move between storage and backpack and rotate', () => {
+    const run = newRun(3);
+    const sword = run.board.items.find((i) => i.defId === 'wooden_sword')!;
+    expect(move(run, sword.uid, { where: 'bench' })).toBe(true);
+    expect(run.bench).toHaveLength(1);
+    expect(move(run, sword.uid, { where: 'board', x: 4, y: 3, rot: 1 })).toBe(true);
+    expect(rotate(run, sword.uid)).toBe(false); // vertical would hang off the bottom edge
+  });
+
+  it('a full run finishes', () => {
+    const run = newRun(2024);
+    let guard = 0;
+    while (!isOver(run) && guard++ < 30) applyResult(run, fight(run));
+    expect(isOver(run)).toBe(true);
+  });
+
+  it('combines an adjacent recipe pair in the shop', () => {
+    const run = newRun(5);
+    run.board.items = [
+      { uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 },
+      { uid: 901, defId: 'spiked_shield', x: 4, y: 1, rot: 0 },
+    ];
+    run.board.bags.push({ uid: 902, defId: 'satchel', x: 6, y: 1, rot: 0 });
+    const r = combine(run, 901);
+    expect(r).toEqual({ ok: true, result: 'bramble_mail' });
+    expect(run.board.items.map((i) => i.defId)).toEqual(['bramble_mail']);
+    expect(combine(run, 999).ok).toBe(false);
+  });
+
+  it('does not auto-merge recipe pairs when the fight starts', () => {
+    const run = newRun(5);
+    run.board.items = [
+      { uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 },
+      { uid: 901, defId: 'spiked_shield', x: 4, y: 1, rot: 0 },
+    ];
+    run.board.bags.push({ uid: 902, defId: 'satchel', x: 6, y: 1, rot: 0 });
+    const setup = fight(run);
+    expect(setup.merged).toHaveLength(0);
+    expect(run.board.items.map((i) => i.defId).sort()).toEqual(['iron_plate', 'spiked_shield']);
+  });
+
+  it('combines by dropping one part onto its partner, from the backpack or storage', () => {
+    const run = newRun(6);
+    run.board.items = [
+      { uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 },
+      { uid: 901, defId: 'wooden_sword', x: 4, y: 1, rot: 0 },
+    ];
+    run.bench = [{ uid: 902, defId: 'spiked_shield', rot: 0 }];
+    expect(combineOnto(run, 901, 900).ok).toBe(false); // not a recipe
+    expect(combineOnto(run, 902, 900)).toEqual({ ok: true, result: 'bramble_mail' });
+    expect(run.bench).toHaveLength(0);
+    expect(run.board.items.map((i) => i.defId).sort()).toEqual(['bramble_mail', 'wooden_sword']);
+  });
+
+  it('drag-to-buy places the offer where it is dropped, or combines it', () => {
+    const run = newRun(8);
+    run.gold = 20;
+    run.board.items = [{ uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 }];
+    run.shop[0] = { defId: 'apple', locked: false };
+    run.shop[1] = { defId: 'spiked_shield', locked: true };
+    run.shop[2] = { defId: 'wooden_sword', locked: false };
+    expect(buyTo(run, 0, { where: 'board', x: 0, y: 0, rot: 0 }).ok).toBe(false); // off the bag
+    expect(buyTo(run, 0, { where: 'board', x: 5, y: 3, rot: 0 }).ok).toBe(true);
+    expect(run.board.items.some((i) => i.defId === 'apple' && i.x === 5 && i.y === 3)).toBe(true);
+    expect(buyTo(run, 1, { combine: 900 })).toEqual({ ok: true, result: 'bramble_mail' });
+    expect(run.shop[1]).toEqual({ defId: null, locked: false });
+    expect(buyTo(run, 2, { where: 'bench' }).ok).toBe(true);
+    expect(run.bench.map((b) => b.defId)).toEqual(['wooden_sword']);
+    expect(run.gold).toBe(20 - 3 - 6 - 3);
+  });
+});

@@ -1,0 +1,84 @@
+import Phaser from 'phaser';
+import { getDef, ITEM_BY_ID, RECIPES, craftCost, priceOf } from '../data';
+import { cellCount, size } from '../game/grid';
+import { drawItem } from './itemView';
+import { C, H, RARITY_COLOR, W, hex, text } from './theme';
+
+/** Recipes that use `id` as a part (Roger: tap a component to plan what it builds into). */
+export function recipesUsing(id: string) {
+  return RECIPES.filter((r) => r.a === id || r.b === id).map((r) => ({ partner: r.a === id ? r.b : r.a, result: r.result }));
+}
+
+/** Draws an item's real shape scaled to fit inside maxW x maxH (top-left at 0,0). */
+export function drawShapeFit(scene: Phaser.Scene, defId: string, maxW: number, maxH: number, maxCell = 40): Phaser.GameObjects.Container {
+  const { w, h } = size(defId, 0);
+  const cell = Math.max(8, Math.floor(Math.min(maxW / w, maxH / h, maxCell)));
+  return drawItem(scene, defId, 0, cell);
+}
+
+const cellsLabel = (id: string) => {
+  const { w, h } = size(id, 0);
+  const n = cellCount(id);
+  return n === w * h ? `${n} cells (${w}×${h})` : `${n} cells, odd shape`;
+};
+
+/** A card showing what a combine will make: drawn shape, name, size and effect. */
+export function resultCard(scene: Phaser.Scene, resultId: string, x: number, y: number, w: number, h: number): Phaser.GameObjects.Container {
+  const def = getDef(resultId);
+  const c = scene.add.container(x, y);
+  const g = scene.add.graphics();
+  g.fillStyle(0x15121f, 0.96).fillRoundedRect(0, 0, w, h, 16);
+  g.lineStyle(3, C.gold, 1).strokeRoundedRect(0, 0, w, h, 16);
+  c.add(g);
+  const box = h - 32;
+  const shape = drawShapeFit(scene, resultId, box, box, 48);
+  shape.setPosition(16 + (box - shape.getData('pw')) / 2, 16 + (box - shape.getData('ph')) / 2);
+  c.add(shape);
+  const tx = 32 + box;
+  const color = def.kind === 'bag' ? '#f3efe0' : hex(RARITY_COLOR[def.rarity]);
+  c.add(text(scene, tx, 14, `✨ ${def.name}`, 22, color, { fontStyle: 'bold' }));
+  c.add(text(scene, tx, 44, cellsLabel(resultId), 15, '#fde68a'));
+  c.add(text(scene, tx, 68, def.desc, 15, '#e7e2f7', { wordWrap: { width: w - tx - 14 }, maxLines: Math.max(1, Math.floor((h - 76) / 19)) }));
+  return c;
+}
+
+/** Full-screen list of everything `id` builds into, with the partner part and the result's shape. */
+export function showRecipesFor(scene: Phaser.Scene, id: string, owned: Set<string>, depth = 60): Phaser.GameObjects.Container {
+  const root = scene.add.container(0, 0).setDepth(depth);
+  const close = () => root.destroy();
+  const uses = recipesUsing(id);
+  const ROW = 118;
+  const PH = Math.min(H - 80, 110 + uses.length * ROW + 50);
+  const PY = (H - PH) / 2;
+  const PX = 24, PW = W - 48;
+  root.add(scene.add.rectangle(0, 0, W, H, 0x000000, 0.65).setOrigin(0).setInteractive().on('pointerup', close));
+  const g = scene.add.graphics();
+  g.fillStyle(C.panel, 1).fillRoundedRect(PX, PY, PW, PH, 18);
+  g.lineStyle(3, C.gold, 1).strokeRoundedRect(PX, PY, PW, PH, 18);
+  // Swallow taps on the panel so only the shade closes it.
+  const block = scene.add.zone(PX, PY, PW, PH).setOrigin(0).setInteractive();
+  root.add([g, block]);
+  const me = getDef(id);
+  root.add(text(scene, W / 2, PY + 22, `${me.icon} ${me.name} builds into`, 26, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5, 0));
+  root.add(text(scene, W / 2, PY + 60, 'Drag one part onto the other to combine. ✓ = you have the partner', 15, '#a59fc0').setOrigin(0.5, 0));
+  uses.forEach((u, i) => {
+    const y = PY + 96 + i * ROW;
+    const res = getDef(u.result);
+    const part = ITEM_BY_ID[u.partner];
+    const rg = scene.add.graphics();
+    rg.fillStyle(0x2a2440, 1).fillRoundedRect(PX + 12, y, PW - 24, ROW - 10, 12);
+    root.add(rg);
+    const box = ROW - 26;
+    const shape = drawShapeFit(scene, u.result, box, box, 30);
+    shape.setPosition(PX + 22 + (box - shape.getData('pw')) / 2, y + 8 + (box - shape.getData('ph')) / 2);
+    root.add(shape);
+    const tx = PX + 34 + box;
+    root.add(text(scene, tx, y + 8, res.name, 20, hex(RARITY_COLOR[res.rarity]), { fontStyle: 'bold' }));
+    root.add(text(scene, PX + PW - 24, y + 11, cellsLabel(u.result), 14, '#fde68a').setOrigin(1, 0));
+    root.add(text(scene, PX + PW - 24, y + 34, `🔨 ${craftCost(u.result)} · built 🪙 ${priceOf(u.result)}`, 14, '#86efac').setOrigin(1, 0));
+    root.add(text(scene, tx, y + 34, `+ ${part.icon} ${part.name}${owned.has(u.partner) ? ' ✓' : ''}`, 16, owned.has(u.partner) ? '#86efac' : '#e7e2f7'));
+    root.add(text(scene, tx, y + 58, res.desc, 13, '#a59fc0', { wordWrap: { width: PX + PW - 24 - tx }, maxLines: 2 }));
+  });
+  root.add(text(scene, W / 2, PY + PH - 34, 'Tap outside to close', 15, '#6b6585').setOrigin(0.5, 0));
+  return root;
+}

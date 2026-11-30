@@ -1,0 +1,601 @@
+import Phaser from 'phaser';
+import { getDef, priceOf, craftCost, sellValue, CHAMPIONS, ITEM_BY_ID, RECIPES, SHAPES } from '../data';
+import { BOARD_H, BOARD_W, canPlaceBag, canPlaceItem, cellsOf, recipeFor, neighbours, pendingMerges, size, shapeCells, cellCount } from '../game/grid';
+import { computeStats } from '../sim/combat';
+import {
+  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, canMove, buyTo, canSell, combine, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
+} from '../game/run';
+import { session } from '../game/session';
+import { drawItem, itemIcon, outlineCells } from '../ui/itemView';
+import { SKILL_ICON, scalingTag, showSkillInfo } from '../ui/skillInfo';
+import { drawShapeFit, recipesUsing, resultCard, showRecipesFor } from '../ui/recipeView';
+import { C, H, RARITY_COLOR, RARITY_FILL, W, button, floatText, hex, text } from '../ui/theme';
+import { sfx } from '../audio/sfx';
+import { soundButton } from '../ui/soundButton';
+
+const CELL = 72;
+const BX = (W - BOARD_W * CELL) / 2; // board left
+const BY = 404; // board top
+const SHOP_Y = 104;
+const CARD_W = 128;
+const CARD_H = 186;
+const SHOP_BOTTOM = 372;
+const BENCH_Y = BY + BOARD_H * CELL + 44;
+const SLOT = 74;
+const SLOT_GAP = 5;
+const BENCH_X = (W - (BENCH_SIZE * SLOT + (BENCH_SIZE - 1) * SLOT_GAP)) / 2;
+const INFO_Y = BENCH_Y + SLOT + 24;
+
+export class ShopScene extends Phaser.Scene {
+  private layer!: Phaser.GameObjects.Container;
+  private preview!: Phaser.GameObjects.Graphics;
+  private sellZone!: Phaser.GameObjects.Container;
+  private selected: number | null = null;
+  private selectedOffer: number | null = null;
+  private dragging = false;
+  private combineHint!: Phaser.GameObjects.Text;
+  /** Drawn preview of the item a combine will make (shown over the shop while you aim). */
+  private resultPanel: Phaser.GameObjects.Container | null = null;
+
+  constructor() {
+    super('shop');
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor(C.bg);
+    this.input.dragDistanceThreshold = 10;
+    this.layer = this.add.container(0, 0);
+    this.preview = this.add.graphics().setDepth(20);
+    this.sellZone = this.add.container(0, 0).setDepth(15).setVisible(false);
+    const sz = this.add.graphics();
+    sz.fillStyle(0x7f1d1d, 0.85).fillRoundedRect(12, SHOP_Y - 8, W - 24, SHOP_BOTTOM - SHOP_Y + 8, 18);
+    sz.lineStyle(3, C.bad, 1).strokeRoundedRect(12, SHOP_Y - 8, W - 24, SHOP_BOTTOM - SHOP_Y + 8, 18);
+    this.sellZone.add([sz, text(this, W / 2, (SHOP_Y + SHOP_BOTTOM) / 2, '', 34).setOrigin(0.5)]);
+    this.combineHint = text(this, W / 2, BY - 24, '', 22, '#fde68a', { fontStyle: 'bold', backgroundColor: '#3a2d0a', padding: { x: 14, y: 6 } }).setOrigin(0.5).setDepth(25).setVisible(false);
+    this.selected = null;
+    this.selectedOffer = null;
+    this.resultPanel = null;
+    // Tapping empty space (not an item, card or button) clears the selection and shows your stats again.
+    this.input.on('pointerup', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (this.dragging || p.getDistance() > 10 || over.length) return;
+      if (this.selected === null && this.selectedOffer === null) return;
+      this.selected = null;
+      this.selectedOffer = null;
+      this.render();
+    });
+    this.render();
+  }
+
+  private get run() {
+    return session.run!;
+  }
+
+  private commit() {
+    saveRun(this.run);
+    this.render();
+  }
+
+  private render() {
+    this.layer.removeAll(true);
+    const run = this.run;
+    const L = (o: Phaser.GameObjects.GameObject) => this.layer.add(o);
+
+    // ---- header ----
+    const hg = this.add.graphics();
+    hg.fillStyle(C.panel, 1).fillRect(0, 0, W, 80);
+    L(hg);
+    L(text(this, 24, 40, `Round ${run.round}`, 30, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    L(text(this, 200, 40, `🪙 ${run.gold}`, 28, hex(C.gold), { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    L(text(this, 310, 40, `❤️ ${run.lives}`, 28).setOrigin(0, 0.5));
+    L(text(this, 405, 40, `🏆 ${run.wins}/${WINS_TO_WIN}`, 28).setOrigin(0, 0.5));
+    L(soundButton(this, 544, 40, 46, 50));
+    L(button(this, W - 120, 40, 64, 50, '📖', () => this.scene.start('recipes'), { size: 26 }));
+    L(button(this, W - 46, 40, 64, 50, '☰', () => this.scene.start('menu'), { size: 28 }));
+
+    // ---- shop ----
+    run.shop.forEach((offer, i) => {
+      const x = 16 + i * (CARD_W + 10);
+      const card = this.add.container(x, SHOP_Y);
+      const g = this.add.graphics();
+      card.add(g);
+      if (!offer.defId) {
+        g.fillStyle(C.slot, 1).fillRoundedRect(0, 0, CARD_W, CARD_H, 14);
+        g.lineStyle(2, C.slotLine, 1).strokeRoundedRect(0, 0, CARD_W, CARD_H, 14);
+        card.add(text(this, CARD_W / 2, CARD_H / 2, 'Sold', 22, '#6b6585').setOrigin(0.5));
+        L(card);
+        return;
+      }
+      const def = getDef(offer.defId);
+      const price = priceOf(def.id);
+      const afford = run.gold >= price;
+      g.fillStyle(def.kind === 'bag' ? 0x3a2a1c : RARITY_FILL[def.rarity], 1).fillRoundedRect(0, 0, CARD_W, CARD_H, 14);
+      const edge = this.selectedOffer === i ? 0xffffff : offer.locked ? C.gold : def.kind === 'bag' ? C.leatherLine : RARITY_COLOR[def.rarity];
+      g.lineStyle(this.selectedOffer === i || offer.locked ? 4 : 2, edge, 1);
+      g.strokeRoundedRect(0, 0, CARD_W, CARD_H, 14);
+      card.add(itemIcon(this, CARD_W / 2, 52, def.id, 62, 46));
+      if (offer.locked) {
+        g.fillStyle(C.gold, 1).fillRoundedRect(CARD_W / 2 - 40, -12, 80, 24, 12);
+        card.add(text(this, CARD_W / 2, 0, 'LOCKED', 14, '#1c1829', { fontStyle: 'bold' }).setOrigin(0.5));
+      }
+      card.add(text(this, CARD_W / 2, 104, def.name, 17, '#f3efe0', { align: 'center', wordWrap: { width: CARD_W - 12 } }).setOrigin(0.5));
+      const { w, h } = size(def.id, 0);
+      card.add(text(this, CARD_W / 2, 136, SHAPES[def.id] ? `${cellCount(def.id)} cells, odd shape` : `${w}×${h}${def.kind === 'bag' ? ' bag' : ''}`, 15, SHAPES[def.id] ? '#fde68a' : '#a59fc0').setOrigin(0.5));
+      card.add(text(this, 12, CARD_H - 30, `🪙 ${price}`, 20, afford ? hex(C.gold) : '#8a6d2a', { fontStyle: 'bold' }));
+      // Built items cost more here than their parts do: show the crafting price as a reminder.
+      const craft = craftCost(def.id);
+      if (craft !== null && craft < price) card.add(text(this, 8, 8, `🔨 ${craft}`, 14, '#86efac', { fontStyle: 'bold', backgroundColor: '#14301f', padding: { x: 5, y: 2 } }));
+      card.setInteractive(new Phaser.Geom.Rectangle(0, 0, CARD_W, CARD_H), Phaser.Geom.Rectangle.Contains);
+      card.on('pointerup', () => {
+        if (this.dragging) return;
+        if (this.selectedOffer === i) {
+          // Tapping the selected card again just deselects it. Buy by dragging or with the Buy button.
+          this.selectedOffer = null;
+          this.render();
+        } else {
+          this.selectedOffer = i;
+          this.selected = null;
+          this.render();
+        }
+      });
+      L(card);
+      this.makeCardDraggable(card, i, def.id);
+      // Lock toggle: a locked offer stays through rerolls and into the next round.
+      const lock = this.add.container(x + CARD_W - 32, SHOP_Y + CARD_H - 22);
+      const lg = this.add.graphics();
+      lg.fillStyle(offer.locked ? C.gold : 0x000000, offer.locked ? 1 : 0.35).fillRoundedRect(-26, -17, 52, 34, 10);
+      lg.lineStyle(2, offer.locked ? C.gold : 0xffffff, offer.locked ? 1 : 0.35).strokeRoundedRect(-26, -17, 52, 34, 10);
+      lock.add([lg, text(this, 0, 0, offer.locked ? '🔒' : '🔓', 22).setOrigin(0.5)]);
+      lock.setSize(52, 34);
+      lock.setInteractive({ useHandCursor: true }).on('pointerup', (_p: unknown, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+        e.stopPropagation();
+        toggleLock(run, i);
+        sfx.play(run.shop[i].locked ? 'lock' : 'unlock');
+        this.commit();
+      });
+      L(lock);
+    });
+
+    const rr = button(this, 96, SHOP_BOTTOM - 0, 160, 50, `🔄 Reroll  ${REROLL_COST}`, () => {
+      sfx.play(reroll(run) ? 'reroll' : 'deny');
+      this.selectedOffer = null;
+      this.commit();
+    }, { size: 21 }).setEnabled(run.gold >= REROLL_COST);
+    L(rr);
+    L(text(this, 190, SHOP_BOTTOM, 'Drag a card into your bag to buy it (or tap it, then Buy). 🔒 keeps it. Tap an item to rotate. Drop a part on its partner to combine.', 16, '#a59fc0', { wordWrap: { width: 510 } }).setOrigin(0, 0.5));
+
+    // ---- board ----
+    const bg = this.add.graphics();
+    for (let y = 0; y < BOARD_H; y++)
+      for (let x = 0; x < BOARD_W; x++) {
+        bg.fillStyle(C.slot, 1).fillRoundedRect(BX + x * CELL + 2, BY + y * CELL + 2, CELL - 4, CELL - 4, 8);
+      }
+    L(bg);
+    const merges = pendingMerges(run.board);
+    const mergeUids = new Set(merges.flatMap((m) => [m.a.uid, m.b.uid]));
+    const selPlaced = this.selected !== null ? run.board.items.find((i) => i.uid === this.selected) : undefined;
+    const nearUids = new Set(selPlaced ? neighbours(run.board, selPlaced).map((n) => n.uid) : []);
+
+    for (const b of run.board.bags) {
+      const v = drawItem(this, b.defId, b.rot, CELL);
+      v.setPosition(BX + b.x * CELL, BY + b.y * CELL);
+      L(v);
+      if (priceOf(b.defId) > 0) this.makeDraggable(v, b.uid); // starting bags stay put
+    }
+    for (const it of run.board.items) {
+      const v = drawItem(this, it.defId, it.rot, CELL, { badge: mergeUids.has(it.uid) ? '✨' : undefined });
+      v.setPosition(BX + it.x * CELL, BY + it.y * CELL);
+      L(v);
+      this.makeDraggable(v, it.uid);
+      if (it.uid === this.selected || nearUids.has(it.uid)) {
+        const o = this.add.graphics();
+        outlineCells(o, shapeCells(it.defId, it.rot), CELL, 2, it.uid === this.selected ? 4 : 3, it.uid === this.selected ? 0xffffff : 0xfde68a, BX + it.x * CELL, BY + it.y * CELL);
+        L(o);
+      }
+    }
+
+    // ---- storage ----
+    L(text(this, BX, BENCH_Y - 30, `Storage (${run.bench.length}/${BENCH_SIZE}), not used in battle`, 18, '#a59fc0'));
+    const sg = this.add.graphics();
+    for (let i = 0; i < BENCH_SIZE; i++) {
+      sg.fillStyle(C.slot, 1).fillRoundedRect(BENCH_X + i * (SLOT + SLOT_GAP), BENCH_Y, SLOT, SLOT, 10);
+      sg.lineStyle(2, C.slotLine, 1).strokeRoundedRect(BENCH_X + i * (SLOT + SLOT_GAP), BENCH_Y, SLOT, SLOT, 10);
+    }
+    L(sg);
+    run.bench.forEach((it, i) => {
+      const { w, h } = size(it.defId, it.rot);
+      const cell = Math.min((SLOT - 6) / w, (SLOT - 6) / h);
+      const v = drawItem(this, it.defId, it.rot, cell);
+      v.setPosition(BENCH_X + i * (SLOT + SLOT_GAP) + (SLOT - w * cell) / 2, BENCH_Y + (SLOT - h * cell) / 2);
+      L(v);
+      this.makeDraggable(v, it.uid, cell);
+      if (it.uid === this.selected) {
+        const o = this.add.graphics().lineStyle(4, 0xffffff, 1).strokeRoundedRect(BENCH_X + i * (SLOT + SLOT_GAP), BENCH_Y, SLOT, SLOT, 10);
+        L(o);
+      }
+    });
+
+    // ---- info panel ----
+    this.renderInfo(merges.map((m) => getDef(m.result).name));
+
+    // ---- fight ----
+    L(button(this, W / 2, H - 62, W - 48, 84, '⚔️  Fight!', () => this.startFight(), { fill: 0x9a3412, size: 34 }));
+  }
+
+  private renderInfo(mergeNames: string[]) {
+    const run = this.run;
+    const L = (o: Phaser.GameObjects.GameObject) => this.layer.add(o);
+    const pg = this.add.graphics();
+    const ih = H - 124 - INFO_Y;
+    pg.fillStyle(C.panel, 1).fillRoundedRect(16, INFO_Y, W - 32, ih, 16);
+    L(pg);
+    let defId: string | null = null;
+    let owned = false;
+    let uid: number | null = null;
+    if (this.selectedOffer !== null) defId = run.shop[this.selectedOffer]?.defId ?? null;
+    else if (this.selected !== null) {
+      const f = find(run, this.selected);
+      if (f) {
+        defId = f.p.defId;
+        owned = true;
+        uid = this.selected;
+      }
+    }
+    if (!defId) {
+      const champ = CHAMPIONS[run.championId];
+      L(text(this, 36, INFO_Y + 18, `${champ.icon} ${champ.name}, ${champ.title}`, 22, '#f3efe0', { fontStyle: 'bold' }));
+      // Stats as they will be in the next fight (recipes only combine when you combine them).
+      const st = computeStats(champ.id, run.round, run.board);
+      const asTotal = champ.attackSpeed * (1 + st.as);
+      L(text(this, 36, INFO_Y + 50,
+        `❤️ ${st.maxHp}   ⚔️ ${st.ad} AD   ✨ ${st.ap} AP   ⚡ ${asTotal.toFixed(2)}/s   🛡️ ${st.armor}   🧿 ${st.mr}   💧 ${st.startMana} +${st.manaRegen}/s` +
+          (st.haste > 0 ? `   ⏱️ ${st.haste} haste` : '') +
+          (st.crit > 0 ? `   🎯 ${Math.round(st.crit * 100)}%` : ''),
+        17, '#f3efe0', { wordWrap: { width: W - 72 } }));
+      // Skill buttons: tap for what each does and what it scales with.
+      const icons = [SKILL_ICON[champ.skills[0].fx], SKILL_ICON[champ.skills[1].fx], champ.ult.icon];
+      const names = [champ.skills[0].name, champ.skills[1].name, champ.ult.name];
+      const bw = (W - 72 - 2 * 10) / 3;
+      [0, 1, 2].forEach((i) => {
+        const x = 36 + i * (bw + 10), y = INFO_Y + 92;
+        const bg = this.add.graphics();
+        bg.fillStyle(0x2a2440, 1).fillRoundedRect(x, y, bw, 56, 10);
+        bg.lineStyle(2, i === 2 ? C.accent : 0x5b4f8a, 1).strokeRoundedRect(x, y, bw, 56, 10);
+        L(bg);
+        L(text(this, x + 10, y + 28, icons[i], 26).setOrigin(0, 0.5));
+        L(text(this, x + 46, y + 8, `${['Q', 'W', 'R'][i]} · ${names[i]}`, 15, '#f3efe0', { fontStyle: 'bold' }));
+        L(text(this, x + 46, y + 30, scalingTag(champ, i), 13, '#fde68a'));
+        const z = this.add.zone(x, y, bw, 56).setOrigin(0).setInteractive({ useHandCursor: true });
+        z.on('pointerup', () => {
+          showSkillInfo(this, champ, st, i, { color: C.accent, buildLabel: 'your current build', onClose: () => {}, depth: 60 });
+        });
+        L(z);
+      });
+      L(text(this, W - 36, INFO_Y + 20, 'Tap a skill for details', 13, '#6b6585').setOrigin(1, 0));
+      if (mergeNames.length)
+        L(text(this, 36, INFO_Y + ih - 22, `✨ Ready to combine: ${mergeNames.join(', ')}. Drag one part onto the other.`, 14, '#fde68a'));
+      return;
+    }
+    const def = getDef(defId);
+    const color = def.kind === 'bag' ? hex(C.leatherLine) : hex(RARITY_COLOR[def.rarity]);
+    L(text(this, 36, INFO_Y + 16, `${def.icon} ${def.name}`, 24, '#f3efe0', { fontStyle: 'bold' }));
+    const tags = def.kind === 'bag' ? 'Bag' : `${def.rarity} · ${def.tags.join(', ')}`;
+    L(text(this, 36, INFO_Y + 52, tags, 17, color));
+    const strip = recipesUsing(defId).length > 0;
+    L(text(this, 36, INFO_Y + 80, def.desc, strip ? 16 : 18, '#e7e2f7', { wordWrap: { width: W - 260 }, maxLines: strip ? 2 : 4 }));
+    const recipeLine = recipeInfo(defId);
+    if (owned && uid !== null) {
+      const sellable = canSell(run, uid);
+      const b = button(this, W - 112, INFO_Y + 38, 160, 46, `Sell  🪙 ${sellValue(defId)}`, () => {
+        if (sell(run, uid!)) sfx.play('sell');
+        this.selected = null;
+        this.commit();
+      }, { size: 19, fill: 0x7f1d1d }).setEnabled(sellable);
+      L(b);
+      const pair = pendingMerges(run.board).find((m) => m.a.uid === uid || m.b.uid === uid);
+      if (pair) {
+        const cb = button(this, W - 112, INFO_Y + 94, 160, 46, '✨ Combine', () => {
+          this.hideCombine();
+          const r = combine(run, uid!);
+          sfx.play(r.ok ? 'combine' : 'deny');
+          this.selected = null;
+          this.commit();
+          if (r.ok) floatText(this, W / 2, INFO_Y - 20, `✨ ${getDef(r.result!).name}!`, '#fde68a', 30);
+        }, { size: 19, fill: 0x6b4f12 });
+        // Hovering Combine shows the finished item's shape and effect over the shop.
+        cb.on('pointerover', () => this.showResult(pair.result));
+        cb.on('pointerout', () => this.hideCombine());
+        L(cb);
+        // Touch has no hover, so the result's shape is also drawn right here.
+        const mini = drawShapeFit(this, pair.result, 110, 46, 24);
+        mini.setPosition(W - 36 - mini.getData('pw'), INFO_Y + ih - 8 - mini.getData('ph'));
+        L(mini);
+        L(text(this, 36, INFO_Y + ih - 40, `✨ Drag onto its partner (or press Combine) to make ${getDef(pair.result).name}:`, 16, '#fde68a', { wordWrap: { width: W - 180 } }));
+      } else if (recipesUsing(defId).length) this.recipeStrip(defId, INFO_Y + ih - 58);
+      else if (recipeLine) L(text(this, 36, INFO_Y + ih - 34, recipeLine, 16, '#fde68a', { wordWrap: { width: W - 72 } }));
+    } else if (this.selectedOffer !== null) {
+      const price = priceOf(defId);
+      const idx = this.selectedOffer;
+      L(button(this, W - 112, INFO_Y + 38, 160, 46, `Buy  🪙 ${price}`, () => {
+        const r = buy(run, idx);
+        sfx.play(r.ok ? 'buy' : 'deny');
+        if (!r.ok) floatText(this, W - 112, INFO_Y + 20, r.reason ?? '', '#fca5a5', 20);
+        this.selectedOffer = null;
+        this.commit();
+      }, { size: 19, fill: 0x166534 }).setEnabled(run.gold >= price));
+      const locked = run.shop[idx].locked;
+      L(button(this, W - 112, INFO_Y + 94, 160, 46, locked ? '🔓 Unlock' : '🔒 Lock', () => {
+        toggleLock(run, idx);
+        sfx.play(run.shop[idx].locked ? 'lock' : 'unlock');
+        this.commit();
+      }, { size: 19, fill: locked ? 0x6b4f12 : C.button }));
+      if (recipesUsing(defId).length) this.recipeStrip(defId, INFO_Y + ih - 58);
+      else if (recipeLine) L(text(this, 36, INFO_Y + ih - 34, recipeLine, 16, '#fde68a', { wordWrap: { width: W - 72 } }));
+      else L(text(this, 36, INFO_Y + ih - 34, locked ? 'Locked: stays in the shop when you reroll and next round.' : 'Lock it to keep it in the shop for next round.', 16, '#fde68a'));
+    }
+  }
+
+  private makeDraggable(v: Phaser.GameObjects.Container, uid: number, startCell = CELL) {
+    // Shaped items only respond on their filled cells, so empty corners don't steal taps.
+    const cells: [number, number][] | undefined = v.getData('cells');
+    const cs = startCell;
+    v.setInteractive(
+      new Phaser.Geom.Rectangle(0, 0, v.getData('pw'), v.getData('ph')),
+      cells ? (_r: Phaser.Geom.Rectangle, x: number, y: number) => cells.some(([cx, cy]) => x >= cx * cs && x < (cx + 1) * cs && y >= cy * cs && y < (cy + 1) * cs) : Phaser.Geom.Rectangle.Contains,
+    );
+    this.input.setDraggable(v);
+    v.setData('uid', uid);
+    let offX = 0;
+    let offY = 0;
+    v.on('pointerup', () => {
+      if (this.dragging) return;
+      // tap: select, or rotate if already selected
+      if (this.selected === uid) {
+        const turned = rotate(this.run, uid);
+        sfx.play(turned ? 'rotate' : 'deny');
+        if (!turned) floatText(this, v.x + v.getData('pw') / 2, v.y, "Doesn't fit", '#fca5a5', 20);
+        this.commit();
+      } else {
+        this.selected = uid;
+        this.selectedOffer = null;
+        this.render();
+      }
+    });
+    v.on('dragstart', (p: Phaser.Input.Pointer) => {
+      this.dragging = true;
+      sfx.play('pickup');
+      this.selected = uid;
+      this.selectedOffer = null;
+      const scale = CELL / startCell;
+      // Grab point keeps its relative position while the item grows to board size.
+      offX = (p.x - v.x) * scale;
+      offY = (p.y - v.y) * scale;
+      v.setScale(scale);
+      this.children.bringToTop(this.layer);
+      this.layer.bringToTop(v);
+      v.setAlpha(0.9);
+    });
+    v.on('drag', (p: Phaser.Input.Pointer) => {
+      v.setPosition(p.x - offX, p.y - offY);
+      this.updatePreview(uid, v, p);
+    });
+    v.on('dragend', (p: Phaser.Input.Pointer) => {
+      this.preview.clear();
+      this.sellZone.setVisible(false);
+      const target = this.dropTarget(uid, v, p);
+      this.hideCombine();
+      if (target === 'sell') sfx.play(sell(this.run, uid) ? 'sell' : 'deny');
+      else if (target && 'combine' in target) {
+        const r = combineOnto(this.run, uid, target.combine);
+        sfx.play(r.ok ? 'combine' : 'deny');
+        if (r.ok) this.time.delayedCall(0, () => floatText(this, W / 2, BY - 20, `✨ ${getDef(r.result!).name}!`, '#fde68a', 32));
+      } else sfx.play(target && move(this.run, uid, target) ? 'place' : 'deny');
+      this.time.delayedCall(0, () => {
+        this.dragging = false;
+      });
+      this.commit();
+    });
+  }
+
+  private gridPos(v: Phaser.GameObjects.Container) {
+    return { x: Math.round((v.x - BX) / CELL), y: Math.round((v.y - BY) / CELL) };
+  }
+
+  /** The backpack item under the pointer, if dropping `uid` there would complete a recipe. */
+  private combineTarget(uid: number, p: Phaser.Input.Pointer) {
+    const f = find(this.run, uid);
+    if (!f || f.at === 'bag') return null;
+    return this.combineTargetFor(f.p.defId, p, uid);
+  }
+
+  private combineTargetFor(defId: string, p: Phaser.Input.Pointer, exclude = -1) {
+    if (p.y >= BENCH_Y - 30 || p.y <= SHOP_BOTTOM + 20) return null;
+    const cx = Math.floor((p.x - BX) / CELL);
+    const cy = Math.floor((p.y - BY) / CELL);
+    const item = this.run.board.items.find((i) => i.uid !== exclude && cellsOf(i).some(([x, y]) => x === cx && y === cy));
+    if (!item) return null;
+    const result = recipeFor(defId, item.defId);
+    return result ? { item, result } : null;
+  }
+
+  /** Drag a shop card into the backpack, storage, or onto a recipe partner to buy it there. */
+  private makeCardDraggable(card: Phaser.GameObjects.Container, idx: number, defId: string) {
+    this.input.setDraggable(card);
+    let ghost: Phaser.GameObjects.Container | null = null;
+    const place = (p: Phaser.Input.Pointer) => {
+      const { w, h } = size(defId, 0);
+      ghost!.setPosition(p.x - (w * CELL) / 2, p.y - (h * CELL) / 2);
+    };
+    card.on('dragstart', (p: Phaser.Input.Pointer) => {
+      this.dragging = true;
+      sfx.play('pickup');
+      this.selectedOffer = idx;
+      this.selected = null;
+      ghost = drawItem(this, defId, 0, CELL).setAlpha(0.9).setDepth(30);
+      place(p);
+      card.setAlpha(0.4);
+    });
+    card.on('drag', (p: Phaser.Input.Pointer) => {
+      if (!ghost) return;
+      place(p);
+      this.preview.clear();
+      this.hideCombine();
+      const tgt = this.combineTargetFor(defId, p);
+      if (tgt && run().gold >= priceOf(defId)) {
+        this.drawCombineGlow(tgt.item, `✨ Drop to buy and combine into ${getDef(tgt.result).name}`, tgt.result);
+        return;
+      }
+      if (p.y >= BENCH_Y - 30 || p.y <= SHOP_BOTTOM + 20) return;
+      const g = this.gridPos(ghost);
+      const q = { defId, x: g.x, y: g.y, rot: 0 as const };
+      const ok = getDef(defId).kind === 'bag' ? canPlaceBag(run().board, q) : canPlaceItem(run().board, q);
+      this.preview.fillStyle(ok ? C.good : C.bad, 0.35);
+      for (const [cx, cy] of cellsOf(q))
+        if (cx >= 0 && cy >= 0 && cx < BOARD_W && cy < BOARD_H) this.preview.fillRoundedRect(BX + cx * CELL + 3, BY + cy * CELL + 3, CELL - 6, CELL - 6, 8);
+    });
+    const run = () => this.run;
+    card.on('dragend', (p: Phaser.Input.Pointer) => {
+      this.preview.clear();
+      this.hideCombine();
+      const g = ghost ? this.gridPos(ghost) : { x: 0, y: 0 };
+      ghost?.destroy();
+      ghost = null;
+      this.time.delayedCall(0, () => (this.dragging = false));
+      if (p.y <= SHOP_BOTTOM + 20) {
+        this.render();
+        return;
+      }
+      const tgt = this.combineTargetFor(defId, p);
+      const to = tgt ? { combine: tgt.item.uid } : p.y >= BENCH_Y - 30 ? { where: 'bench' as const } : { where: 'board' as const, x: g.x, y: g.y, rot: 0 as const };
+      const r = buyTo(run(), idx, to);
+      if (!r.ok) sfx.play('deny');
+      else if (r.result) sfx.play('combine');
+      else { sfx.play('buy'); sfx.play('place'); }
+      this.selectedOffer = null;
+      this.commit();
+      if (!r.ok) floatText(this, p.x, p.y - 30, r.reason ?? '', '#fca5a5', 22);
+      else if (r.result) floatText(this, W / 2, BY - 20, `✨ ${getDef(r.result).name}!`, '#fde68a', 32);
+    });
+  }
+
+  /** Row of 'partner → result shape' chips for a component; tap it for the full recipe list. */
+  private recipeStrip(defId: string, y: number) {
+    const L = (o: Phaser.GameObjects.GameObject) => this.layer.add(o);
+    const uses = recipesUsing(defId);
+    const owned = new Set([...this.run.board.items, ...this.run.bench].map((i) => i.defId));
+    const left = 36, right = W - 36, hgt = 48;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x2a2440, 1).fillRoundedRect(left - 8, y - 4, right - left + 16, hgt + 8, 10);
+    bg.lineStyle(2, C.gold, 0.6).strokeRoundedRect(left - 8, y - 4, right - left + 16, hgt + 8, 10);
+    L(bg);
+    const label = text(this, left, y + hgt / 2, '🧩 Builds', 15, '#fde68a', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    L(label);
+    const moreW = 74;
+    let x = left + label.width + 10;
+    let shown = 0;
+    for (const u of uses) {
+      const part = getDef(u.partner);
+      const pt = text(this, x, y + hgt / 2, `+${part.icon}`, 18, owned.has(u.partner) ? '#86efac' : '#f3efe0').setOrigin(0, 0.5);
+      const shape = drawShapeFit(this, u.result, 54, hgt - 4, 16);
+      const need = pt.width + 4 + shape.getData('pw') + 14;
+      if (x + need > right - (shown < uses.length - 1 ? moreW : 0)) {
+        pt.destroy();
+        shape.destroy();
+        break;
+      }
+      L(pt);
+      shape.setPosition(x + pt.width + 4, y + (hgt - shape.getData('ph')) / 2);
+      L(shape);
+      x += need;
+      shown++;
+    }
+    L(text(this, right, y + hgt / 2, shown < uses.length ? `+${uses.length - shown} 📖` : '📖', 16, '#fde68a').setOrigin(1, 0.5));
+    const z = this.add.zone(left - 8, y - 4, right - left + 16, hgt + 8).setOrigin(0).setInteractive({ useHandCursor: true });
+    z.on('pointerup', () => showRecipesFor(this, defId, owned));
+    L(z);
+  }
+
+  private showResult(resultId: string) {
+    if (this.resultPanel?.active && this.resultPanel.getData('id') === resultId) {
+      this.resultPanel.setVisible(true);
+      return;
+    }
+    this.resultPanel?.destroy();
+    this.resultPanel = resultCard(this, resultId, 24, SHOP_Y + 6, W - 48, SHOP_BOTTOM - SHOP_Y - 20).setDepth(26).setData('id', resultId);
+  }
+
+  private hideCombine() {
+    this.combineHint.setVisible(false);
+    this.resultPanel?.setVisible(false);
+  }
+
+  private drawCombineGlow(item: { defId: string; x: number; y: number; rot: 0 | 1 }, hint: string, result?: string) {
+    if (result) this.showResult(result);
+    this.preview.fillStyle(C.gold, 0.45);
+    this.preview.lineStyle(4, C.gold, 1);
+    for (const [cx, cy] of cellsOf(item)) {
+      this.preview.fillRoundedRect(BX + cx * CELL + 3, BY + cy * CELL + 3, CELL - 6, CELL - 6, 8);
+      this.preview.strokeRoundedRect(BX + cx * CELL + 3, BY + cy * CELL + 3, CELL - 6, CELL - 6, 8);
+    }
+    this.combineHint.setText(hint).setVisible(true);
+  }
+
+  private dropTarget(uid: number, v: Phaser.GameObjects.Container, p: Phaser.Input.Pointer): Where | 'sell' | { combine: number } | null {
+    const f = find(this.run, uid);
+    if (!f) return null;
+    const tgt = this.combineTarget(uid, p);
+    if (tgt) return { combine: tgt.item.uid };
+    if (p.y < SHOP_BOTTOM + 20) return canSell(this.run, uid) ? 'sell' : null;
+    if (p.y >= BENCH_Y - 30 && p.y <= BENCH_Y + SLOT + 20) return canMove(this.run, uid, { where: 'bench' }) ? { where: 'bench' } : null;
+    const g = this.gridPos(v);
+    const to: Where = { where: 'board', x: g.x, y: g.y, rot: f.p.rot };
+    return canMove(this.run, uid, to) ? to : null;
+  }
+
+  private updatePreview(uid: number, v: Phaser.GameObjects.Container, p: Phaser.Input.Pointer) {
+    this.preview.clear();
+    this.hideCombine();
+    const f = find(this.run, uid);
+    if (!f) return;
+    const overShop = p.y < SHOP_BOTTOM + 20;
+    this.sellZone.setVisible(overShop);
+    if (overShop) {
+      const t = this.sellZone.list[1] as Phaser.GameObjects.Text;
+      t.setText(canSell(this.run, uid) ? `Drop to sell for 🪙 ${sellValue(f.p.defId)}` : "Can't sell a bag with items in it");
+      return;
+    }
+    if (p.y >= BENCH_Y - 30) return;
+    const tgt = this.combineTarget(uid, p);
+    if (tgt) {
+      // Dropping on a recipe partner combines them.
+      this.drawCombineGlow(tgt.item, `✨ Drop to combine into ${getDef(tgt.result).name}`, tgt.result);
+      return;
+    }
+    const g = this.gridPos(v);
+    const ok = canMove(this.run, uid, { where: 'board', x: g.x, y: g.y, rot: f.p.rot });
+    this.preview.fillStyle(ok ? C.good : C.bad, 0.35);
+    for (const [cx, cy] of cellsOf({ defId: f.p.defId, x: g.x, y: g.y, rot: f.p.rot }))
+      if (cx >= 0 && cy >= 0 && cx < BOARD_W && cy < BOARD_H) this.preview.fillRoundedRect(BX + cx * CELL + 3, BY + cy * CELL + 3, CELL - 6, CELL - 6, 8);
+  }
+
+  private startFight() {
+    const run = this.run;
+    session.battle = fight(run);
+    sfx.play('fightStart');
+    saveRun(run);
+    this.scene.start('battle');
+  }
+}
+
+/** One line about where an item fits in the recipe trees. */
+function recipeInfo(id: string): string | null {
+  const name = (x: string) => ITEM_BY_ID[x].name;
+  const made = RECIPES.find((r) => r.result === id);
+  if (made) {
+    const craft = craftCost(id)!;
+    const save = priceOf(id) - craft;
+    return `✨ Made from ${name(made.a)} + ${name(made.b)}: parts 🪙 ${craft}` + (save > 0 ? `, so crafting it saves 🪙 ${save}` : '');
+  }
+  const uses = RECIPES.filter((r) => r.a === id || r.b === id).map((r) => `+ ${name(r.a === id ? r.b : r.a)} → ${name(r.result)}`);
+  if (!uses.length) return null;
+  return uses.length > 2 ? `✨ Builds into ${uses.map((u) => u.split('→ ')[1]).join(', ')} (📖 for parts)` : `✨ ${uses.join('  ·  ')}`;
+}

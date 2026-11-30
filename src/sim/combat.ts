@@ -1,0 +1,1085 @@
+import { ITEM_BY_ID, CHAMPIONS, type ItemDef, type ChampionDef, type SkillDef } from '../data';
+import { neighbours, type Board, type Placed } from '../game/grid';
+import { Rng } from './rng';
+
+/** Max random turn (radians) when a ball bounces off a wall. */
+export const WALL_JITTER = 0.35;
+export const TICK = 0.05; // seconds
+/** Arena size in arena units. Champions bounce around inside it. */
+export const ARENA = { w: 600, h: 600 };
+export const MAX_TIME = 60;
+export const FATIGUE_START = 30;
+export const BASE_CRIT_MULT = 1.75;
+/** Attack speed cap, in basic attacks per second. */
+export const MAX_ATTACKS_PER_SEC = 2.5;
+/** Cooldown (s) on Fallen King's Edge's current-HP damage. */
+export const HP_ON_HIT_CD = 1;
+/** Most extra physical damage giant slayer can give. */
+export const GIANT_SLAYER_CAP = 0.5;
+/** League-style haste: cooldown multiplier for a haste value. 25 haste = 0.8x, 100 haste = 0.5x. */
+export const hasteMult = (haste: number) => 100 / (100 + Math.max(0, haste));
+
+export interface FighterInput {
+  name: string;
+  championId: string;
+  round: number;
+  board: Board;
+}
+
+export type Side = 0 | 1;
+
+/** uid is the item that caused the event, or -1 for the champion itself. */
+export type BattleEvent =
+  | { t: number; kind: 'hit'; side: Side; uid: number; amount: number; blocked: number; crit: boolean; magic: boolean; skill?: string }
+  | { t: number; kind: 'cast'; side: Side; skill: string; slot: 0 | 1 }
+  | { t: number; kind: 'heal'; side: Side; uid: number; amount: number }
+  | { t: number; kind: 'armor'; side: Side; uid: number; amount: number; stat?: 'armor' | 'mr' }
+  | { t: number; kind: 'shield'; side: Side; uid: number; amount: number }
+  | { t: number; kind: 'thorns'; side: Side; amount: number }
+  | { t: number; kind: 'stun'; side: Side; uid: number; duration: number }
+  | { t: number; kind: 'taunt'; side: Side; duration: number }
+  | { t: number; kind: 'slow'; side: Side; duration: number }
+  | { t: number; kind: 'ult'; side: Side; amount: number }
+  | { t: number; kind: 'revive'; side: Side; uid: number; amount: number }
+  | { t: number; kind: 'stasis'; side: Side; uid: number; duration: number }
+  | { t: number; kind: 'veil'; side: Side; duration: number }
+  | { t: number; kind: 'knock'; side: Side }
+  /** Growth (Pebble): side now has `stacks` stacks and body radius `radius`. */
+  | { t: number; kind: 'grow'; side: Side; stacks: number; radius: number; hp: number }
+  | { t: number; kind: 'block'; side: Side }
+  /** Stonewall (Pebble): `side` dropped boulder `id` at x, y with radius r (arena units). */
+  | { t: number; kind: 'rock'; side: Side; id: number; x: number; y: number; r: number }
+  /** A projectile hit `side`'s boulder `id` and was stopped; `left` more hits before it crumbles. */
+  | { t: number; kind: 'rockBlock'; side: Side; id: number; x: number; y: number; left: number }
+  /** `side`'s boulder `id` is gone: crumbled from hits (`broke`) or its time ran out. */
+  | { t: number; kind: 'rockGone'; side: Side; id: number; x: number; y: number; broke: boolean }
+  | { t: number; kind: 'fatigue'; amount: number };
+
+export interface Snapshot {
+  t: number;
+  hp: [number, number];
+  maxHp: [number, number];
+  armor: [number, number];
+  mr: [number, number];
+  shield: [number, number];
+  mana: [number, number];
+  pos: [[number, number], [number, number]];
+  /** Skill cooldowns left, per side. */
+  cd: [[number, number], [number, number]];
+  /** Ultimate charge, 0 to 1. */
+  ult: [number, number];
+  /** Body radius per side (changes when a champion grows). */
+  size: [number, number];
+  /** Projectiles in flight: x, y, owner side, kind (0 basic attack, 1 skill, 2 ultimate). */
+  proj: [number, number, Side, 0 | 1 | 2][];
+  /** Boulders on the field (Stonewall): x, y, radius, owner side, hits left before it crumbles. */
+  rocks?: [number, number, number, Side, number][];
+}
+
+/** Exact per-fighter totals for the end-of-fight review (not rounded tick by tick). */
+export interface FightTotals {
+  /** Damage this fighter landed on the enemy after the enemy's armor / magic resist (shielded damage included). */
+  dealt: { auto: number; skill: number; ult: number; thorns: number; physical: number; magic: number };
+  /** Damage this fighter's own armor / magic resist stopped. */
+  mitigated: number;
+  /** Damage blocked while invulnerable. */
+  invulnerable: number;
+  /** Damage soaked by this fighter's shields. */
+  absorbed: number;
+  /** Damage this fighter took to HP or shield, by source. */
+  taken: { enemy: number; fatigue: number };
+  healed: { regen: number; lifesteal: number; items: number; revive: number };
+  shieldGained: number;
+}
+
+export interface BattleResult {
+  winner: Side;
+  duration: number;
+  events: BattleEvent[];
+  snapshots: Snapshot[];
+  totals: [FightTotals, FightTotals];
+}
+
+const emptyTotals = (): FightTotals => ({
+  dealt: { auto: 0, skill: 0, ult: 0, thorns: 0, physical: 0, magic: 0 },
+  mitigated: 0,
+  invulnerable: 0,
+  absorbed: 0,
+  taken: { enemy: 0, fatigue: 0 },
+  healed: { regen: 0, lifesteal: 0, items: 0, revive: 0 },
+  shieldGained: 0,
+});
+
+interface ItemRt {
+  p: Placed;
+  def: ItemDef;
+  cd: number;
+  /** Armor/MR multiplier: champion passive plus neighbour bonuses. */
+  armorMult: number;
+  used: boolean;
+}
+
+/** Final champion stats after items. */
+export interface FighterStats {
+  maxHp: number;
+  ad: number;
+  ap: number;
+  as: number; // bonus attack speed
+  armor: number;
+  mr: number;
+  crit: number;
+  critMult: number;
+  lifesteal: number;
+  regen: number;
+  thorns: number;
+  startMana: number;
+  manaRegen: number;
+  /** Haste: skill cooldowns × 100 / (100 + haste). */
+  haste: number;
+  /** Skills and ultimate can crit. Only items with skillCrit (Boundless Edge, Boundless Orb) turn this on. */
+  skillCrit: boolean;
+}
+
+interface FighterRt extends FighterStats {
+  champ: ChampionDef;
+  /** Current body radius and move speed (Growth changes them mid-fight). */
+  radius: number;
+  speed: number;
+  /** Growth stacks, and the max HP / AD they are measured from. */
+  growth: number;
+  growBaseHp: number;
+  growBaseAd: number;
+  /** Items: extra HP per Growth stack (multiplier), and stacks at the start of battle. */
+  growthHpMult: number;
+  /** Most Growth stacks this fight (rises with the round). */
+  growthCap: number;
+  startGrowth: number;
+  knockUntil: number;
+  knockSpeed: number;
+  knockDur: number;
+  ultBoltsLeft: number;
+  nextUltBolt: number;
+  /** Mana spent on skills since the ultimate last fired. */
+  ultCharge: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  hp: number;
+  shield: number;
+  mana: number;
+  attackCd: number;
+  nextSkill: 0 | 1;
+  skillCd: [number, number];
+  rampStacks: number;
+  rampAs: { perAttack: number; max: number } | null;
+  attackStun: number;
+  overhealCap: number;
+  overhealGiven: number;
+  hasteAs: number;
+  hasteUntil: number;
+  slowPct: number;
+  slowUntil: number;
+  stunUntil: number;
+  /** Taunted until this time (Brakka's ultimate). */
+  tauntUntil: number;
+  /** Stun that landed during a taunt: it waits and applies when the taunt ends (taunt takes priority). */
+  pendingStun: number;
+  /** Ultimate Thorns (Brakka) and how much, until this time. */
+  ultThornsUntil: number;
+  ultThorns: number;
+  ultUsed: boolean;
+  magicAmp: number;
+  echo: { base: number; ap: number } | null;
+  burn: { pctMaxHp: number; duration: number } | null;
+  magicPen: number;
+  chillAura: number;
+  spellShieldCd: number;
+  spellShieldReadyAt: number;
+  /** Burn on this fighter: until when, share of max HP per second, damage not yet reported. */
+  burnUntil: number;
+  burnPct: number;
+  burnAcc: { amount: number; blocked: number };
+  execute: { threshold: number; bonus: number } | null;
+  revive: ItemRt | null;
+  stasis: ItemRt | null;
+  stasisUntil: number;
+  /** Untargetable (Kesh's Veil) until this time: the enemy holds its attacks and skills. */
+  veilUntil: number;
+  items: ItemRt[];
+  /** Basic attacks fired (Wren's Bullseye) and landed (Leviathan Slayer). */
+  autosFired: number;
+  autosLanded: number;
+  /** Quickdraw-style self haste from a skill. */
+  skillHasteAs: number;
+  skillHasteUntil: number;
+  splitShot: number;
+  nthHit: { every: number; base: number; ad: number } | null;
+  currentHpOnHit: number;
+  /** Last time the current-HP on-hit bonus applied (it has a short cooldown so fast attackers don't multiply it). */
+  hpOnHitAt: number;
+  giantSlayer: number;
+}
+
+/** Champion stats for a board, before the fight starts. Also used by the shop to show totals. */
+export function computeStats(championId: string, round: number, board: Board): FighterStats {
+  return buildFighter({ name: '', championId, round, board });
+}
+
+function buildFighter(f: FighterInput): FighterRt {
+  const champ = CHAMPIONS[f.championId];
+  const items: ItemRt[] = f.board.items.map((p) => ({ p, def: ITEM_BY_ID[p.defId], cd: 0, armorMult: champ.armorMult, used: false }));
+  const st: FighterStats = {
+    maxHp: champ.baseHp + champ.hpPerRound * (f.round - 1),
+    ad: champ.baseAd,
+    ap: 0,
+    as: 0,
+    armor: champ.baseArmor,
+    mr: champ.baseMr,
+    crit: 0,
+    critMult: BASE_CRIT_MULT,
+    lifesteal: 0,
+    regen: 0,
+    thorns: 0,
+    startMana: champ.mana.start,
+    manaRegen: champ.mana.regen,
+    haste: 0,
+    skillCrit: false,
+  };
+  // Neighbour effects are worked out once at the start of battle.
+  for (const it of items) {
+    for (const n of neighbours(f.board, it.p).map((q) => ITEM_BY_ID[q.defId])) {
+      const tags = it.def.tags;
+      if (tags.includes('Weapon')) {
+        st.ad += n.adjWeaponAd ?? 0;
+        st.as += n.adjWeaponAs ?? 0;
+        st.lifesteal += n.adjWeaponLifesteal ?? 0;
+      }
+      if (tags.includes('Magic')) st.ap += n.adjMagicAp ?? 0;
+      if (tags.includes('Armor')) it.armorMult += n.adjArmorPct ?? 0;
+    }
+  }
+  for (const it of items) {
+    const s = it.def.stats ?? {};
+    st.maxHp += s.hp ?? 0;
+    if (!champ.growth) st.maxHp += it.def.noGrowthHp ?? 0;
+    st.ad += s.ad ?? 0;
+    st.ap += (s.ap ?? 0) * (champ.apMult ?? 1);
+    st.as += s.as ?? 0;
+    st.armor += Math.round((s.armor ?? 0) * it.armorMult);
+    st.mr += Math.round((s.mr ?? 0) * it.armorMult);
+    st.crit += s.crit ?? 0;
+    st.lifesteal += s.lifesteal ?? 0;
+    st.regen += s.regen ?? 0;
+    st.thorns += s.thorns ?? 0;
+    st.startMana += s.mana ?? 0;
+    st.manaRegen += s.manaRegen ?? 0;
+    st.haste += s.haste ?? 0;
+    if (it.def.critMult) st.critMult = Math.max(st.critMult, it.def.critMult);
+    if (it.def.skillCrit) st.skillCrit = true;
+    it.cd = it.def.stoneShield?.cooldown ?? 0;
+  }
+  st.ap = Math.round(st.ap);
+  // League-style caps: crit chance tops out at 100%.
+  st.crit = Math.min(1, st.crit);
+  const ramp = items.find((i) => i.def.rampAs)?.def.rampAs ?? null;
+  const haste = items.map((i) => i.def.haste).filter((h) => h).sort((a, b) => b!.as - a!.as)[0];
+  return {
+    ...st,
+    champ,
+    radius: champ.body.radius,
+    speed: champ.body.speed,
+    growth: 0,
+    growBaseHp: st.maxHp,
+    growBaseAd: st.ad,
+    growthCap: champ.growth ? Math.min(champ.growth.maxStacks, Math.floor(champ.growth.capStart + champ.growth.capPerRound * (f.round - 1))) : 0,
+    // Unique: the per-stack HP bonus and the starting Growth of items that have one (Mountainheart) count once per item kind;
+    // plain startGrowth items (Garnet Shard) still add up.
+    growthHpMult: 1 + Math.max(0, ...items.map((i) => i.def.growthHp ?? 0)),
+    startGrowth: [...new Map(items.map((i) => [i.def.growthHp ? i.def.id : `#${i.p.uid}`, i.def.startGrowth ?? 0])).values()].reduce((s, n) => s + n, 0),
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    hp: st.maxHp,
+    shield: 0,
+    mana: Math.min(champ.mana.max, st.startMana),
+    attackCd: 1 / champ.attackSpeed,
+    nextSkill: 0,
+    skillCd: [0, 0],
+    rampStacks: 0,
+    rampAs: ramp,
+    attackStun: Math.max(0, ...items.map((i) => i.def.attackStun ?? 0)),
+    overhealCap: Math.max(0, ...items.map((i) => i.def.overhealShieldCap ?? 0)),
+    overhealGiven: 0,
+    hasteAs: haste?.as ?? 0,
+    hasteUntil: haste?.duration ?? 0,
+    slowPct: 0,
+    slowUntil: -1,
+    stunUntil: -1,
+    tauntUntil: -1,
+    pendingStun: 0,
+    ultThornsUntil: -1,
+    ultThorns: 0,
+    ultUsed: false,
+    magicAmp: items.reduce((s, i) => s + (i.def.magicAmp ?? 0), 0),
+    echo: items.map((i) => i.def.skillEcho).find((e) => e) ?? null,
+    burn: items.map((i) => i.def.skillBurn).find((e) => e) ?? null,
+    chillAura: Math.min(0.4, items.reduce((s, i) => s + (i.def.chillAura ?? 0), 0)),
+    magicPen: Math.min(0.8, items.reduce((s, i) => s + (i.def.magicPen ?? 0), 0)),
+    spellShieldCd: Math.min(Infinity, ...items.map((i) => i.def.spellShield?.cooldown ?? Infinity)),
+    spellShieldReadyAt: 0,
+    burnUntil: -1,
+    burnPct: 0,
+    burnAcc: { amount: 0, blocked: 0 },
+    execute: items.map((i) => i.def.executeMagic).filter((e) => e).sort((a, b) => b!.bonus - a!.bonus)[0] ?? null,
+    revive: items.find((i) => i.def.revive) ?? null,
+    stasis: items.find((i) => i.def.stasis) ?? null,
+    stasisUntil: -1,
+    veilUntil: -1,
+    knockUntil: -1,
+    knockSpeed: 0,
+    knockDur: 1,
+    ultBoltsLeft: 0,
+    nextUltBolt: 0,
+    ultCharge: 0,
+    items,
+    autosFired: 0,
+    autosLanded: 0,
+    skillHasteAs: 0,
+    skillHasteUntil: -1,
+    splitShot: Math.max(0, ...items.map((i) => i.def.splitShot ?? 0)),
+    nthHit: items.map((i) => i.def.nthHit).filter((e) => e).sort((a, b) => b!.base - a!.base)[0] ?? null,
+    currentHpOnHit: items.reduce((s, i) => s + (i.def.currentHpOnHit ?? 0), 0),
+    hpOnHitAt: -Infinity,
+    giantSlayer: Math.max(0, ...items.map((i) => i.def.giantSlayer ?? 0)),
+  };
+}
+
+const round1 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Deterministic battle: the same two boards and seed always give the same result.
+ * Each champion basic-attacks on its attack speed, generates mana every second, and casts its two skills in turn
+ * (a skill needs enough mana and must be off cooldown). The ultimate fires on its own condition.
+ */
+export function simulate(a: FighterInput, b: FighterInput, seed: number): BattleResult {
+  const rng = new Rng(seed);
+  const F: [FighterRt, FighterRt] = [buildFighter(a), buildFighter(b)];
+  const events: BattleEvent[] = [];
+  // Start in opposite corners, heading off at a random angle.
+  for (const side of [0, 1] as const) {
+    const f = F[side];
+    const r = f.radius;
+    f.x = side === 0 ? r + 60 : ARENA.w - r - 60;
+    f.y = side === 0 ? ARENA.h - r - 60 : r + 60;
+    const ang = rng.next() * Math.PI * 2;
+    f.vx = Math.cos(ang) * f.speed;
+    f.vy = Math.sin(ang) * f.speed;
+  }
+  const gap = () => Math.hypot(F[0].x - F[1].x, F[0].y - F[1].y) - F[0].radius - F[1].radius;
+
+  /** Stonewall boulders: static obstacles. Champions bounce off them; they stop the other side's projectiles. */
+  interface Rock { id: number; side: Side; x: number; y: number; r: number; until: number; hits: number }
+  let rocks: Rock[] = [];
+  let rockIds = 0;
+  /** Push a ball out of every boulder it overlaps and reflect its velocity, like a wall bounce. */
+  const bounceOffRocks = (f: FighterRt, t: number) => {
+    const side = F.indexOf(f) as Side;
+    for (const k of [...rocks]) {
+      const dx = f.x - k.x, dy = f.y - k.y;
+      const d = Math.hypot(dx, dy);
+      const overlap = f.radius + k.r - d;
+      if (overlap <= 0) continue;
+      // Exactly on the centre (rare): push straight up.
+      const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : -1;
+      f.x += nx * overlap;
+      f.y += ny * overlap;
+      const dot = f.vx * nx + f.vy * ny;
+      if (dot < 0) { f.vx -= 2 * dot * nx; f.vy -= 2 * dot * ny; }
+      // Like a wall: a shove ends when it slams into the boulder, and the ball rebounds at its normal speed.
+      if (t <= f.knockUntil) {
+        f.knockUntil = t;
+        const v = Math.hypot(f.vx, f.vy) || 1;
+        f.vx = (f.vx / v) * f.speed;
+        f.vy = (f.vy / v) * f.speed;
+      }
+      f.x = Math.min(ARENA.w - f.radius, Math.max(f.radius, f.x));
+      f.y = Math.min(ARENA.h - f.radius, Math.max(f.radius, f.y));
+      // An enemy bouncing off the boulder takes a knock and the boulder is used up.
+      if (k.side !== side && f.hp > 0) {
+        const bd = F[k.side].champ.skills.find((sk) => sk.rock)?.rock?.bounceDamage;
+        if (bd) {
+          const dmg = Math.round(bd.base + bd.maxHp * F[k.side].maxHp);
+          const { blocked } = takeDamage(f, dmg, t, false, 'skill');
+          events.push({ t, kind: 'hit', side: k.side, uid: -1, amount: dmg, blocked, crit: false, magic: false, skill: 'Rock Bounce' });
+          checkSaves(side, t);
+        }
+        removeRock(k, t, true);
+      }
+    }
+  };
+
+  /** Move both balls one tick: steer toward the enemy by `chase` (0 = free bounce), bounce off walls and each other. */
+  const physics = (t: number) => {
+    for (const side of [0, 1] as const) {
+      const f = F[side];
+      const foe = F[1 - side];
+      const knocked = t <= f.knockUntil;
+      const frozen = !knocked && t <= f.stunUntil;
+      // Knockback starts fast and eases off, so the shove reads as a push rather than a launch.
+      const sp = knocked ? f.knockSpeed * Math.max(0.2, (f.knockUntil - t) / f.knockDur) : f.speed * (frozen ? 0 : 1);
+      if (sp > 0) {
+        const dx = foe.x - f.x, dy = foe.y - f.y;
+        const d = Math.hypot(dx, dy) || 1;
+        // Taunted: charge straight at the taunter.
+        const taunted = !knocked && t < f.tauntUntil;
+        const c = knocked ? 0 : taunted ? 1e6 : f.champ.body.chase * TICK * 4;
+        let vx = f.vx + (dx / d) * sp * c, vy = f.vy + (dy / d) * sp * c;
+        const v = Math.hypot(vx, vy) || 1;
+        f.vx = (vx / v) * sp;
+        f.vy = (vy / v) * sp;
+        f.x += f.vx * TICK;
+        f.y += f.vy * TICK;
+      }
+      const r = f.radius;
+      let hitWall = false;
+      if (f.x < r) { f.x = r; f.vx = Math.abs(f.vx); hitWall = true; }
+      if (f.x > ARENA.w - r) { f.x = ARENA.w - r; f.vx = -Math.abs(f.vx); hitWall = true; }
+      if (f.y < r) { f.y = r; f.vy = Math.abs(f.vy); hitWall = true; }
+      if (f.y > ARENA.h - r) { f.y = ARENA.h - r; f.vy = -Math.abs(f.vy); hitWall = true; }
+      // Small random kick off walls so free bouncers never lock into a loop that misses the enemy.
+      // A knocked-back ball that hits a wall stops being shoved and rebounds at its normal speed.
+      if (hitWall && t <= f.knockUntil) {
+        f.knockUntil = t;
+        const v = Math.hypot(f.vx, f.vy) || 1;
+        f.vx = (f.vx / v) * f.speed;
+        f.vy = (f.vy / v) * f.speed;
+      }
+      if (hitWall && sp > 0) {
+        const a = (rng.next() - 0.5) * WALL_JITTER;
+        const c = Math.cos(a), s = Math.sin(a);
+        [f.vx, f.vy] = [f.vx * c - f.vy * s, f.vx * s + f.vy * c];
+      }
+    }
+    for (const f of F) bounceOffRocks(f, t);
+    const [A, B] = F;
+    const dx = B.x - A.x, dy = B.y - A.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const overlap = A.radius + B.radius - d;
+    if (overlap > 0) {
+      const nx = dx / d, ny = dy / d;
+      A.x -= (nx * overlap) / 2; A.y -= (ny * overlap) / 2;
+      B.x += (nx * overlap) / 2; B.y += (ny * overlap) / 2;
+      // Bounce apart: reflect each velocity off the contact normal.
+      const da = A.vx * nx + A.vy * ny, db = B.vx * nx + B.vy * ny;
+      if (da > 0) { A.vx -= 2 * da * nx; A.vy -= 2 * da * ny; }
+      if (db < 0) { B.vx -= 2 * db * nx; B.vy -= 2 * db * ny; }
+      // Boulders are solid: a ball shoved into one by the other ball is pushed back out.
+      if (rocks.length) for (const f of F) bounceOffRocks(f, t);
+    }
+  };
+  /** Homing projectiles: they always reach their target, and their effects apply on impact. */
+  interface Projectile { side: Side; x: number; y: number; speed: number; kind: 0 | 1 | 2; land: (t: number) => void }
+  let projs: Projectile[] = [];
+  const launch = (side: Side, speed: number, kind: 0 | 1 | 2, land: (t: number) => void) => {
+    const f = F[side];
+    projs.push({ side, x: f.x, y: f.y, speed, kind, land });
+  };
+  const stepProjectiles = (t: number) => {
+    const keep: Projectile[] = [];
+    for (const q of projs) {
+      const target = F[1 - q.side];
+      const dx = target.x - q.x, dy = target.y - q.y;
+      const d = Math.hypot(dx, dy);
+      const step = q.speed * TICK;
+      // The path this tick: up to the target's edge if it lands, else one step.
+      const len = Math.min(step, Math.max(0, d - target.radius));
+      const ex = q.x + (dx / (d || 1)) * len, ey = q.y + (dy / (d || 1)) * len;
+      const wall = rocks.find((k) => k.side !== q.side && segmentHitsCircle(q.x, q.y, ex, ey, k.x, k.y, k.r));
+      if (wall) {
+        // Any enemy projectile (basic attack, skill shot or ultimate bolt) is stopped, and chips the boulder.
+        wall.hits--;
+        events.push({ t, kind: 'rockBlock', side: wall.side, id: wall.id, x: Math.round(q.x), y: Math.round(q.y), left: wall.hits });
+        if (wall.hits <= 0) removeRock(wall, t, true);
+        continue;
+      }
+      if (d - target.radius <= step) {
+        q.land(t);
+        checkSaves(0, t);
+        checkSaves(1, t);
+      } else {
+        q.x += (dx / d) * step;
+        q.y += (dy / d) * step;
+        keep.push(q);
+      }
+    }
+    projs = keep;
+  };
+  const removeRock = (k: Rock, t: number, broke: boolean) => {
+    rocks = rocks.filter((r) => r !== k);
+    events.push({ t, kind: 'rockGone', side: k.side, id: k.id, x: Math.round(k.x), y: Math.round(k.y), broke });
+  };
+  /** Stonewall: drop a boulder just in front of the caster, toward the enemy. */
+  const dropRock = (side: Side, sk: SkillDef, t: number) => {
+    const rk = sk.rock!;
+    const f = F[side], foe = F[1 - side];
+    const r = rk.radius * (1 + rk.growthSize * f.growth);
+    let dx = foe.x - f.x, dy = foe.y - f.y;
+    const d = Math.hypot(dx, dy) || 1;
+    dx /= d; dy /= d;
+    const off = f.radius + r + 6;
+    // Always leave a lane wide enough for either ball between the boulder and every wall, so nobody gets wedged
+    // in behind it (a ball under the boulder is pushed out into open space).
+    const lane = 2 * Math.max(F[0].radius, F[1].radius) * 1.3 + 8;
+    const x = Math.min(ARENA.w - r - lane, Math.max(r + lane, f.x + dx * off));
+    const y = Math.min(ARENA.h - r - lane, Math.max(r + lane, f.y + dy * off));
+    const mine = rocks.filter((k) => k.side === side);
+    if (mine.length >= rk.max) removeRock(mine[0], t, true);
+    const k: Rock = { id: rockIds++, side, x, y, r, until: t + rk.duration, hits: rk.hits };
+    rocks.push(k);
+    events.push({ t, kind: 'rock', side, id: k.id, x: Math.round(x), y: Math.round(y), r: round1(r) });
+    // Did it land on (or right next to) the enemy?
+    return Math.hypot(foe.x - x, foe.y - y) - foe.radius - r <= rk.impact;
+  };
+
+  const snapshots: Snapshot[] = [];
+  const totals: [FightTotals, FightTotals] = [emptyTotals(), emptyTotals()];
+  let fatigueDmg = 0;
+  let nextFatigue = FATIGUE_START;
+
+  const snap = (t: number) =>
+    snapshots.push({
+      t: round1(t),
+      hp: [Math.max(0, Math.ceil(F[0].hp)), Math.max(0, Math.ceil(F[1].hp))],
+      maxHp: [F[0].maxHp, F[1].maxHp],
+      armor: [Math.round(F[0].armor), Math.round(F[1].armor)],
+      mr: [Math.round(F[0].mr), Math.round(F[1].mr)],
+      shield: [Math.round(F[0].shield), Math.round(F[1].shield)],
+      mana: [Math.floor(F[0].mana), Math.floor(F[1].mana)],
+      pos: [[Math.round(F[0].x), Math.round(F[0].y)], [Math.round(F[1].x), Math.round(F[1].y)]],
+      cd: [[round1(F[0].skillCd[0]), round1(F[0].skillCd[1])], [round1(F[1].skillCd[0]), round1(F[1].skillCd[1])]],
+      ult: [Math.min(1, round1(F[0].ultCharge / F[0].champ.ult.charge)), Math.min(1, round1(F[1].ultCharge / F[1].champ.ult.charge))],
+      size: [round1(F[0].radius), round1(F[1].radius)],
+      proj: projs.map((q) => [Math.round(q.x), Math.round(q.y), q.side, q.kind]),
+      ...(rocks.length ? { rocks: rocks.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side, k.hits] as [number, number, number, Side, number]) } : {}),
+    });
+
+  /**
+   * League-style mitigation: armor cuts physical damage and magic resist cuts magic damage
+   * by 100 / (100 + stat). What's left hits shield first, then HP.
+   */
+  const takeDamage = (f: FighterRt, amount: number, t: number, magic = false, src: 'auto' | 'skill' | 'ult' | 'thorns' = 'auto') => {
+    const me = totals[F.indexOf(f)];
+    const them = totals[1 - F.indexOf(f)];
+    if (t <= f.stasisUntil) {
+      me.invulnerable += amount;
+      return { dealt: 0, hpLost: 0, blocked: amount };
+    }
+    const attacker = F[1 - F.indexOf(f)];
+    // Kesh: bonus damage against ranged champions.
+    if (src !== 'thorns' && attacker.champ.bonusVsRanged && f.champ.auto?.projectile) amount *= 1 + attacker.champ.bonusVsRanged;
+    // Fallen King's Edge: physical damage grows against enemies with more max HP than you (answers Pebble's HP stacking).
+    if (src !== 'thorns' && !magic && attacker.giantSlayer > 0 && f.maxHp > attacker.maxHp)
+      amount *= 1 + Math.min(GIANT_SLAYER_CAP, (attacker.giantSlayer * (f.maxHp - attacker.maxHp)) / 100);
+    const pen = magic ? attacker.magicPen : 0;
+    const stat = Math.max(0, magic ? f.mr * (1 - pen) : f.armor);
+    const landed = (amount * 100) / (100 + stat);
+    const fromShield = Math.min(f.shield, landed);
+    f.shield -= fromShield;
+    const hpLost = landed - fromShield;
+    f.hp -= hpLost;
+    me.mitigated += amount - landed;
+    me.absorbed += fromShield;
+    me.taken.enemy += landed;
+    them.dealt[src] += landed;
+    them.dealt[magic ? 'magic' : 'physical'] += landed;
+    return { dealt: landed, hpLost, blocked: amount - landed };
+  };
+
+  const heal = (f: FighterRt, amount: number, src: 'regen' | 'lifesteal' | 'items' = 'items') => {
+    const before = f.hp;
+    f.hp = Math.min(f.maxHp, f.hp + amount);
+    totals[F.indexOf(f)].healed[src] += f.hp - before;
+    return f.hp - before;
+  };
+  const addShield = (f: FighterRt, amount: number) => {
+    f.shield += amount;
+    totals[F.indexOf(f)].shieldGained += amount;
+  };
+
+  /** Once-per-battle saves: stasis at low HP, revive at 0 HP. */
+  const checkSaves = (side: Side, t: number) => {
+    const f = F[side];
+    if (f.stasis && !f.stasis.used && f.hp > 0 && f.hp <= f.maxHp * f.stasis.def.stasis!.threshold) {
+      f.stasis.used = true;
+      const d = f.stasis.def.stasis!.duration;
+      f.stasisUntil = t + d;
+      events.push({ t, kind: 'stasis', side, uid: f.stasis.p.uid, duration: d });
+    }
+    if (f.revive && !f.revive.used && f.hp <= 0) {
+      f.revive.used = true;
+      const before = Math.max(0, f.hp);
+      f.hp = Math.round(f.maxHp * f.revive.def.revive!.hpPct);
+      totals[side].healed.revive += f.hp - before;
+      events.push({ t, kind: 'revive', side, uid: f.revive.p.uid, amount: f.hp });
+    }
+  };
+
+  const magicMult = (f: FighterRt, foe: FighterRt) => {
+    let amp = 1 + f.magicAmp;
+    if (f.execute && foe.hp <= foe.maxHp * f.execute.threshold) amp += f.execute.bonus;
+    return amp;
+  };
+
+  const basicAttack = (side: Side, t: number) => {
+    const f = F[side];
+    const auto = f.champ.auto;
+    f.autosFired++;
+    // Bullseye (Wren): every Nth basic attack is a sure crit.
+    const crit = (f.champ.critEvery ? f.autosFired % f.champ.critEvery === 0 : false) || rng.next() < f.crit;
+    const dmg = Math.round(((auto?.adRatio ?? 1) * f.ad + (auto?.apRatio ?? 0) * f.ap) * (crit ? f.critMult : 1));
+    if (auto?.projectile) launch(side, auto.projectile.speed, 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic));
+    else landAuto(side, t, dmg, crit, !!auto?.magic);
+    // Tempest Bow: a second arrow for a share of the damage (no further on-hit effects).
+    if (f.splitShot > 0) {
+      const extra = Math.round(dmg * f.splitShot);
+      launch(side, auto?.projectile?.speed ?? 800, 0, (t2) => {
+        const { blocked } = takeDamage(F[1 - side], extra, t2, !!auto?.magic);
+        events.push({ t: t2, kind: 'hit', side, uid: -1, amount: extra, blocked, crit, magic: !!auto?.magic, skill: 'Split Shot' });
+      });
+    }
+  };
+
+  /** A basic attack lands. `src: 'ult'` is an ultimate arrow (Volley): on-hit effects apply, but it does not charge the ultimate. */
+  const landAuto = (side: Side, t: number, dmg: number, crit: boolean, magic: boolean, src: 'auto' | 'ult' = 'auto', skill?: string) => {
+    const f = F[side];
+    const foeSide = (1 - side) as Side;
+    const foe = F[foeSide];
+    // On-hit bonus physical damage from items (Leviathan Slayer, Fallen King's Edge).
+    f.autosLanded++;
+    // Fallen King's Edge: current-HP damage at most once every HP_ON_HIT_CD s, so fast attackers and Volley arrows don't stack it.
+    let bonus = 0;
+    if (f.currentHpOnHit > 0 && t - f.hpOnHitAt >= HP_ON_HIT_CD - 1e-9) {
+      bonus = Math.max(0, foe.hp) * f.currentHpOnHit;
+      f.hpOnHitAt = t;
+    }
+    if (f.nthHit && f.autosLanded % f.nthHit.every === 0) bonus += f.nthHit.base + f.nthHit.ad * f.ad;
+    dmg = Math.round(dmg + bonus);
+    const { blocked, dealt } = takeDamage(foe, dmg, t, magic, src);
+    events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic, ...(skill ? { skill } : {}) });
+    if (src === 'auto') f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
+    if (f.rampAs && f.rampStacks < f.rampAs.max) f.rampStacks++;
+    if (f.lifesteal > 0 && dealt > 0) {
+      const want = dealt * f.lifesteal;
+      const healed = heal(f, want, 'lifesteal');
+      if (healed > 0) events.push({ t, kind: 'heal', side, uid: -1, amount: round1(healed) });
+      const extra = Math.min(want - healed, f.overhealCap - f.overhealGiven);
+      if (extra > 0.5) {
+        f.overhealGiven += extra;
+        addShield(f, Math.round(extra));
+        events.push({ t, kind: 'shield', side, uid: -1, amount: Math.round(extra) });
+      }
+    }
+    const thorns = foe.thorns + (t <= foe.ultThornsUntil ? foe.ultThorns : 0);
+    if (thorns > 0 && t > foe.stasisUntil) {
+      takeDamage(f, thorns, t, false, 'thorns');
+      events.push({ t, kind: 'thorns', side: foeSide, amount: thorns });
+    }
+    if (f.attackStun > 0) {
+      stunFoe(foe, f.attackStun, t);
+      events.push({ t, kind: 'stun', side, uid: -1, duration: f.attackStun });
+    }
+  };
+
+  const castSkill = (side: Side, slot: 0 | 1, sk: SkillDef, t: number) => {
+    const f = F[side];
+    const foeSide = (1 - side) as Side;
+    const foe = F[foeSide];
+    events.push({ t, kind: 'cast', side, skill: sk.name, slot });
+    // Damage is worked out when cast; it applies when the skill lands.
+    let dmg = 0;
+    if (sk.damage) {
+      const d = sk.damage;
+      dmg = d.base + (d.ad ?? 0) * f.ad + (d.ap ?? 0) * f.ap + (d.armor ?? 0) * f.armor + (d.mr ?? 0) * f.mr + (d.maxHp ?? 0) * f.maxHp;
+      if (d.magic) dmg *= magicMult(f, foe);
+      dmg = Math.round(dmg);
+    }
+    // Skills crit only with a skillCrit item (Boundless Edge, Boundless Orb).
+    const skillCrit = !!sk.damage && f.skillCrit && rng.next() < f.crit;
+    if (skillCrit) dmg = Math.round(dmg * f.critMult);
+    // Quickdraw: attack faster for a while, and the next basic attack is ready now.
+    if (sk.selfHaste) {
+      f.skillHasteAs = sk.selfHaste.as;
+      f.skillHasteUntil = t + sk.selfHaste.duration;
+      f.attackCd = 0;
+    }
+    // Quickdraw's tumble: dash away from the enemy to keep the distance.
+    if (sk.dash) {
+      const dx = f.x - foe.x, dy = f.y - foe.y;
+      const d = Math.hypot(dx, dy) || 1;
+      f.vx = (dx / d) * sk.dash.speed;
+      f.vy = (dy / d) * sk.dash.speed;
+      f.knockSpeed = sk.dash.speed;
+      f.knockUntil = t + sk.dash.duration;
+      f.knockDur = sk.dash.duration;
+    }
+    const land = (t: number) => {
+      // A spell shield (Wardveil Scepter) eats the whole skill.
+      if (Number.isFinite(foe.spellShieldCd) && t >= foe.spellShieldReadyAt && t > foe.stasisUntil) {
+        foe.spellShieldReadyAt = t + foe.spellShieldCd;
+        events.push({ t, kind: 'block', side: foeSide });
+        return;
+      }
+      if (f.echo) {
+        const e = f.echo;
+        const echoDmg = Math.round((e.base + e.ap * f.ap) * magicMult(f, foe));
+        launch(side, 800, 1, (t2) => {
+          const { blocked } = takeDamage(foe, echoDmg, t2, true, 'skill');
+          events.push({ t: t2, kind: 'hit', side, uid: -1, amount: echoDmg, blocked, crit: false, magic: true, skill: 'Echo' });
+        });
+      }
+      if (f.burn && t > foe.stasisUntil) {
+        foe.burnUntil = t + f.burn.duration;
+        foe.burnPct = f.burn.pctMaxHp;
+      }
+      if (sk.damage) {
+        const { blocked } = takeDamage(foe, dmg, t, sk.damage.magic, 'skill');
+        events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit: skillCrit, magic: !!sk.damage.magic, skill: sk.name });
+        if (skillCrit) f.ultCharge += f.champ.critCharge ?? 0;
+      }
+      if (sk.stun && t > foe.stasisUntil) {
+        stunFoe(foe, sk.stun, t);
+        events.push({ t, kind: 'stun', side, uid: -1, duration: sk.stun });
+      }
+      if (sk.slow) {
+        foe.slowPct = Math.max(foe.slowPct, sk.slow.pct);
+        foe.slowUntil = t + sk.slow.duration;
+        events.push({ t, kind: 'slow', side, duration: sk.slow.duration });
+      }
+      if (sk.knockback && t > foe.stasisUntil) {
+        const dx = foe.x - f.x, dy = foe.y - f.y;
+        const d = Math.hypot(dx, dy) || 1;
+        // Bigger bodies are heavier: a grown Pebble is shoved less far.
+        const kb = sk.knockback.speed * (foe.champ.body.radius / foe.radius);
+        foe.vx = (dx / d) * kb;
+        foe.vy = (dy / d) * kb;
+        foe.knockSpeed = kb;
+        foe.knockUntil = t + sk.knockback.duration;
+        foe.knockDur = sk.knockback.duration;
+        // The caster recoils the other way at its normal speed, so the two separate instead of the caster following.
+        if (t > f.stunUntil) {
+          f.vx = (-dx / d) * f.speed;
+          f.vy = (-dy / d) * f.speed;
+        }
+        events.push({ t, kind: 'knock', side });
+      }
+    };
+    if (sk.blink && t > foe.stasisUntil) blinkBehind(side, t);
+    // Stonewall: the boulder always drops; its crush (damage and on-land effects) only if the enemy is close to it.
+    if (sk.rock) {
+      if (dropRock(side, sk, t)) land(t);
+    } else if (sk.projectile) launch(side, sk.projectile.speed, 1, land);
+    else land(t);
+  };
+
+  /** Stun `foe`; while it is taunted the stun waits and applies in full when the taunt ends. */
+  const stunFoe = (foe: FighterRt, duration: number, t: number) => {
+    if (t < foe.tauntUntil - 1e-9) foe.pendingStun += duration;
+    else foe.stunUntil = Math.max(foe.stunUntil, t + duration);
+  };
+  /** Shadowstep-style blink: appear just past the enemy (inside the walls) and keep moving away from it. */
+  const blinkBehind = (side: Side, t: number) => {
+    const f = F[side];
+    // Veil: untargetable for a moment after the blink (no damage, no stuns), while Kesh slips away.
+    const veil = f.champ.blinkVeil ?? 0;
+    if (veil > 0) {
+      f.stasisUntil = Math.max(f.stasisUntil, t + veil);
+      f.veilUntil = Math.max(f.veilUntil, t + veil);
+      events.push({ t, kind: 'veil', side, duration: veil });
+    }
+    const foe = F[1 - side];
+    let dx = foe.x - f.x, dy = foe.y - f.y;
+    const d = Math.hypot(dx, dy) || 1;
+    dx /= d; dy /= d;
+    const reach = foe.radius + f.radius + 6;
+    f.x = Math.min(ARENA.w - f.radius, Math.max(f.radius, foe.x + dx * reach));
+    f.y = Math.min(ARENA.h - f.radius, Math.max(f.radius, foe.y + dy * reach));
+    f.vx = dx * f.speed;
+    f.vy = dy * f.speed;
+  };
+  /** Ultimate crits need a skillCrit item. */
+  const ultCrit = (f: FighterRt) => f.skillCrit && rng.next() < f.crit;
+
+  /** Growth (Pebble): add stacks; each makes the body bigger, adds max HP (healed too) and AD, and slows it a little. */
+  const grow = (side: Side, n: number, t: number) => {
+    const f = F[side];
+    const g = f.champ.growth;
+    if (!g || n <= 0 || f.hp <= 0) return;
+    const add = Math.min(n, f.growthCap - f.growth);
+    if (add <= 0) return;
+    f.growth += add;
+    const hpGain = Math.round(f.growBaseHp * g.hp * f.growthHpMult * add);
+    f.maxHp += hpGain;
+    f.hp += hpGain;
+    f.ad = f.growBaseAd * (1 + g.ad * f.growth);
+    f.radius = f.champ.body.radius * (1 + g.size * f.growth);
+    f.speed = f.champ.body.speed * (1 - g.speed * f.growth);
+    // Keep the new, bigger body inside the walls.
+    f.x = Math.min(ARENA.w - f.radius, Math.max(f.radius, f.x));
+    f.y = Math.min(ARENA.h - f.radius, Math.max(f.radius, f.y));
+    const v = Math.hypot(f.vx, f.vy);
+    if (v > 0 && t > f.knockUntil) {
+      f.vx = (f.vx / v) * f.speed;
+      f.vy = (f.vy / v) * f.speed;
+    }
+    events.push({ t, kind: 'grow', side, stacks: f.growth, radius: round1(f.radius), hp: hpGain });
+  };
+
+  /** Adds an item's armor and magic resist again (scaled by champion and neighbour bonuses). */
+  const grantArmor = (side: Side, it: ItemRt, t: number, share: number) => {
+    const amt = Math.round((it.def.stats?.armor ?? 0) * it.armorMult * share);
+    if (amt > 0) {
+      F[side].armor += amt;
+      events.push({ t, kind: 'armor', side, uid: it.p.uid, amount: amt, stat: 'armor' });
+    }
+    const mr = Math.round((it.def.stats?.mr ?? 0) * it.armorMult * share);
+    if (mr > 0) {
+      F[side].mr += mr;
+      events.push({ t, kind: 'armor', side, uid: it.p.uid, amount: mr, stat: 'mr' });
+    }
+  };
+
+  // Items that start a Growth champion bigger (Garnet Shard, Mountainheart).
+  for (const side of [0, 1] as const) grow(side, F[side].startGrowth, 0);
+  snap(0);
+
+  let t = 0;
+  let winner: Side | null = null;
+  while (t < MAX_TIME - 1e-9 && winner === null) {
+    t = round1(t + TICK);
+    for (const k of rocks.filter((r) => t >= r.until - 1e-9)) removeRock(k, t, false);
+    physics(t);
+    stepProjectiles(t);
+    const g = gap();
+    for (const side of [0, 1] as Side[]) {
+      const f = F[side];
+      const foeSide = (1 - side) as Side;
+      // Taunt takes priority over stuns: stuns that land during it wait and apply in full once it ends.
+      const taunted = t < f.tauntUntil - 1e-9;
+      if (!taunted && f.pendingStun > 0) {
+        f.stunUntil = Math.max(f.stunUntil, t + f.pendingStun);
+        f.pendingStun = 0;
+      }
+      const stunned = t <= f.stunUntil;
+
+      f.mana = Math.min(f.champ.mana.max, f.mana + f.manaRegen * TICK);
+      f.skillCd[0] = Math.max(0, f.skillCd[0] - TICK);
+      f.skillCd[1] = Math.max(0, f.skillCd[1] - TICK);
+
+      // An untargetable enemy (Veil) can't be attacked or targeted by skills; the swing and skills wait.
+      const canTarget = t > F[foeSide].veilUntil;
+      if (!stunned) {
+        // Basic attacks
+        let as = 1 + f.as * (f.champ.asRatio ?? 1) + f.rampStacks * (f.rampAs?.perAttack ?? 0);
+        if (t <= f.hasteUntil) as += f.hasteAs;
+        if (t <= f.skillHasteUntil) as += f.skillHasteAs;
+        // League-style cap: at most MAX_ATTACKS_PER_SEC basic attacks per second.
+        as = Math.min(as, MAX_ATTACKS_PER_SEC / f.champ.attackSpeed);
+        if (t <= f.slowUntil) as *= 1 - f.slowPct;
+        as *= 1 - F[foeSide].chillAura;
+        // The swing timer charges, then waits until the enemy is in reach.
+        f.attackCd = Math.max(0, f.attackCd - TICK * as);
+        if (f.attackCd <= 1e-9 && canTarget && g <= f.champ.body.attackRange) {
+          f.attackCd += 1 / f.champ.attackSpeed;
+          basicAttack(side, t);
+          checkSaves(foeSide, t);
+          checkSaves(side, t);
+        }
+        // Skills, cast in turn
+        const slot = f.nextSkill;
+        const sk = f.champ.skills[slot];
+        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= sk.cost && g <= sk.range) {
+          f.mana -= sk.cost;
+          f.ultCharge += sk.cost;
+          f.skillCd[slot] = sk.cooldown * hasteMult(f.haste);
+          f.nextSkill = (1 - slot) as 0 | 1;
+          castSkill(side, slot, sk, t);
+          checkSaves(foeSide, t);
+          grow(side, f.champ.growth?.perSkill ?? 0, t);
+        }
+      }
+
+      // Item passives
+      for (const it of f.items) {
+        const def = it.def;
+        if (def.stoneShield) {
+          it.cd -= TICK;
+          if (it.cd <= 1e-9) {
+            it.cd += def.stoneShield.cooldown;
+            if (def.stoneShield.armor) {
+              f.armor += def.stoneShield.armor;
+              events.push({ t, kind: 'armor', side, uid: it.p.uid, amount: def.stoneShield.armor, stat: 'armor' });
+            }
+            const amt = Math.round(f.armor * def.stoneShield.pct);
+            if (amt > 0) {
+              addShield(f, amt);
+              events.push({ t, kind: 'shield', side, uid: it.p.uid, amount: amt });
+            }
+          }
+        }
+        if (def.lowHpHeal && !it.used && f.hp > 0 && f.hp <= f.maxHp * def.lowHpHeal.threshold) {
+          it.used = true;
+          const amt = heal(f, def.lowHpHeal.amount);
+          events.push({ t, kind: 'heal', side, uid: it.p.uid, amount: round1(amt) });
+        }
+        if (def.rallyAt !== undefined && !it.used && t >= def.rallyAt) {
+          it.used = true;
+          for (const n of neighboursOf(f, it)) if (n.def.tags.includes('Armor')) grantArmor(side, n, t, 0.25);
+        }
+      }
+
+      if (f.regen > 0 && f.hp > 0) heal(f, f.regen * TICK, 'regen');
+
+      // Burn from the enemy's Sorrowveil: magic damage every tick, shown twice a second.
+      if (t <= f.burnUntil && f.hp > 0) {
+        const raw = f.burnPct * f.maxHp * TICK * magicMult(F[foeSide], f);
+        const { blocked } = takeDamage(f, raw, t, true, 'skill');
+        f.burnAcc.amount += raw;
+        f.burnAcc.blocked += blocked;
+        if (Math.round(t / TICK) % 10 === 0 || t + TICK > f.burnUntil) {
+          events.push({ t, kind: 'hit', side: foeSide, uid: -1, amount: round1(f.burnAcc.amount), blocked: round1(f.burnAcc.blocked), crit: false, magic: true, skill: 'Burn' });
+          f.burnAcc = { amount: 0, blocked: 0 };
+        }
+        checkSaves(side, t);
+      }
+
+      // Champion ultimate
+      const ult = f.champ.ult;
+      // Fills from mana spent on skills; fires every time it is full.
+      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9;
+      if (ultReady) {
+        f.ultCharge -= ult.charge;
+        f.ultUsed = true;
+      }
+      if (ult.kind === 'taunt') {
+        // Taunt (Brakka): the enemy charges in and swings into the thorns.
+        if (ultReady) {
+          const foe = F[foeSide];
+          if (t > foe.stasisUntil) {
+            // A stun already running is paused, not lost: it resumes once the taunt ends.
+            if (t < foe.stunUntil) {
+              foe.pendingStun += foe.stunUntil - t;
+              foe.stunUntil = t;
+            }
+            foe.tauntUntil = Math.max(foe.tauntUntil, t + ult.taunt);
+            events.push({ t, kind: 'taunt', side, duration: ult.taunt });
+          }
+          f.ultThorns = Math.round(ult.thorns.base + ult.thorns.armor * f.armor);
+          f.ultThornsUntil = t + ult.thorns.duration;
+          const amt = Math.round(f.maxHp * ult.shieldMaxHp);
+          addShield(f, amt);
+          events.push({ t, kind: 'ult', side, amount: amt });
+        }
+      } else if (ult.kind === 'grow') {
+        if (ultReady) {
+          grow(side, ult.stacks, t);
+          const healed = heal(f, f.maxHp * ult.healPct);
+          events.push({ t, kind: 'ult', side, amount: Math.round(healed) });
+          if (g <= ult.range) {
+            const crit = ultCrit(f);
+            const dmg = Math.round((ult.damage.base + ult.damage.maxHp * f.maxHp) * (crit ? f.critMult : 1));
+            const { blocked } = takeDamage(F[foeSide], dmg, t, false, 'ult');
+            events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: ult.name });
+            checkSaves(foeSide, t);
+          }
+        }
+      } else if (ult.kind === 'volley') {
+        // Volley (Wren): rapid physical arrows that can crit and apply on-hit effects.
+        if (ultReady) {
+          if (f.ultBoltsLeft === 0) f.nextUltBolt = t;
+          f.ultBoltsLeft += ult.arrows;
+          events.push({ t, kind: 'ult', side, amount: ult.arrows });
+        }
+        if (f.ultBoltsLeft > 0 && f.hp > 0 && t >= f.nextUltBolt - 1e-9) {
+          f.ultBoltsLeft--;
+          f.nextUltBolt += ult.interval;
+          const crit = ultCrit(f);
+          const dmg = Math.round((ult.damage.base + ult.damage.ad * f.ad) * (crit ? f.critMult : 1));
+          launch(side, ult.speed, 2, (t2) => landAuto(side, t2, dmg, crit, false, 'ult', ult.name));
+        }
+      } else if (ult.kind === 'flurry') {
+        // Flurry (Kesh): blink past the enemy, then a quick run of magic strikes that crit with a skillCrit item.
+        if (ultReady) {
+          if (t > F[foeSide].stasisUntil) blinkBehind(side, t);
+          if (f.ultBoltsLeft === 0) f.nextUltBolt = t;
+          f.ultBoltsLeft += ult.strikes;
+          events.push({ t, kind: 'ult', side, amount: ult.strikes });
+        }
+        if (f.ultBoltsLeft > 0 && f.hp > 0 && t >= f.nextUltBolt - 1e-9) {
+          f.ultBoltsLeft--;
+          f.nextUltBolt += ult.interval;
+          const crit = ultCrit(f);
+          const dmg = Math.round((ult.damage.base + ult.damage.ap * f.ap) * magicMult(f, F[foeSide]) * (crit ? f.critMult : 1));
+          const { blocked } = takeDamage(F[foeSide], dmg, t, true, 'ult');
+          events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: ult.name });
+          checkSaves(foeSide, t);
+        }
+      } else {
+        if (ultReady) {
+          if (f.ultBoltsLeft === 0) f.nextUltBolt = t;
+          f.ultBoltsLeft += ult.bolts;
+          events.push({ t, kind: 'ult', side, amount: ult.bolts });
+        }
+        if (f.ultBoltsLeft > 0 && f.hp > 0 && t >= f.nextUltBolt - 1e-9) {
+          f.ultBoltsLeft--;
+          f.nextUltBolt += ult.interval;
+          const crit = ultCrit(f);
+          const dmg = Math.round((ult.damage.base + ult.damage.ap * f.ap) * magicMult(f, F[foeSide]) * (crit ? f.critMult : 1));
+          launch(side, ult.speed, 2, (t2) => {
+            const { blocked } = takeDamage(F[foeSide], dmg, t2, true, 'ult');
+            events.push({ t: t2, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: ult.name });
+          });
+        }
+      }
+    }
+
+    if (t >= nextFatigue - 1e-9) {
+      fatigueDmg += 2;
+      nextFatigue += 1;
+      for (const sd of [0, 1] as Side[]) {
+        if (t > F[sd].stasisUntil) {
+          F[sd].hp -= fatigueDmg;
+          totals[sd].taken.fatigue += fatigueDmg;
+        } else totals[sd].invulnerable += fatigueDmg;
+      }
+      checkSaves(0, t);
+      checkSaves(1, t);
+      events.push({ t, kind: 'fatigue', amount: fatigueDmg });
+    }
+
+    snap(t);
+    const dead0 = F[0].hp <= 0;
+    const dead1 = F[1].hp <= 0;
+    if (dead0 && dead1) winner = F[0].hp > F[1].hp ? 0 : 1;
+    else if (dead0) winner = 1;
+    else if (dead1) winner = 0;
+  }
+
+  if (winner === null) winner = F[0].hp / F[0].maxHp > F[1].hp / F[1].maxHp ? 0 : 1;
+  return { winner, duration: t, events, snapshots, totals };
+}
+
+/** Does the segment (x0,y0)-(x1,y1) pass within r of (cx,cy)? */
+export function segmentHitsCircle(x0: number, y0: number, x1: number, y1: number, cx: number, cy: number, r: number): boolean {
+  const vx = x1 - x0, vy = y1 - y0;
+  const l2 = vx * vx + vy * vy;
+  const u = l2 > 0 ? Math.max(0, Math.min(1, ((cx - x0) * vx + (cy - y0) * vy) / l2)) : 0;
+  return Math.hypot(x0 + vx * u - cx, y0 + vy * u - cy) <= r;
+}
+
+function neighboursOf(f: FighterRt, it: ItemRt): ItemRt[] {
+  const board: Board = { bags: [], items: f.items.map((i) => i.p) };
+  const near = new Set(neighbours(board, it.p).map((p) => p.uid));
+  return f.items.filter((i) => near.has(i.p.uid));
+}
