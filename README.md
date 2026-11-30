@@ -40,7 +40,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
 | Iron Plate | Troll Hide | Titan's Girdle | |
 | Wraith Cowl | Troll Hide | Spirit Mantle (MR, HP, regen) | Spirit Visage |
 | Warding Cloak | Null Mantle | Nature's Bulwark (big MR, some armor) | Force of Nature |
-| Garnet Shard | Wooden Sword | War Hammer (AD, HP, stun at most once per second) | |
+| Garnet Shard | Wooden Sword | War Hammer (5-cell T: AD, HP, stun at most once per second) | |
 | Ogre's Sash | War Hammer | Colossus Maul (bruiser: AD, HP, Crushing Blow for 2% of your max HP + stun every 2s) | Titanic Hydra / Sterak's |
 - **A full run**: shop (5 offers, reroll, lock), a 9x6 board, storage, auto-battle, and 10 wins or 5 lives.
 - **Async PvP ghosts** (Backpack Battles style, `src/game/ghosts.ts`): every fight records your whole board (champion, bags, item positions and rotations, round, wins, lives, result) into a ghost run. Later players at the same round fight a recorded board from another run, drawn from a pool of 6 slots per round: the 6 ghosts with the closest record, with bots filling any empty slots. With one ghost you meet it about 1 round in 6, so repeats happen but not every round, and never two rounds in a row (`POOL_SIZE` in ghosts.ts). In the published artifact the runs are pooled in the artifact's shared database (`ghostRuns/<runId>`, one doc per run), so everyone who plays it feeds the pool; elsewhere they stay in localStorage. Snapshots store item ids only: on load, items that no longer exist are dropped and items whose shape changed are re-placed or dropped, and the fight result says what was left out. The fight screen shows 👻 Player ghost or 🤖 Bot, and the menu shows the pool size.
