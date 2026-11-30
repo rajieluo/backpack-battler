@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyResult, buy, fight, newRun, reroll, sell, isOver, move, rotate, combine, combineOnto, buyTo } from '../src/game/run';
-import { priceOf } from '../src/data';
+import { applyResult, buy, fight, newRun, reroll, sell, isOver, move, rotate, combine, combineOnto, buyTo, rollShop, MAX_SHOP_BAGS } from '../src/game/run';
+import { priceOf, BAG_BY_ID } from '../src/data';
 
 describe('run', () => {
   it('starts with a backpack, Iron Plate, Wooden Sword and 6 gold', () => {
@@ -149,5 +149,20 @@ describe('run', () => {
     expect(move(run, uid, { where: 'board', x: 4, y: 0, rot: 0 })).toBe(true);
     expect(run.bench).toHaveLength(0);
     expect(run.board.bags.some((b) => b.defId === 'satchel' && b.x === 4)).toBe(true);
+  });
+
+  it('a shop never holds more than MAX_SHOP_BAGS bags, locked ones included', () => {
+    for (const round of [1, 3, 6, 10]) {
+      const run = newRun(11);
+      run.round = round;
+      for (let k = 0; k < 3000; k++) {
+        run.rerolls = k;
+        rollShop(run);
+        const bags = run.shop.filter((o) => o.defId && BAG_BY_ID[o.defId]);
+        expect(bags.length).toBeLessThanOrEqual(MAX_SHOP_BAGS);
+        // Lock any bags so they count against the cap on the next roll.
+        for (const o of run.shop) o.locked = !!(o.defId && BAG_BY_ID[o.defId]);
+      }
+    }
   });
 });
