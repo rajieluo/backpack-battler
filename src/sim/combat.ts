@@ -216,6 +216,9 @@ interface FighterRt extends FighterStats {
   splitShot: number;
   nthHit: { every: number; base: number; ad: number } | null;
   currentHpOnHit: number;
+  /** War Hammer / Colossus Maul: Crushing Blow (strongest one), and when it last fired. */
+  crushingBlow: { maxHpPct: number; stun: number; cooldown: number } | null;
+  crushingAt: number;
   /** Last time the current-HP on-hit bonus applied (it has a short cooldown so fast attackers don't multiply it). */
   hpOnHitAt: number;
   giantSlayer: number;
@@ -351,6 +354,8 @@ function buildFighter(f: FighterInput): FighterRt {
     splitShot: Math.max(0, ...items.map((i) => i.def.splitShot ?? 0)),
     nthHit: items.map((i) => i.def.nthHit).filter((e) => e).sort((a, b) => b!.base - a!.base)[0] ?? null,
     currentHpOnHit: items.reduce((s, i) => s + (i.def.currentHpOnHit ?? 0), 0),
+    crushingBlow: items.map((i) => i.def.crushingBlow).filter((c) => !!c).sort((a, b) => b!.maxHpPct - a!.maxHpPct || b!.stun - a!.stun)[0] ?? null,
+    crushingAt: -Infinity,
     hpOnHitAt: -Infinity,
     giantSlayer: Math.max(0, ...items.map((i) => i.def.giantSlayer ?? 0)),
   };
@@ -664,6 +669,13 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       bonus = Math.max(0, foe.hp) * f.currentHpOnHit;
       f.hpOnHitAt = t;
     }
+    // War Hammer / Colossus Maul: Crushing Blow, bonus damage from your own max HP (grows with Pebble's Growth) plus a stun, once per cooldown.
+    let crushStun = 0;
+    if (f.crushingBlow && t - f.crushingAt >= f.crushingBlow.cooldown - 1e-9) {
+      bonus += f.maxHp * f.crushingBlow.maxHpPct;
+      crushStun = f.crushingBlow.stun;
+      f.crushingAt = t;
+    }
     if (f.nthHit && f.autosLanded % f.nthHit.every === 0) bonus += f.nthHit.base + f.nthHit.ad * f.ad;
     dmg = Math.round(dmg + bonus);
     const { blocked, dealt } = takeDamage(foe, dmg, t, magic, src);
@@ -686,9 +698,10 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       takeDamage(f, thorns, t, false, 'thorns');
       events.push({ t, kind: 'thorns', side: foeSide, amount: thorns });
     }
-    if (f.attackStun > 0) {
-      stunFoe(foe, f.attackStun, t);
-      events.push({ t, kind: 'stun', side, uid: -1, duration: f.attackStun });
+    const stun = Math.max(f.attackStun, crushStun);
+    if (stun > 0) {
+      stunFoe(foe, stun, t);
+      events.push({ t, kind: 'stun', side, uid: -1, duration: stun });
     }
   };
 

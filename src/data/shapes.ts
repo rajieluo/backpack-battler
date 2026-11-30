@@ -17,6 +17,7 @@ export const SHAPES: Record<string, string[]> = {
   echoing_lantern: ['.#.', '###', '###', '.#.'], // lantern
   wardveil_scepter: ['#####', '..#..', '..#..', '..#..'], // T
   hollowvoid_rod: ['###.', '.##.', '.###'], // Z
+  colossus_maul: ['###', '###', '.#.', '.#.'], // maul: big head on a short haft
   // 7 cells (stronger Epics, were 2x3; stats raised ~12% for the extra cell, Roger Nov 30)
   tempest_bow: ['#...#', '#####'], // wide bow
   fallen_kings_edge: ['.#.', '###', '.#.', '.#.', '.#.'], // sword with crossguard
