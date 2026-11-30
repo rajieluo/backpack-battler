@@ -6,6 +6,7 @@ import { ghosts } from '../game/ghosts';
 import { C, H, W, button, hex, text } from '../ui/theme';
 import { volumeSlider } from '../ui/soundButton';
 import { sfx } from '../audio/sfx';
+import { champIcon } from '../ui/championView';
 
 const PICK_KEY = 'backpack-battler:champion';
 
@@ -35,7 +36,7 @@ export class MenuScene extends Phaser.Scene {
       const x = 40 + i * (cw + gap);
       const g = this.add.graphics();
       // Icon on top, short name and role below, so four or more cards still fit across.
-      text(this, x + cw / 2, cy + 36, c.icon, 40).setOrigin(0.5);
+      champIcon(this, x + cw / 2, cy + 34, c.id, 58);
       text(this, x + cw / 2, cy + 76, c.name.split(' ')[0], 20, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
       text(this, x + cw / 2, cy + 102, c.role, 15, hex(C.accent)).setOrigin(0.5);
       this.add.zone(x, cy, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.play('click'); this.pick(c.id); });
@@ -91,7 +92,8 @@ export class MenuScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(C.panel, 1).fillRoundedRect(40, 460, W - 80, 490, 20);
     root.add(g);
-    root.add(text(this, 70, 484, `${c.icon} ${c.name}, ${c.title}`, 28, '#f3efe0', { fontStyle: 'bold' }));
+    root.add(champIcon(this, 92, 501, c.id, 46).root);
+    root.add(text(this, 126, 484, `${c.name}, ${c.title}`, 28, '#f3efe0', { fontStyle: 'bold' }));
     const starter = c.starter.map((s) => ITEM_BY_ID[s]?.name ?? s).join(' and ');
     const reach = c.body.attackRange >= 200 ? 'long range' : 'melee range';
     const sub = text(this, 70, 526, `${c.role} · ${c.baseHp} HP · ${reach} · starts with ${starter}`, 18, hex(C.accent), { wordWrap: { width: W - 140 } });
