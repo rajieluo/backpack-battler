@@ -28,7 +28,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'troll_hide', name: 'Troll Hide', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🧌', champion: 'brakka',
     desc: '+2.5 HP regen per second. +30 max HP.', stats: { regen: 2.5, hp: 30 } },
   { kind: 'item', id: 'war_hammer', name: 'War Hammer', rarity: 'Rare', w: 2, h: 3, tags: ['Weapon'], icon: '🔨',
-    desc: '+8 attack damage. +30 max HP. Your basic attacks stun for 0.2s, at most once per second. Unique: the stun doesn\'t stack.', stats: { ad: 8, hp: 30 }, crushingBlow: { maxHpPct: 0, stun: 0.2, cooldown: 1 } },
+    desc: '+7 attack damage. +25 max HP. Your basic attacks stun for 0.2s, at most once per second. Unique: the stun doesn\'t stack.', stats: { ad: 7, hp: 25 }, crushingBlow: { maxHpPct: 0, stun: 0.2, cooldown: 1 } },
   { kind: 'item', id: 'rally_banner', name: 'Rally Banner', rarity: 'Rare', w: 1, h: 2, tags: ['Trinket'], icon: '🚩', champion: 'brakka',
     desc: '+6 armor. At 3s, adjacent Armor items give 25% more armor and magic resist.', stats: { armor: 6 }, rallyAt: 3, synergy: { needs: 'armor', max: 4 } },
   { kind: 'item', id: 'bramble_mail', name: 'Thornweave Mail', rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🥀',

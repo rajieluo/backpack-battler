@@ -236,12 +236,12 @@ export const ITEM_ART: Record<string, string> = {
     path('M40 70 Q60 26 100 20', 'none', `stroke="${HI}" stroke-width="7" stroke-linecap="round"`),
 
   // ---- 2x3 ----
-  war_hammer: // Rare, AD + HP + stun (neutral)
-    rect(89, 92, 22, 198, wood, 8) + line('M89 236 L111 246 M89 252 L111 262 M89 268 L111 278', woodD, 4) +
-    poly([100, 4, 114, 30, 86, 30], steel) +
-    rect(14, 28, 172, 78, steelD, 12) + rect(14, 28, 30, 78, steel, 8) + rect(156, 28, 30, 78, steel, 8) +
-    rect(86, 28, 28, 78, gold, 4) + path('M100 48 L110 67 L100 86 L90 67Z', '#ff8a3d', 'stroke-width="3"') +
-    rect(20, 34, 18, 10, HI, 4, NS),
+  war_hammer: // T ['###','.#.','.#.']: wide two-faced hammer head on a wrapped haft
+    rect(136, 96, 28, 196, wood, 8) + line('M136 220 L164 232 M136 242 L164 254 M136 264 L164 276', woodD, 4) +
+    rect(128, 280, 44, 16, steelD, 6) +
+    rect(12, 14, 276, 74, steelD, 14) + rect(12, 14, 54, 74, steel, 10) + rect(234, 14, 54, 74, steel, 10) +
+    rect(122, 8, 56, 86, gold, 6) + path('M150 26 L162 51 L150 76 L138 51Z', '#ff8a3d', 'stroke-width="3"') +
+    rect(20, 22, 22, 12, HI, 4, NS),
 
   bramble_mail: // Thornweave Mail, Epic
     path('M52 18 H148 L190 68 L168 102 L156 90 L160 284 H40 L44 90 L32 102 L10 68Z', '#8b95a2') +
