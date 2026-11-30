@@ -57,6 +57,8 @@ export class BattleScene extends Phaser.Scene {
   private projG!: Phaser.GameObjects.Graphics;
   /** Stonewall boulders (Pebble), drawn from the snapshots under the balls. */
   private rockG!: Phaser.GameObjects.Graphics;
+  /** Orbiting weapons (Brakka's basic attack), drawn just under the balls. */
+  private wpnG!: Phaser.GameObjects.Graphics;
   /** Last snapshot checked for wall and ball-to-ball bounces (sound only). */
   private bounceSnap = 0;
 
@@ -90,6 +92,7 @@ export class BattleScene extends Phaser.Scene {
     this.bars = [this.makeBars('You', 150, 0), this.makeBars(battle.enemyName, 64, 1)];
     this.drawArena();
     this.rockG = this.add.graphics().setDepth(3);
+    this.wpnG = this.add.graphics().setDepth(9);
     this.balls = [0, 1].map((s) => this.makeBall(s as Side));
     this.projG = this.add.graphics().setDepth(15);
     // Keep the reach circles inside the arena.
@@ -198,7 +201,7 @@ export class BattleScene extends Phaser.Scene {
   // ---------- per-frame drawing ----------
 
   /** Snapshot interpolated at the current time. */
-  private stateAt(): { s: Snapshot; pos: [number, number][] } {
+  private stateAt(): { s: Snapshot; pos: [number, number][]; wpn: (number | null)[] } {
     const snaps = session.battle!.result.snapshots;
     const f = this.elapsed / TICK;
     const i = Math.min(snaps.length - 1, Math.floor(f + 1e-6));
@@ -206,7 +209,11 @@ export class BattleScene extends Phaser.Scene {
     const k = Math.min(1, Math.max(0, f - i));
     const a = snaps[i], b = snaps[j];
     const pos = [0, 1].map((sd) => [a.pos[sd][0] + (b.pos[sd][0] - a.pos[sd][0]) * k, a.pos[sd][1] + (b.pos[sd][1] - a.pos[sd][1]) * k]) as [number, number][];
-    return { s: a, pos };
+    const wpn = [0, 1].map((sd) => {
+      const w0 = a.wpn?.[sd], w1 = b.wpn?.[sd];
+      return w0 == null ? null : w0 + ((w1 ?? w0) - w0) * k;
+    });
+    return { s: a, pos, wpn };
   }
 
   private screen(p: [number, number]) {
@@ -214,7 +221,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private drawState() {
-    const { s, pos } = this.stateAt();
+    const { s, pos, wpn } = this.stateAt();
     for (const side of [0, 1] as Side[]) {
       const b = this.bars[side];
       const x0 = 104, bw = W - 30 - x0, y = b.y + 10;
@@ -257,6 +264,7 @@ export class BattleScene extends Phaser.Scene {
       });
     }
     this.drawChain(pos);
+    this.drawWeapons(pos, wpn);
     this.clock.setText(`${s.t.toFixed(1)}s`);
     this.drawProjectiles();
     this.drawRocks();
@@ -304,6 +312,43 @@ export class BattleScene extends Phaser.Scene {
       const sq = this.add.rectangle(x, y, 6 + Math.random() * 8, 6 + Math.random() * 6, i % 3 ? 0x6b5d4f : 0xb3a58f).setDepth(20).setAngle(Math.random() * 90);
       const a = Math.random() * Math.PI * 2, d = spread * (0.5 + Math.random());
       this.tweens.add({ targets: sq, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, angle: sq.angle + 160, duration: 450 + Math.random() * 300, ease: 'Cubic.easeOut', onComplete: () => sq.destroy() });
+    }
+  }
+
+  /** Orbiting weapon: a war hammer on a long haft circling the ball, with a faint trail behind its head. */
+  private drawWeapons(pos: [number, number][], wpn: (number | null)[]) {
+    const g = this.wpnG;
+    g.clear();
+    for (const side of [0, 1] as Side[]) {
+      const ang = wpn[side];
+      const orbit = this.champs[side].auto?.orbit;
+      if (ang == null || !orbit) continue;
+      const c = this.screen(pos[side]);
+      const r = this.rad(side) * AS;
+      const tip = r + orbit.length * AS;
+      const at = (a: number, d: number) => ({ x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d });
+      // Trail: the arc the head just swept, fading out behind it.
+      for (let i = 1; i <= 6; i++) {
+        const a0 = ang - i * 0.12, a1 = ang - (i - 1) * 0.12;
+        g.lineStyle(14, SIDE_COLOR[side], 0.22 * (1 - i / 7));
+        g.beginPath().arc(c.x, c.y, tip - 10, a0, a1).strokePath();
+      }
+      // Haft from under the ball out to the head.
+      const h0 = at(ang, r * 0.6), h1 = at(ang, tip - 6);
+      g.lineStyle(10, 0x3b2414, 1).lineBetween(h0.x, h0.y, h1.x, h1.y);
+      g.lineStyle(5, 0x8b5a2b, 1).lineBetween(h0.x, h0.y, h1.x, h1.y);
+      // Hammer head: a block across the haft at the tip.
+      const ux = Math.cos(ang), uy = Math.sin(ang), px = -uy, py = ux;
+      const hc = at(ang, tip - 14), hl = 22, hw = 14;
+      const pts = [
+        new Phaser.Math.Vector2(hc.x + px * hl + ux * hw, hc.y + py * hl + uy * hw),
+        new Phaser.Math.Vector2(hc.x - px * hl + ux * hw, hc.y - py * hl + uy * hw),
+        new Phaser.Math.Vector2(hc.x - px * hl - ux * hw, hc.y - py * hl - uy * hw),
+        new Phaser.Math.Vector2(hc.x + px * hl - ux * hw, hc.y + py * hl - uy * hw),
+      ];
+      g.fillStyle(0x9ca3af, 1).fillPoints(pts, true);
+      g.lineStyle(3, 0x1f2937, 1).strokePoints(pts, true, true);
+      g.fillStyle(SIDE_COLOR[side], 1).fillCircle(hc.x, hc.y, 4);
     }
   }
 
@@ -388,7 +433,7 @@ export class BattleScene extends Phaser.Scene {
         sfx.play(hs, e.side === 0 ? 1 : 0.9);
         floatText(this, p.x + (Math.random() - 0.5) * 40, p.y - 50, `${e.crit ? 'CRIT ' : ''}-${dmg}`, e.crit ? '#fde047' : e.magic ? '#d8b4fe' : '#fca5a5', e.crit || e.skill ? 34 : 28);
         this.burst(p.x, p.y, e.magic ? 0xa855f7 : 0xdc2626, e.skill ? 12 : 6);
-        if (!e.skill && !this.champs[e.side].auto?.projectile) {
+        if (!e.skill && !this.champs[e.side].auto?.projectile && !this.champs[e.side].auto?.orbit) {
           // swing: a quick line from attacker to target
           const a = this.ballPos(e.side);
           const l = this.add.graphics().setDepth(8);
