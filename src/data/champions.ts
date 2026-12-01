@@ -12,7 +12,7 @@ export const BRAKKA: ChampionDef = {
   body: { radius: 40, speed: 260, attackRange: 130, chase: 0 },
   icon: '🛡️',
   passive: 'Armor items give 20% more armor and magic resist. Basic attack: a long sword spins around Brakka and hits the enemy each time it sweeps over them. Attack speed makes it spin faster.',
-  ultimate: 'Ironclad Challenge: charges as you spend mana on skills and land basic attacks. Each time it fills, taunt the enemy for 1.5s (it charges at Brakka and can only basic attack, no skills), gain a shield of 4% max HP and Thorns 3 + 3% armor for 4s. Taunt takes priority over stuns: stuns are held and land in full once the taunt ends.',
+  ultimate: 'Ironclad Challenge: charges as you spend mana on skills and land basic attacks. Each time it fills, taunt the enemy for 1.5s (it charges at Brakka and can only basic attack, no skills), gain a shield of 4% max HP and Thorns 3 + 3% armor for 4s. No charge is gained while it is active. Taunt takes priority over stuns: stuns are held and land in full once the taunt ends.',
   armorMult: 1.2,
   baseArmor: 10,
   baseMr: 10,

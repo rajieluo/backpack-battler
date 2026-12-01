@@ -855,7 +855,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     const { blocked, dealt } = takeDamage(foe, dmg, t, magic, src);
     events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic, ...(skill ? { skill } : {}) });
     // Berserker's Heart: hits while Berserk don't charge the ultimate, else max attack speed refills it and Berserk never ends (Roger).
-    if (src === 'auto' && t > f.berserkUntil) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
+    if (src === 'auto' && t > f.berserkUntil && ultCharging(f, t)) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
     if (f.rampAs && f.rampStacks < f.rampAs.max) f.rampStacks++;
     if (f.lifesteal > 0 && dealt > 0) {
       const want = dealt * f.lifesteal;
@@ -940,7 +940,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (sk.damage) {
         const { blocked } = takeDamage(foe, dmg, t, sk.damage.magic, 'skill');
         events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit: skillCrit, magic: !!sk.damage.magic, skill: sk.name });
-        if (skillCrit) f.ultCharge += f.champ.critCharge ?? 0;
+        if (skillCrit && ultCharging(f, t)) f.ultCharge += f.champ.critCharge ?? 0;
       }
       if (sk.stun && t > foe.stasisUntil) {
         stunFoe(foe, sk.stun, t);
@@ -1031,6 +1031,11 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     events.push({ t, kind: 'grow', side, stacks: f.growth, radius: round1(f.radius), hp: hpGain });
   };
 
+  /** Ironclad Challenge (Brakka): no ult charge from autos, skills or crits while it is active; charging resumes when it ends (Roger). */
+  function ultCharging(f: FighterRt, t: number): boolean {
+    return !(f.champ.ult.kind === 'taunt' && t <= f.ultThornsUntil);
+  }
+
   /** Berserker's Heart: give back the armor and magic resist Berserk took. */
   const endBerserk = (side: Side, t: number) => {
     const f = F[side];
@@ -1112,7 +1117,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && (g <= sk.range || (slot === 0 && f.snareQ))) {
           if (f.freeSkill === slot) f.freeSkill = null;
           f.mana -= cost;
-          f.ultCharge += cost;
+          if (ultCharging(f, t)) f.ultCharge += cost;
           f.skillCd[slot] = sk.cooldown * hasteMult(f.haste);
           f.nextSkill = (1 - slot) as 0 | 1;
           castSkill(side, slot, sk, t);

@@ -121,3 +121,21 @@ describe('Brakka: spinning weapon basic attack', () => {
     expect(heals).toBeGreaterThan(0);
   });
 });
+
+describe('Brakka: Ironclad Challenge charge lockout', () => {
+  it('gains no ult charge while Ironclad Challenge is active', () => {
+    let pairs = 0;
+    for (let s = 0; s < 12; s++) {
+      for (const round of [8, 14]) {
+        const r = simulate(brakka(s, round), lyra(s + 40, round), s);
+        const ults = r.events.filter((e) => e.kind === 'ult' && e.side === 0).map((e) => e.t);
+        for (let i = 1; i < ults.length; i++) {
+          // Charging only restarts once the 4s window ends, so two casts are always more than 4s apart.
+          expect(ults[i] - ults[i - 1]).toBeGreaterThan(ult.thorns.duration);
+          pairs++;
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(2);
+  });
+});
