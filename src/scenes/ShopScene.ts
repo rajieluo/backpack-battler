@@ -209,9 +209,11 @@ export class ShopScene extends Phaser.Scene {
       const { w, h } = size(it.defId, it.rot);
       const cell = Math.min((SLOT - 6) / w, (SLOT - 6) / h);
       const v = drawItem(this, it.defId, it.rot, cell);
-      v.setPosition(BENCH_X + i * (SLOT + SLOT_GAP) + (SLOT - w * cell) / 2, BENCH_Y + (SLOT - h * cell) / 2);
+      const sx = BENCH_X + i * (SLOT + SLOT_GAP);
+      v.setPosition(sx + (SLOT - w * cell) / 2, BENCH_Y + (SLOT - h * cell) / 2);
       L(v);
-      this.makeDraggable(v, it.uid, cell);
+      // The whole storage slot is the hit area, so tapping anywhere in it selects/rotates (or drags) the item.
+      this.makeDraggable(v, it.uid, cell, new Phaser.Geom.Rectangle(sx - v.x, BENCH_Y - v.y, SLOT, SLOT));
       if (it.uid === this.selected) {
         const o = this.add.graphics().lineStyle(4, 0xffffff, 1).strokeRoundedRect(BENCH_X + i * (SLOT + SLOT_GAP), BENCH_Y, SLOT, SLOT, 10);
         L(o);
@@ -379,12 +381,13 @@ export class ShopScene extends Phaser.Scene {
     L(desc);
   }
 
-  private makeDraggable(v: Phaser.GameObjects.Container, uid: number, startCell = CELL) {
+  private makeDraggable(v: Phaser.GameObjects.Container, uid: number, startCell = CELL, hitArea?: Phaser.Geom.Rectangle) {
     // Shaped items only respond on their filled cells, so empty corners don't steal taps.
-    const cells: [number, number][] | undefined = v.getData('cells');
+    // A custom hit area (a storage slot) responds everywhere inside it instead.
+    const cells: [number, number][] | undefined = hitArea ? undefined : v.getData('cells');
     const cs = startCell;
     v.setInteractive(
-      new Phaser.Geom.Rectangle(0, 0, v.getData('pw'), v.getData('ph')),
+      hitArea ?? new Phaser.Geom.Rectangle(0, 0, v.getData('pw'), v.getData('ph')),
       cells ? (_r: Phaser.Geom.Rectangle, x: number, y: number) => cells.some(([cx, cy]) => x >= cx * cs && x < (cx + 1) * cs && y >= cy * cs && y < (cy + 1) * cs) : Phaser.Geom.Rectangle.Contains,
     );
     this.input.setDraggable(v);
