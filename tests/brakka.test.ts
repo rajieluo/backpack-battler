@@ -90,7 +90,7 @@ describe('Brakka: spinning weapon basic attack', () => {
     const spin = (r: ReturnType<typeof simulate>, t: number) => r.snapshots[Math.round(t / TICK)].wpn![0]!;
     const plain = simulate(only('brakka'), only('lyra'), 1);
     const stunned = (t: number) => plain.events.some((e) => e.kind === 'hit' && e.side === 1 && e.skill && t - e.t < 1.2);
-    if (!stunned(1)) expect(spin(plain, 1)).toBeCloseTo(2 * Math.PI * orbit.revs, 1);
+    if (!stunned(1)) expect(spin(plain, 1)).toBeCloseTo(2 * Math.PI * BRAKKA.attackSpeed, 1);
     expect(plain.snapshots[0].wpn![1]).toBeNull();
     const fast = simulate(only('brakka', 'quill_dagger', 'quill_dagger'), only('lyra'), 1);
     expect(spin(fast, 1)).toBeGreaterThan(spin(plain, 1) * 1.1);
@@ -104,7 +104,7 @@ describe('Brakka: spinning weapon basic attack', () => {
       hits += autos.length;
       time += r.duration;
       // One hit per pass: never two weapon hits closer than half a turn at the fastest legal spin.
-      for (let i = 1; i < autos.length; i++) expect(autos[i].t - autos[i - 1].t).toBeGreaterThan(0.5 / (orbit.revs * 4.2) - 1e-9);
+      for (let i = 1; i < autos.length; i++) expect(autos[i].t - autos[i - 1].t).toBeGreaterThan(0.5 / (BRAKKA.attackSpeed * 4.2) - 1e-9);
     }
     expect(hits / time).toBeGreaterThan(0.1);
     expect(fights.some((r) => r.events.some((e) => e.kind === 'ult' && e.side === 0))).toBe(true);
