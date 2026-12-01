@@ -151,6 +151,8 @@ export interface FighterStats {
   mr: number;
   crit: number;
   critMult: number;
+  /** Crit damage for skills and the ultimate: the higher of critMult and a skillCritMult item (Frostwaltz Fan). */
+  skillCritMult: number;
   lifesteal: number;
   regen: number;
   thorns: number;
@@ -158,8 +160,10 @@ export interface FighterStats {
   manaRegen: number;
   /** Haste: skill cooldowns × 100 / (100 + haste). */
   haste: number;
-  /** Skills and ultimate can crit. Only items with skillCrit (Boundless Edge, Boundless Orb) turn this on. */
+  /** Skills and ultimate can crit. Only items with skillCrit (Boundless Edge, Boundless Orb, Frostwaltz Fan) turn this on. */
   skillCrit: boolean;
+  /** Basic attacks roll crit chance. Frostwaltz Fan (critToSkills) turns this off and moves crits to skills. */
+  autoCrit: boolean;
 }
 
 interface FighterRt extends FighterStats {
@@ -289,6 +293,7 @@ function buildFighter(f: FighterInput): FighterRt {
     mr: champ.baseMr,
     crit: 0,
     critMult: BASE_CRIT_MULT,
+    skillCritMult: BASE_CRIT_MULT,
     lifesteal: 0,
     regen: 0,
     thorns: 0,
@@ -296,6 +301,7 @@ function buildFighter(f: FighterInput): FighterRt {
     manaRegen: champ.mana.regen,
     haste: 0,
     skillCrit: false,
+    autoCrit: true,
   };
   // Neighbour effects are worked out once at the start of battle.
   for (const it of items) {
@@ -328,7 +334,11 @@ function buildFighter(f: FighterInput): FighterRt {
     st.haste += s.haste ?? 0;
     if (it.def.critMult) st.critMult = Math.max(st.critMult, it.def.critMult);
     if (it.def.skillCrit) st.skillCrit = true;
+    if (it.def.critToSkills) st.autoCrit = false;
+    if (it.def.skillCritMult) st.skillCritMult = Math.max(st.skillCritMult, it.def.skillCritMult);
   }
+  // Skill and ult crits use the best crit damage available (Specter Waltz's 2x applies to them too).
+  st.skillCritMult = Math.max(st.skillCritMult, st.critMult);
   st.ap = Math.round(st.ap);
   // League-style caps: crit chance tops out at 100%.
   st.crit = Math.min(1, st.crit);
@@ -538,7 +548,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         if (Math.hypot(foe.x - x, foe.y - y) > foe.radius + o.starR) return;
         o.alive[i] = false;
         const crit = ultCrit(f);
-        const dmg = Math.round((o.dmg.base + o.dmg.ap * f.ap) * magicMult(f, foe) * (crit ? f.critMult : 1));
+        const dmg = Math.round((o.dmg.base + o.dmg.ap * f.ap) * magicMult(f, foe) * (crit ? f.skillCritMult : 1));
         const { blocked } = takeDamage(foe, dmg, t, true, 'ult');
         events.push({ t, kind: 'hit', side: o.side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: o.name });
         reflectThorns(o.side, t);
@@ -847,7 +857,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     const auto = f.champ.auto;
     f.autosFired++;
     // Bullseye (Wren): every Nth basic attack is a sure crit.
-    const crit = (f.champ.critEvery ? f.autosFired % f.champ.critEvery === 0 : false) || rng.next() < f.crit;
+    const crit = (f.champ.critEvery ? f.autosFired % f.champ.critEvery === 0 : false) || (f.autoCrit && rng.next() < f.crit);
     const dmg = Math.round(((auto?.adRatio ?? 1) * f.ad + (auto?.apRatio ?? 0) * f.ap) * (crit ? f.critMult : 1));
     if (auto?.projectile) launch(side, auto.projectile.speed, 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic));
     else landAuto(side, t, dmg, crit, !!auto?.magic);
@@ -920,9 +930,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (d.magic) dmg *= magicMult(f, foe);
       dmg = Math.round(dmg);
     }
-    // Skills crit only with a skillCrit item (Boundless Edge, Boundless Orb).
+    // Skills crit only with a skillCrit item (Boundless Edge, Boundless Orb, Frostwaltz Fan).
     const skillCrit = !!sk.damage && f.skillCrit && rng.next() < f.crit;
-    if (skillCrit) dmg = Math.round(dmg * f.critMult);
+    if (skillCrit) dmg = Math.round(dmg * f.skillCritMult);
     // Trapper's Snarebow: the arrow after a snare hits harder (and flew from any range).
     const empowered = slot === 0 && f.snareQ && !!f.snareTrap;
     if (empowered) {
@@ -1233,7 +1243,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           if (rockSkill) for (let n = 0; n < f.ultRocks; n++) dropRock(side, rockSkill, t, true);
           if (g <= ult.range) {
             const crit = ultCrit(f);
-            const dmg = Math.round((ult.damage.base + ult.damage.maxHp * f.maxHp) * (crit ? f.critMult : 1));
+            const dmg = Math.round((ult.damage.base + ult.damage.maxHp * f.maxHp) * (crit ? f.skillCritMult : 1));
             const { blocked } = takeDamage(F[foeSide], dmg, t, false, 'ult');
             events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: ult.name });
             reflectThorns(side, t);
@@ -1252,7 +1262,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           f.ultBoltsLeft--;
           f.nextUltBolt += ult.interval;
           const crit = ultCrit(f);
-          const dmg = Math.round((ult.damage.base + ult.damage.ad * f.ad) * (crit ? f.critMult : 1));
+          const dmg = Math.round((ult.damage.base + ult.damage.ad * f.ad) * (crit ? f.skillCritMult : 1));
           // Volley arrows are skill hits (Roger, Dec 1): no on-hit effects, lifesteal or attack counters, but they do trigger Thorns.
           launch(side, ult.speed, 2, (t2) => {
             const { blocked } = takeDamage(F[foeSide], dmg, t2, false, 'ult');
@@ -1279,7 +1289,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           f.ultBoltsLeft--;
           f.nextUltBolt += ult.interval;
           const crit = ultCrit(f);
-          const dmg = Math.round((ult.damage.base + ult.damage.ap * f.ap) * magicMult(f, F[foeSide]) * (crit ? f.critMult : 1));
+          const dmg = Math.round((ult.damage.base + ult.damage.ap * f.ap) * magicMult(f, F[foeSide]) * (crit ? f.skillCritMult : 1));
           const { blocked } = takeDamage(F[foeSide], dmg, t, true, 'ult');
           events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: ult.name });
           reflectThorns(side, t);
@@ -1305,7 +1315,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           f.ultBoltsLeft--;
           f.nextUltBolt += ult.interval;
           const crit = ultCrit(f);
-          const dmg = Math.round((ult.damage.base + ult.damage.ap * f.ap) * magicMult(f, F[foeSide]) * (crit ? f.critMult : 1));
+          const dmg = Math.round((ult.damage.base + ult.damage.ap * f.ap) * magicMult(f, F[foeSide]) * (crit ? f.skillCritMult : 1));
           launch(side, ult.speed, 2, (t2) => {
             const { blocked } = takeDamage(F[foeSide], dmg, t2, true, 'ult');
             events.push({ t: t2, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: ult.name });

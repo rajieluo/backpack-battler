@@ -472,6 +472,21 @@ export const ITEM_ART: Record<string, string> = {
     line('M12 40 L-10 70 M288 40 L310 10', steel, 4) +
     path('M190 160 Q230 200 196 250 M108 340 Q76 380 112 420', 'none', 'stroke="#b8c6ff" stroke-width="5" stroke-linecap="round"'),
 
+  frostwaltz_fan: // ['#.#','###','.#.','.#.']: a frosted dancer's fan, two long ribs, the spread leaf, a long handle
+    circ(150, 150, 130, 'rgba(140,200,255,0.14)', NS) +
+    rod('M150 230 L48 30', '#e8f4ff', 12) + rod('M150 230 L252 30', '#e8f4ff', 12) +
+    path('M150 232 L18 112 Q150 50 282 112Z', '#7fb8f0') +
+    path('M150 232 L18 112 Q84 84 118 82Z', '#a9d4ff', NS) + path('M150 232 L182 82 Q216 84 282 112Z', '#a9d4ff', NS) +
+    path('M18 112 Q150 50 282 112', 'none', `stroke="${O}" stroke-width="8"`) +
+    line('M150 232 L84 92 M150 232 L118 82 M150 232 L150 80 M150 232 L182 82 M150 232 L216 92', '#e8f4ff', 5) +
+    path('M28 140 Q150 92 272 140', 'none', 'stroke="#ffffff" stroke-width="5" stroke-dasharray="10 10" opacity=".75"') +
+    spark(48, 30, 18, '#f2fbff') + spark(252, 30, 18, '#f2fbff') +
+    rect(136, 232, 28, 150, '#3b5b8c', 10) + rect(142, 240, 8, 130, 'rgba(255,255,255,0.3)', 4, NS) +
+    rect(130, 288, 40, 14, steel, 5) + rect(130, 340, 40, 14, steel, 5) +
+    circ(150, 232, 16, gold) + circ(150, 232, 6, '#fff6c9', NS) +
+    path('M150 382 Q138 396 150 398 Q162 396 150 382', '#8fd4ff', 'stroke-width="3"') +
+    star(100, 170, 12, '#ffffff') + star(206, 156, 9, '#dff2ff'),
+
   fallen_kings_edge: // ['.#.','###','.#.'x3]: crowned ghost-steel sword
     poly([108, 86, 108, 34, 128, 56, 150, 18, 172, 56, 192, 34, 192, 86], gold) +
     circ(150, 64, 8, '#4dffb8') + circ(122, 72, 5, red, 'stroke-width="2.5"') + circ(178, 72, 5, red, 'stroke-width="2.5"') +

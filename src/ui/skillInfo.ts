@@ -18,11 +18,11 @@ const STAT_LABEL = {
 } as const;
 type ScaleKey = keyof typeof STAT_LABEL;
 
-/** Whether this build's skills and ultimate can crit (only Boundless Orb / Boundless Edge allow it). */
+/** Whether this build's skills and ultimate can crit (only Boundless Orb / Boundless Edge / Frostwaltz Fan allow it). */
 const critNote = (st: FighterStats) =>
   st.skillCrit
-    ? `Crits: yes, with this build (${Math.round(st.crit * 100)}% chance, ${st.critMult}x damage).`
-    : `Crits: skills and ultimates only crit with Boundless Orb (Big Staff + Nimble Cloak) or Boundless Edge (G.A. Sword + Nimble Cloak).`;
+    ? `Crits: yes, with this build (${Math.round(st.crit * 100)}% chance, ${st.skillCritMult}x damage).`
+    : `Crits: skills and ultimates only crit with Boundless Orb (Big Staff + Zephyr Blade), Boundless Edge (G.A. Sword + Zephyr Blade) or Frostwaltz Fan (Zephyr Blade + Rimeguard Buckler).`;
 
 /** Short "what does it scale with" label for a skill button, e.g. "AD · Armor". Slot 2 is the ultimate. */
 export function scalingTag(champ: ChampionDef, slot: number): string {
@@ -78,7 +78,7 @@ export function showSkillInfo(
         sum += v;
         scales.push({ key: k, label: `${Math.round(r * 100)}% of ${STAT_LABEL[k].name} (${Math.round(st[k])})`, value: v });
       }
-      total = `${d.base} base + scaling = ${Math.round(sum)} ${d.magic ? 'magic' : 'physical'} damage, before the target's ${d.magic ? 'MR' : 'armor'}${st.skillCrit ? `. Can crit (${Math.round(st.crit * 100)}% chance, ${st.critMult}x)` : ''}`;
+      total = `${d.base} base + scaling = ${Math.round(sum)} ${d.magic ? 'magic' : 'physical'} damage, before the target's ${d.magic ? 'MR' : 'armor'}${st.skillCrit ? `. Can crit (${Math.round(st.crit * 100)}% chance, ${st.skillCritMult}x)` : ''}`;
     }
   } else {
     const ult = champ.ult;
