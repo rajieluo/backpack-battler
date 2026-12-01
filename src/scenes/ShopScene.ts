@@ -27,7 +27,10 @@ const BENCH_Y = BY + BOARD_H * CELL + 44;
 const SLOT = 74;
 const SLOT_GAP = 5;
 const BENCH_X = (W - (BENCH_SIZE * SLOT + (BENCH_SIZE - 1) * SLOT_GAP)) / 2;
-const INFO_Y = BENCH_Y + SLOT + 24;
+const INFO_Y = BENCH_Y + SLOT + 14;
+const FIGHT_H = 70;
+/** Bottom edge of the info panel (the Fight button sits below it). */
+const INFO_BOTTOM = H - FIGHT_H - 26;
 
 export class ShopScene extends Phaser.Scene {
   private layer!: Phaser.GameObjects.Container;
@@ -208,9 +211,11 @@ export class ShopScene extends Phaser.Scene {
       const { w, h } = size(it.defId, it.rot);
       const cell = Math.min((SLOT - 6) / w, (SLOT - 6) / h);
       const v = drawItem(this, it.defId, it.rot, cell);
-      v.setPosition(BENCH_X + i * (SLOT + SLOT_GAP) + (SLOT - w * cell) / 2, BENCH_Y + (SLOT - h * cell) / 2);
+      const sx = BENCH_X + i * (SLOT + SLOT_GAP);
+      v.setPosition(sx + (SLOT - w * cell) / 2, BENCH_Y + (SLOT - h * cell) / 2);
       L(v);
-      this.makeDraggable(v, it.uid, cell);
+      // The whole storage slot is the hit area, so tapping anywhere in it selects/rotates (or drags) the item.
+      this.makeDraggable(v, it.uid, cell, new Phaser.Geom.Rectangle(sx - v.x, BENCH_Y - v.y, SLOT, SLOT));
       if (it.uid === this.selected) {
         const o = this.add.graphics().lineStyle(4, 0xffffff, 1).strokeRoundedRect(BENCH_X + i * (SLOT + SLOT_GAP), BENCH_Y, SLOT, SLOT, 10);
         L(o);
@@ -221,14 +226,14 @@ export class ShopScene extends Phaser.Scene {
     this.renderInfo(merges.map((m) => getDef(m.result).name));
 
     // ---- fight ----
-    L(button(this, W / 2, H - 62, W - 48, 84, '⚔️  Fight!', () => this.startFight(), { fill: 0x9a3412, size: 34 }));
+    L(button(this, W / 2, H - 14 - FIGHT_H / 2, W - 48, FIGHT_H, '⚔️  Fight!', () => this.startFight(), { fill: 0x9a3412, size: 34 }));
   }
 
   private renderInfo(mergeNames: string[]) {
     const run = this.run;
     const L = (o: Phaser.GameObjects.GameObject) => this.layer.add(o);
     const pg = this.add.graphics();
-    const ih = H - 124 - INFO_Y;
+    const ih = INFO_BOTTOM - INFO_Y;
     pg.fillStyle(C.panel, 1).fillRoundedRect(16, INFO_Y, W - 32, ih, 16);
     L(pg);
     let defId: string | null = null;
@@ -289,70 +294,102 @@ export class ShopScene extends Phaser.Scene {
     }
     const def = getDef(defId);
     const color = def.kind === 'bag' ? hex(C.leatherLine) : hex(RARITY_COLOR[def.rarity]);
-    L(text(this, 36, INFO_Y + 16, `${def.icon} ${def.name}`, 24, '#f3efe0', { fontStyle: 'bold' }));
+    // Two action buttons side by side in the top-right corner, so everything below the
+    // title can use the panel's full width. Text then flows down from measured heights.
+    const BTN_W = 146, BTN_H = 42, BTN_Y = INFO_Y + 33;
+    const btnR = W - 36 - BTN_W / 2, btnL = btnR - BTN_W - 10;
+    const title = text(this, 36, INFO_Y + 14, `${def.icon} ${def.name}`, 24, '#f3efe0', { fontStyle: 'bold' });
+    const titleMax = btnL - BTN_W / 2 - 12 - 36;
+    if (title.width > titleMax) title.setScale(titleMax / title.width);
+    L(title);
     const tags = def.kind === 'bag' ? 'Bag' : `${def.rarity} · ${def.tags.join(', ')}`
       + (isRecommendedItem(run.championId, defId) ? `  ·  ⭐ Recommended for ${CHAMPIONS[run.championId].name.split(' ')[0]}` : '');
-    L(text(this, 36, INFO_Y + 52, tags, 17, color));
-    const strip = recipesUsing(defId).length > 0;
-    L(text(this, 36, INFO_Y + 80, def.desc, strip ? 16 : 18, '#e7e2f7', { wordWrap: { width: W - 260 }, maxLines: strip ? 2 : 4 }));
+    const tagText = text(this, 36, BTN_Y + BTN_H / 2 + 6, tags, 17, color, { wordWrap: { width: W - 72 } });
+    L(tagText);
+    const descTop = tagText.y + tagText.height + 6;
+    const bottom = INFO_Y + ih - 10;
     const recipeLine = recipeInfo(defId);
+    /** Yellow footer line pinned to the panel bottom; returns its top edge. */
+    const footerLine = (s: string, width = W - 72) => {
+      const t = text(this, 36, 0, s, 16, '#fde68a', { wordWrap: { width } });
+      t.setY(bottom - t.height);
+      L(t);
+      return t.y;
+    };
+    const footerStrip = () => {
+      this.recipeStrip(defId!, bottom - 52);
+      return bottom - 56;
+    };
+    let footerTop = bottom;
     if (owned && uid !== null) {
       const sellable = canSell(run, uid);
-      const b = button(this, W - 112, INFO_Y + 38, 160, 46, `Sell  🪙 ${sellValue(defId)}`, () => {
+      const pair = pendingMerges(run.board).find((m) => m.a.uid === uid || m.b.uid === uid);
+      // Sell sits in the corner on its own, and moves left to make room for Combine.
+      const b = button(this, pair ? btnL : btnR, BTN_Y, BTN_W, BTN_H, `Sell  🪙 ${sellValue(defId)}`, () => {
         if (sell(run, uid!)) sfx.play('sell');
         this.selected = null;
         this.commit();
-      }, { size: 19, fill: 0x7f1d1d }).setEnabled(sellable);
+      }, { size: 18, fill: 0x7f1d1d }).setEnabled(sellable);
       L(b);
-      const pair = pendingMerges(run.board).find((m) => m.a.uid === uid || m.b.uid === uid);
       if (pair) {
-        const cb = button(this, W - 112, INFO_Y + 94, 160, 46, '✨ Combine', () => {
+        const cb = button(this, btnR, BTN_Y, BTN_W, BTN_H, '✨ Combine', () => {
           this.hideCombine();
           const r = combine(run, uid!);
           sfx.play(r.ok ? 'combine' : 'deny');
           this.selected = null;
           this.commit();
           if (r.ok) floatText(this, W / 2, INFO_Y - 20, `✨ ${getDef(r.result!).name}!`, '#fde68a', 30);
-        }, { size: 19, fill: 0x6b4f12 });
+        }, { size: 18, fill: 0x6b4f12 });
         // Hovering Combine shows the finished item's shape and effect over the shop.
         cb.on('pointerover', () => this.showResult(pair.result));
         cb.on('pointerout', () => this.hideCombine());
         L(cb);
         // Touch has no hover, so the result's shape is also drawn right here.
         const mini = drawShapeFit(this, pair.result, 110, 46, 24);
-        mini.setPosition(W - 36 - mini.getData('pw'), INFO_Y + ih - 8 - mini.getData('ph'));
+        mini.setPosition(W - 36 - mini.getData('pw'), bottom + 2 - mini.getData('ph'));
         L(mini);
-        L(text(this, 36, INFO_Y + ih - 40, `✨ Drag onto its partner (or press Combine) to make ${getDef(pair.result).name}:`, 16, '#fde68a', { wordWrap: { width: W - 180 } }));
-      } else if (recipesUsing(defId).length) this.recipeStrip(defId, INFO_Y + ih - 58);
-      else if (recipeLine) L(text(this, 36, INFO_Y + ih - 34, recipeLine, 16, '#fde68a', { wordWrap: { width: W - 72 } }));
+        footerTop = Math.min(mini.y, footerLine(`✨ Drag onto its partner (or press Combine) to make ${getDef(pair.result).name}:`, W - 180));
+      } else if (recipesUsing(defId).length) footerTop = footerStrip();
+      else if (recipeLine) footerTop = footerLine(recipeLine);
     } else if (this.selectedOffer !== null) {
       const price = priceOf(defId);
       const idx = this.selectedOffer;
-      L(button(this, W - 112, INFO_Y + 38, 160, 46, `Buy  🪙 ${price}`, () => {
+      L(button(this, btnL, BTN_Y, BTN_W, BTN_H, `Buy  🪙 ${price}`, () => {
         const r = buy(run, idx);
         sfx.play(r.ok ? 'buy' : 'deny');
-        if (!r.ok) floatText(this, W - 112, INFO_Y + 20, r.reason ?? '', '#fca5a5', 20);
+        if (!r.ok) floatText(this, btnL, INFO_Y - 10, r.reason ?? '', '#fca5a5', 20);
         this.selectedOffer = null;
         this.commit();
-      }, { size: 19, fill: 0x166534 }).setEnabled(run.gold >= price));
+      }, { size: 18, fill: 0x166534 }).setEnabled(run.gold >= price));
       const locked = run.shop[idx].locked;
-      L(button(this, W - 112, INFO_Y + 94, 160, 46, locked ? '🔓 Unlock' : '🔒 Lock', () => {
+      L(button(this, btnR, BTN_Y, BTN_W, BTN_H, locked ? '🔓 Unlock' : '🔒 Lock', () => {
         toggleLock(run, idx);
         sfx.play(run.shop[idx].locked ? 'lock' : 'unlock');
         this.commit();
-      }, { size: 19, fill: locked ? 0x6b4f12 : C.button }));
-      if (recipesUsing(defId).length) this.recipeStrip(defId, INFO_Y + ih - 58);
-      else if (recipeLine) L(text(this, 36, INFO_Y + ih - 34, recipeLine, 16, '#fde68a', { wordWrap: { width: W - 72 } }));
-      else L(text(this, 36, INFO_Y + ih - 34, locked ? 'Locked: stays in the shop when you reroll and next round.' : 'Lock it to keep it in the shop for next round.', 16, '#fde68a'));
+      }, { size: 18, fill: locked ? 0x6b4f12 : C.button }));
+      if (recipesUsing(defId).length) footerTop = footerStrip();
+      else if (recipeLine) footerTop = footerLine(recipeLine);
+      else footerTop = footerLine(locked ? 'Locked: stays in the shop when you reroll and next round.' : 'Lock it to keep it in the shop for next round.');
     }
+    // Description fills the space between the tags and the footer, shrinking its font
+    // only as far as needed so it never runs into the yellow line below.
+    const avail = footerTop - 8 - descTop;
+    let desc!: Phaser.GameObjects.Text;
+    for (const size of [18, 17, 16, 15, 14]) {
+      desc?.destroy();
+      desc = text(this, 36, descTop, def.desc, size, '#e7e2f7', { wordWrap: { width: W - 72 } });
+      if (desc.height <= avail) break;
+    }
+    L(desc);
   }
 
-  private makeDraggable(v: Phaser.GameObjects.Container, uid: number, startCell = CELL) {
+  private makeDraggable(v: Phaser.GameObjects.Container, uid: number, startCell = CELL, hitArea?: Phaser.Geom.Rectangle) {
     // Shaped items only respond on their filled cells, so empty corners don't steal taps.
-    const cells: [number, number][] | undefined = v.getData('cells');
+    // A custom hit area (a storage slot) responds everywhere inside it instead.
+    const cells: [number, number][] | undefined = hitArea ? undefined : v.getData('cells');
     const cs = startCell;
     v.setInteractive(
-      new Phaser.Geom.Rectangle(0, 0, v.getData('pw'), v.getData('ph')),
+      hitArea ?? new Phaser.Geom.Rectangle(0, 0, v.getData('pw'), v.getData('ph')),
       cells ? (_r: Phaser.Geom.Rectangle, x: number, y: number) => cells.some(([cx, cy]) => x >= cx * cs && x < (cx + 1) * cs && y >= cy * cs && y < (cy + 1) * cs) : Phaser.Geom.Rectangle.Contains,
     );
     this.input.setDraggable(v);
