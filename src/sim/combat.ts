@@ -267,6 +267,8 @@ interface FighterRt extends FighterStats {
   rootUntil: number;
   /** Nightfall Kris: the ultimate resets both skills; this slot is cast next. */
   ultResetSkill: 0 | 1 | null;
+  /** Nightfall Kris: the next cast of this skill slot costs no mana. */
+  freeSkill: 0 | 1 | null;
 }
 
 /** Champion stats for a board, before the fight starts. Also used by the shop to show totals. */
@@ -418,6 +420,7 @@ function buildFighter(f: FighterInput): FighterRt {
     rootUntil: -1,
     trapBonus: 0,
     ultResetSkill: items.find((i) => i.def.ultResetSkill !== undefined)?.def.ultResetSkill ?? null,
+    freeSkill: null,
   };
 }
 
@@ -1102,9 +1105,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         // Skills, cast in turn
         const slot = f.nextSkill;
         const sk = f.champ.skills[slot];
-        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= sk.cost && g <= sk.range) {
-          f.mana -= sk.cost;
-          f.ultCharge += sk.cost;
+        // Nightfall Kris: the next cast of the reset skill is free.
+        const cost = f.freeSkill === slot ? 0 : sk.cost;
+        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && g <= sk.range) {
+          if (f.freeSkill === slot) f.freeSkill = null;
+          f.mana -= cost;
+          f.ultCharge += cost;
           f.skillCd[slot] = sk.cooldown * hasteMult(f.haste);
           f.nextSkill = (1 - slot) as 0 | 1;
           castSkill(side, slot, sk, t);
@@ -1222,6 +1228,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           if (f.ultResetSkill !== null) {
             f.skillCd = [0, 0];
             f.nextSkill = f.ultResetSkill;
+            f.freeSkill = f.ultResetSkill;
             events.push({ t, kind: 'reset', side, slot: f.ultResetSkill });
           }
           if (f.ultBoltsLeft === 0) f.nextUltBolt = t;

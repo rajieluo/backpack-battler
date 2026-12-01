@@ -45,7 +45,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'trappers_snarebow', name: "Trapper's Snarebow", rarity: 'Legendary', w: 2, h: 3, tags: ['Weapon'], icon: '🦅', champion: 'wren',
     desc: "+18 attack damage. +30% attack speed. Quickdraw leaves a snare trap where Wren stood: the first time the enemy touches it, it can't move for 1.25s (it can still attack and cast), and Wren's next basic attack deals 60% more damage. Traps last 10s. Unique: only one trap per Quickdraw.", stats: { ad: 18, as: 0.3 }, snareTrap: { radius: 55, root: 1.25, duration: 10, nextAuto: 0.6 } },
   { kind: 'item', id: 'nightfall_kris', name: 'Nightfall Kris', rarity: 'Legendary', w: 2, h: 3, tags: ['Weapon', 'Magic'], icon: '🌘', champion: 'kesh',
-    desc: "+15 ability power. +5% crit chance. Veil Flurry instantly resets the cooldowns of both skills, and Shadowstep is your next skill. Unique: the reset doesn't stack.", stats: { ap: 15, crit: 0.05 }, ultResetSkill: 0 },
+    desc: "+15 ability power. +5% crit chance. Veil Flurry instantly resets the cooldowns of both skills, and Shadowstep is your next skill and costs no mana. Unique: the reset doesn't stack.", stats: { ap: 15, crit: 0.05 }, ultResetSkill: 0 },
   // Big bases (2x4)
   { kind: 'item', id: 'ga_sword', name: 'G.A. Sword', rarity: 'Rare', w: 2, h: 4, tags: ['Weapon'], icon: '⚔️', price: 7,
     desc: '+24 attack damage. A great big sword that builds into 4 finished swords.', stats: { ad: 24 } },

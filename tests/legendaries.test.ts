@@ -166,8 +166,13 @@ describe('Legendary items: one per champion', () => {
         const snap = r.snapshots.find((s) => s.t >= e.t - 1e-9)!;
         const castNow = r.events.some((c) => c.kind === 'cast' && c.side === 0 && Math.abs(c.t - e.t) < 1e-6);
         if (!castNow) expect(snap.cd[0]).toEqual([0, 0]);
-        const next = r.events.find((c) => c.kind === 'cast' && c.side === 0 && c.t >= e.t);
+        const next = r.events.find((c) => c.kind === 'cast' && c.side === 0 && c.t > e.t + 1e-6);
         if (next && next.kind === 'cast' && next.slot === 0 && next.t - e.t < 3) quick++;
+        // the reset Shadowstep costs no mana
+        if (next && next.kind === 'cast' && next.slot === 0) {
+          const i = r.snapshots.findIndex((q) => q.t >= next.t - 1e-9);
+          if (i > 0) expect(r.snapshots[i].mana[0]).toBeGreaterThanOrEqual(r.snapshots[i - 1].mana[0]);
+        }
       }
     }
     expect(resets).toBeGreaterThan(0);
