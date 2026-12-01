@@ -105,12 +105,12 @@ export const PEBBLE: ChampionDef = {
   body: { radius: 22, speed: 290, attackRange: 120, chase: 0 },
   icon: '🪨',
   passive: 'Growth: each skill cast adds 1 Growth stack, and each ultimate adds 5. The most stacks per fight starts at 4 in round 1 and rises each round, up to 15. Every stack makes Pebble 7% bigger, gives 2% more max HP (and heals it) and 3.5% more AD, and slows Pebble by 1.5%. Stacks last for the whole fight. Basic attack: a boulder on a chain swings around Pebble and hits the enemy each time it sweeps over them. Attack speed makes it spin faster, and the boulder grows with Pebble.',
-  ultimate: 'Landslide: charges as you spend mana on skills and land basic attacks. Each time it fills, gain 5 Growth stacks, heal 10% of max HP and slam the ground for 4 + 5% max HP physical damage if the enemy is close.',
+  ultimate: 'Landslide: charges as you spend mana on skills and land basic attacks. Each time it fills, gain 5 Growth stacks and grow 20% bigger on top of them (up to +80% per fight), heal 10% of max HP and slam the ground for 4 + 5% max HP physical damage if the enemy is close.',
   armorMult: 1,
   baseArmor: 10,
   baseMr: 8,
   mana: { start: 25, regen: 8, max: 100 },
-  growth: { maxStacks: 15, capStart: 4, capPerRound: 1.2, perSkill: 1, size: 0.07, hp: 0.02, ad: 0.035, speed: 0.015 },
+  growth: { maxStacks: 15, maxUltSize: 0.8, capStart: 4, capPerRound: 1.2, perSkill: 1, size: 0.07, hp: 0.02, ad: 0.035, speed: 0.015 },
   skills: [
     {
       name: 'Rockfist',
@@ -133,7 +133,7 @@ export const PEBBLE: ChampionDef = {
       rock: { radius: 30, duration: Infinity, hits: 1, impact: Infinity, growthSize: 0.05, max: 2, bounceDamage: { base: 1, maxHp: 0.03 } },
     },
   ],
-  ult: { kind: 'grow', name: 'Landslide', icon: '⛰️', charge: 70, chargePerAuto: 6, stacks: 5, healPct: 0.1, range: 160, damage: { base: 4, maxHp: 0.05 } },
+  ult: { kind: 'grow', name: 'Landslide', icon: '⛰️', charge: 70, chargePerAuto: 6, stacks: 5, extraSize: 0.2, healPct: 0.1, range: 160, damage: { base: 4, maxHp: 0.05 } },
   startBag: 'rucksack',
   starter: ['garnet_shard', 'glimmer_mote'],
   auto: { orbit: { length: 120, look: 'boulder' } },
