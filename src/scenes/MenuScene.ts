@@ -8,6 +8,7 @@ import { volumeSlider } from '../ui/soundButton';
 import { sfx } from '../audio/sfx';
 import { champIcon } from '../ui/championView';
 import { buildSummary, showBuildInfo } from '../ui/buildInfo';
+import { streakColors, winStreak } from '../game/runHistory';
 
 const PICK_KEY = 'backpack-battler:champion';
 
@@ -31,6 +32,7 @@ export class MenuScene extends Phaser.Scene {
     } catch { /* storage blocked: keep the default */ }
     text(this, W / 2, 120, '🎒', 90).setOrigin(0.5);
     volumeSlider(this, W - 250, 44, 180);
+    this.streakBadge(winStreak());
     text(this, W / 2, 222, 'Backpack Battler', 56, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
     text(this, W / 2, 278, 'Win 10 battles before you lose 5 lives · pick your champion', 22, '#a59fc0').setOrigin(0.5);
 
@@ -73,6 +75,21 @@ export class MenuScene extends Phaser.Scene {
     };
     showPool();
     this.time.addEvent({ delay: 1000, repeat: 9, callback: showPool });
+  }
+
+  /** 🔥 + streak in a small rounded box, top left; hotter colors for longer streaks. Hidden at 0. */
+  private streakBadge(streak: number) {
+    if (streak <= 0) return;
+    const [fill, line] = streakColors(streak);
+    const x = 24, y = 22, h = 48;
+    const label = text(this, 0, 0, String(streak), 26, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    const fire = text(this, 0, 0, '🔥', 24).setOrigin(0, 0.5);
+    const w = 16 + fire.width + 6 + label.width + 16;
+    const g = this.add.graphics();
+    g.fillStyle(fill, 1).fillRoundedRect(x, y, w, h, 12);
+    g.lineStyle(2, line, 1).strokeRoundedRect(x, y, w, h, 12);
+    fire.setPosition(x + 16, y + h / 2).setDepth(1);
+    label.setPosition(x + 16 + fire.width + 6, y + h / 2).setDepth(1);
   }
 
   private pick(id: string) {
@@ -118,3 +135,4 @@ export class MenuScene extends Phaser.Scene {
     this.runButtons.forEach((b, i) => b.setY(this.panelBottom + 58 + i * 92));
   }
 }
+
