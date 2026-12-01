@@ -62,11 +62,11 @@ describe('combat', () => {
   });
 
   it('starting mana from items lets the first skill go sooner', () => {
-    const wand: Board = { bags: [bag], items: [{ uid: 2, defId: 'blasting_wand', x: 2, y: 1, rot: 0 }] };
+    const wand: Board = { bags: [bag], items: [{ uid: 2, defId: 'primer_tome', x: 2, y: 1, rot: 0 }] };
     const r = simulate(fighter(wand), fighter({ bags: [bag], items: [] }), 5);
-    // 20 + 20 mana >= 30, so the wand side has Shield Bash ready from the start
+    // 20 + 10 mana >= 30, so the tome side has Shield Bash ready from the start
     // and casts the moment the balls come into range, before the other side can.
-    expect(r.snapshots[0].mana[0]).toBe(40);
+    expect(r.snapshots[0].mana[0]).toBe(30);
     const casts = r.events.filter((e) => e.kind === 'cast');
     expect(casts[0].side).toBe(0);
   });

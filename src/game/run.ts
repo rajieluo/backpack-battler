@@ -1,4 +1,4 @@
-import { BAG_BY_ID, RARITY_MIN_ROUND, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
+import { BAG_BY_ID, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
@@ -339,6 +339,8 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   });
   // Record the board this player fought with, so later players at this round can fight it.
   ghosts.record(run, run.round, setup.playerBoard, won, before);
+  // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
+  run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;
   run.round++;
   run.rerolls = 0;

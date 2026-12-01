@@ -10,14 +10,16 @@ const fighter = (championId: string, ids: string[], round = 5) => ({ name: 'x', 
 describe('haste and the magic item tree', () => {
   it('haste follows the League formula and adds up across items', () => {
     expect(hasteMult(0)).toBe(1);
-    expect(hasteMult(100)).toBe(0.5);
-    expect(computeStats('lyra', 1, board(['glimmer_mote', 'torn_chapter'])).haste).toBe(27);
+    expect(hasteMult(40)).toBeCloseTo(100 / 140);
+    // soft cap: haste above 40 counts half, so 100 haste acts like 70
+    expect(hasteMult(100)).toBeCloseTo(100 / 170);
+    expect(computeStats('lyra', 1, board(['glimmer_mote', 'torn_chapter'])).haste).toBe(18);
   });
 
   it('haste shortens skill cooldowns in the fight', () => {
     const r = simulate(fighter('lyra', ['echoing_lantern', 'glimmer_mote']), fighter('brakka', ['iron_plate']), 1);
     const cd = r.snapshots.find((s) => s.cd[0][0] > 0)!.cd[0][0];
-    expect(cd).toBeLessThan(9 * hasteMult(35) + 0.06);
+    expect(cd).toBeLessThan(9 * hasteMult(27) + 0.06);
   });
 
   it('Wardveil Scepter blocks an enemy skill', () => {

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { ChampionDef } from '../data';
-import type { FighterStats } from '../sim/combat';
+import { hasteMult, type FighterStats } from '../sim/combat';
 import { C, H, W, hex, text } from './theme';
 
 export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨' };
@@ -65,7 +65,7 @@ export function showSkillInfo(
     const sk = champ.skills[slot];
     icon = SKILL_ICON[sk.fx];
     title = sk.name;
-    const cd = Math.round(sk.cooldown * (100 / (100 + st.haste)) * 10) / 10;
+    const cd = Math.round(sk.cooldown * hasteMult(st.haste) * 10) / 10;
     meta = `${['Q', 'W'][slot]} · ${sk.cost} mana · ${cd}s cooldown${st.haste > 0 ? ` (${sk.cooldown}s base, ${st.haste} haste)` : ''} · range ${sk.range}`;
     body = clean(sk.desc) + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate Q, W, Q, W. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
     const d = sk.damage;

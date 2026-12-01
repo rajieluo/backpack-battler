@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
-import { CHAMPIONS, getDef, type ChampionDef } from '../data';
+import { CHAMPIONS, ITEM_BY_ID, getDef, isConsumable, type ChampionDef } from '../data';
 import { BOARD_H, BOARD_W, size, type Board } from '../game/grid';
 import { drawItem } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
 import { applyResult, isOver, saveRun, type BattleSetup } from '../game/run';
 import { session } from '../game/session';
-import { ARENA, TICK, computeStats, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
+import { ARENA, TICK, computeStats, hasteMult, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
 import { C, H, W, button, floatText, hex, text } from '../ui/theme';
 import { sfx, voice, type Sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
@@ -790,7 +790,7 @@ export class BattleScene extends Phaser.Scene {
     const lines = [
       `❤️ ${st.maxHp} HP   ⚔️ ${st.ad} AD   ✨ ${st.ap} AP   ⚡ +${pct(st.as)} AS`,
       `🛡️ ${st.armor} armor   🧿 ${st.mr} MR   🎯 ${pct(st.crit)} crit   🩸 ${pct(st.lifesteal)} lifesteal`,
-      `💧 ${st.startMana} start mana, +${st.manaRegen}/s   ⏱️ ${st.haste} haste (-${pct(1 - 100 / (100 + st.haste))} cooldowns)   🌿 ${st.regen} regen/s   🌵 ${st.thorns} thorns`,
+      `💧 ${st.startMana} start mana, +${st.manaRegen}/s   ⏱️ ${st.haste} haste (-${pct(1 - hasteMult(st.haste))} cooldowns)   🌿 ${st.regen} regen/s   🌵 ${st.thorns} thorns`,
     ];
     root.add(text(this, 40, gy + BOARD_H * cell + 26, lines.join('\n'), 18, '#e7e2f7', { lineSpacing: 10 }));
     root.add(info);
@@ -962,6 +962,11 @@ export class BattleScene extends Phaser.Scene {
         : '🤖 No player board recorded for this round yet, so you fought a bot';
       box.add(text(this, 0, y, line, 16, g0 ? '#c4b5fd' : '#a59fc0', { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0));
       y += g0?.dropped.length ? 50 : 28;
+    }
+    const used = battle.playerBoard.items.filter((i) => isConsumable(i.defId)).map((i) => ITEM_BY_ID[i.defId].name);
+    if (used.length) {
+      box.add(text(this, 0, y, `🍽️ Used up: ${used.join(', ')}`, 16, '#fca5a5', { align: 'center', wordWrap: { width: 600 } }).setOrigin(0.5, 0));
+      y += 28;
     }
     if (battle.merged.length) {
       box.add(text(this, 0, y, `✨ Merged: ${battle.merged.join(', ')}`, 18, '#fde68a', { align: 'center', wordWrap: { width: 600 } }).setOrigin(0.5, 0));

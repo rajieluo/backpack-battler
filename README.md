@@ -6,6 +6,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
 
 - **Brakka, the Ironhide**, the tank champion: armor items give 20% more armor and magic resist, and Ironclad Challenge taunts the enemy (it charges in and can only basic attack) while Brakka gains a shield and Thorns.
 - **Champions fight, items give stats** (League-style): items add HP, attack damage (AD), ability power (AP), attack speed, armor, magic resist, crit, lifesteal, regen, starting mana and mana regen. The champion basic-attacks with AD and casts two skills in turn. A skill fires only when there is enough mana and it is off its own cooldown. Mana starts at the champion's flat mana (plus items) and regenerates every second.
+- **Consumables** (Potion and Food items: Apple, Healing Draught, Stamina Tonic) are used up by the fight: after each fight they are removed from the backpack. Items in storage are kept.
   - **Shield Bash** (30 mana, 5 s cooldown): 6 + 60% AD + 15% armor physical damage, stun 0.5 s.
   - **Seismic Slam** (40 mana, 7 s cooldown): 8 + 100% AP + 15% magic resist magic damage, enemy attacks 25% slower for 3 s.
 - **Lyra Vex, the Starcaller**, the mage: picked on the menu. Long range (240 vs Brakka's 130), 115 HP +8/round, AP from items +15%.
