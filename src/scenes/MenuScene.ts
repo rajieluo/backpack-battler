@@ -92,10 +92,10 @@ export class MenuScene extends Phaser.Scene {
    */
   private nameChip() {
     const label = () => `👤 ${getPlayerName() || 'Set your name'} ✏️`;
-    const chip = button(this, 290, 44, 250, 50, label(), () => edit(false), { size: 19 });
+    const chip = button(this, 280, 44, 290, 50, label(), () => edit(false), { size: 19 });
     const fit = () => {
       chip.label.setText(label());
-      if (chip.label.width > 230) chip.label.setScale(230 / chip.label.width); else chip.label.setScale(1);
+      if (chip.label.width > 270) chip.label.setScale(270 / chip.label.width); else chip.label.setScale(1);
     };
     const edit = async (first: boolean) => {
       await askPlayerName({ first });

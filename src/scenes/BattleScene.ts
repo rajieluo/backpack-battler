@@ -7,7 +7,7 @@ import { applyResult, isOver, saveRun, winStreak, type BattleSetup } from '../ga
 import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
 import { ARENA, TICK, computeStats, hasteMult, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
-import { C, H, W, button, floatText, hex, text } from '../ui/theme';
+import { C, H, W, button, fitText, floatText, hex, text } from '../ui/theme';
 import { sfx, voice, type Sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { ULT_VOICE } from '../data/voiceLines';
@@ -213,7 +213,7 @@ export class BattleScene extends Phaser.Scene {
 
   private makeTiles(name: string, y: number, side: Side): SkillTiles {
     if (side === 0) text(this, 40, y + 58, 'tap to see\nits range', 12, '#6b6585');
-    text(this, 40, y + 30, name.length > 9 ? name.slice(0, 9) : name, 18, hex(SIDE_COLOR[side]), { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    fitText(text(this, 40, y + 30, name, 18, hex(SIDE_COLOR[side]), { fontStyle: 'bold' }).setOrigin(0, 0.5), tileX(ATTACK) - 48);
     const labels = ['Q', 'W', 'R'];
     const champ = this.champs[side];
     const icons = [SKILL_ICON[champ.skills[0].fx], SKILL_ICON[champ.skills[1].fx], champ.ult.icon];
@@ -1470,7 +1470,7 @@ export class BattleScene extends Phaser.Scene {
       pg.lineStyle(2, SIDE_COLOR[side], 1).strokeRoundedRect(bx, y, bw, bh, 12);
       box.add(pg);
       const who = side === 0 ? 'You' : battle.enemyName;
-      box.add(text(this, bx + 12, y + 8, `🎒 ${who}`, 18, hex(SIDE_COLOR[side]), { fontStyle: 'bold' }));
+      box.add(fitText(text(this, bx + 12, y + 8, `🎒 ${who}`, 18, hex(SIDE_COLOR[side]), { fontStyle: 'bold' }), bw - 130));
       box.add(text(this, bx + bw - 12, y + 10, 'tap for details', 13, '#6b6585').setOrigin(1, 0));
       box.add(this.miniBoard(side === 0 ? battle.playerBoard : battle.enemyBoard, bx + 10, y + 38, bw - 20, bh - 48));
       const z = this.add.zone(bx, y, bw, bh).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -1522,7 +1522,7 @@ export class BattleScene extends Phaser.Scene {
     box.add(tg);
     y += 14;
     box.add(text(this, cx[1], y, 'You', 20, hex(SIDE_COLOR[0]), { fontStyle: 'bold' }).setOrigin(0.5, 0));
-    box.add(text(this, cx[2], y, battle.enemyName.length > 10 ? battle.enemyName.slice(0, 10) : battle.enemyName, 20, hex(SIDE_COLOR[1]), { fontStyle: 'bold' }).setOrigin(0.5, 0));
+    box.add(fitText(text(this, cx[2], y, battle.enemyName, 20, hex(SIDE_COLOR[1]), { fontStyle: 'bold' }).setOrigin(0.5, 0), 116));
     y += 30;
     rows.forEach(([label, a, b], i) => {
       if (i % 2 === 0) tg.fillStyle(0xffffff, 0.04).fillRect(-316, y - 3, 632, 28);
