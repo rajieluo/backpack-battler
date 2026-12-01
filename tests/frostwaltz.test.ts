@@ -66,10 +66,10 @@ describe('Frostwaltz Fan', () => {
     expect(critRatio('kesh', ['specter_waltz'], (s) => s === undefined)).toBeGreaterThan(1.85);
   });
 
-  it('is a Magic item only (not a Weapon), with no armor, so tanks and auto attackers get little from it', () => {
+  it('is a Magic item only (not a Weapon) and keeps Rimeguard's 30 armor; converted crit keeps it mage-only', () => {
     const d = ITEM_BY_ID.frostwaltz_fan;
     expect(d.tags).not.toContain('Weapon');
-    expect(d.stats?.armor).toBeUndefined();
+    expect(d.stats?.armor).toBe(30);
     expect(d.critToSkills).toBe(true);
   });
 });
