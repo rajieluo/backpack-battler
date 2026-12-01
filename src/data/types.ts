@@ -99,9 +99,9 @@ export interface ItemDef {
   ultRocks?: number;
   /** All the caster's boulders (Stonewall and ultimate) never break from projectiles (they still stop them) and hit an enemy bouncing off them for base + maxHp × caster's max HP. */
   rockBuff?: { base: number; maxHp: number };
-  /** Legendary (Wren): a dash skill leaves a trap where the caster stood; the enemy touching it can't move for `root` s,
-   * and the caster's next basic attack that lands deals `nextAuto` more damage. Lasts `duration` s. */
-  snareTrap?: { radius: number; root: number; duration: number; nextAuto: number };
+  /** Legendary (Wren): the volley ultimate drops a trap where the caster stands; the enemy touching it can't move for `root` s,
+   * resets the caster's first skill (Piercing Arrow) and makes it next; that cast has unlimited range and deals `qBonus` more damage. Lasts `duration` s. */
+  snareTrap?: { radius: number; root: number; duration: number; qBonus: number };
   /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */
   ultResetSkill?: 0 | 1;
   /** Each basic attack also fires a second arrow for this share of its damage (no further on-hit effects). */

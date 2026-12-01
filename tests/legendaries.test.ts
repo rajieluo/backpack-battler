@@ -139,24 +139,30 @@ describe('Legendary items: one per champion', () => {
     expect(bounces).toBeGreaterThan(0);
   });
 
-  it("Trapper's Snarebow: Quickdraw leaves a trap; a sprung trap snares the enemy and buffs the next basic attack", () => {
-    let traps = 0, snares = 0, rooted = 0;
+  it("Trapper's Snarebow: Volley drops a trap; a snare resets Piercing Arrow, which then flies from any range and hits harder", () => {
+    let traps = 0, snares = 0, quick = 0;
     for (let seed = 1; seed <= 15; seed++) {
       const r = simulate(fighter('wren', ['trappers_snarebow']), fighter('brakka'), seed);
-      traps += r.events.filter((e) => e.kind === 'trap' && e.side === 0).length;
+      const ults = r.events.filter((e) => e.kind === 'ult' && e.side === 0);
+      const ts = r.events.filter((e) => e.kind === 'trap' && e.side === 0);
+      traps += ts.length;
+      // every trap comes with a Volley
+      for (const k of ts) expect(ults.some((u) => Math.abs(u.t - k.t) < 1e-6)).toBe(true);
       for (const e of r.events) {
         if (e.kind !== 'snare' || e.side !== 0) continue;
         snares++;
-        // Brakka stands still while snared (unless knocked back by Piercing Arrow)
-        const a = r.snapshots.find((s) => s.t >= e.t + 0.3)!, b = r.snapshots.find((s) => s.t >= e.t + 0.8)!;
-        if (!a || !b) { snares--; continue; }
-        if (Math.hypot(a.pos[1][0] - b.pos[1][0], a.pos[1][1] - b.pos[1][1]) < 1) rooted++;
+        expect(r.events.some((x) => x.kind === 'reset' && x.side === 0 && x.slot === 0 && Math.abs(x.t - e.t) < 1e-6)).toBe(true);
+        const next = r.events.find((c) => c.kind === 'cast' && c.side === 0 && c.t >= e.t - 1e-9);
+        if (next && next.kind === 'cast') {
+          expect(next.slot).toBe(0);
+          if (next.t - e.t < 3) quick++;
+        }
       }
     }
     expect(traps).toBeGreaterThan(0);
     expect(snares).toBeGreaterThan(0);
-    expect(rooted).toBeGreaterThan(snares / 2);
-    // no traps without the item
+    expect(quick).toBeGreaterThan(snares / 2);
+    // no traps without the item, and Quickdraw never lays one
     expect(simulate(fighter('wren'), fighter('brakka'), 1).events.some((e) => e.kind === 'trap')).toBe(false);
   });
 

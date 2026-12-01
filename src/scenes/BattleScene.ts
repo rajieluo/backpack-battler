@@ -499,7 +499,7 @@ export class BattleScene extends Phaser.Scene {
         const foe = this.ballPos((1 - q[2]) as Side);
         let ang = Math.atan2(foe.y - p.y, foe.x - p.x);
         if (Math.hypot(foe.x - p.x, foe.y - p.y) < 4 && same) ang = Math.atan2(nb[1] - q[1], nb[0] - q[0]);
-        this.drawArrow(g, p.x, p.y, ang, q[3] as 0 | 1 | 2);
+        this.drawArrow(g, p.x, p.y, ang, q[3] as 0 | 1 | 2 | 3);
         return;
       }
       const [r, color] = q[3] === 0 ? [7, 0xc4b5fd] : q[3] === 1 ? [13, 0xe879f9] : [11, 0xfde047];
@@ -515,13 +515,23 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** An arrow with its tip at (x, y) pointing along `ang`: plain for autos, big glowing shaft for Piercing Arrow, gold for Volley. */
-  private drawArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, ang: number, kind: 0 | 1 | 2) {
+  /** An arrow with its tip at (x, y) pointing along `ang`: plain for autos, big glowing shaft for Piercing Arrow, gold for Volley,
+   * and a huge crimson arrow with a long streak for the Snarebow's empowered Piercing Arrow (3). */
+  private drawArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, ang: number, kind: 0 | 1 | 2 | 3) {
     const [len, w, shaft, head, glow] =
-      kind === 1 ? [64, 5, 0xe0f2fe, 0x38bdf8, 0x38bdf8] : kind === 2 ? [40, 3, 0xfef3c7, 0xfbbf24, 0xfde047] : [42, 3, 0xd6b38a, 0xe5e7eb, 0];
+      kind === 3 ? [84, 6, 0xfee2e2, 0xef4444, 0xf43f5e]
+      : kind === 1 ? [64, 5, 0xe0f2fe, 0x38bdf8, 0x38bdf8] : kind === 2 ? [40, 3, 0xfef3c7, 0xfbbf24, 0xfde047] : [42, 3, 0xd6b38a, 0xe5e7eb, 0];
     const c = Math.cos(ang), s = Math.sin(ang);
     const at = (along: number, side: number) => ({ x: x + c * along - s * side, y: y + s * along + c * side });
     const tail = at(-len, 0), neck = at(-len * 0.3, 0);
+    if (kind === 3) {
+      // a long fading streak behind it, and a pulsing glow at the tip
+      for (let i = 1; i <= 4; i++) {
+        const a0 = at(-len - i * 40, 0), a1 = at(-len - (i - 1) * 40, 0);
+        g.lineStyle(w * (5 - i), glow, 0.35 - i * 0.07).lineBetween(a0.x, a0.y, a1.x, a1.y);
+      }
+      g.fillStyle(glow, 0.3 + 0.15 * Math.sin(this.elapsed * 30)).fillCircle(x, y, 18);
+    }
     if (glow) g.lineStyle(w * 4, glow, 0.25).lineBetween(tail.x, tail.y, x, y);
     // shaft
     g.lineStyle(w, shaft, 1).lineBetween(tail.x, tail.y, neck.x, neck.y);
@@ -697,7 +707,11 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'reset': {
         const p = this.ballPos(e.side);
-        floatText(this, p.x, p.y + 56, 'Skills reset!', '#c4b5fd', 18);
+        // Trapper's Snarebow snares reset Piercing Arrow; Nightfall Kris resets both skills.
+        if (this.champs[e.side].id === 'wren') {
+          this.wave(e.side, this.rad(e.side) * AS + 30, 0xf43f5e, false);
+          floatText(this, p.x, p.y - 56, 'Piercing Arrow ready!', '#fb7185', 18);
+        } else floatText(this, p.x, p.y + 56, 'Skills reset!', '#c4b5fd', 18);
         break;
       }
       case 'knock': {

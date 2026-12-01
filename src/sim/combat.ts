@@ -87,7 +87,7 @@ export interface Snapshot {
   /** Body radius per side (changes when a champion grows). */
   size: [number, number];
   /** Projectiles in flight: x, y, owner side, kind (0 basic attack, 1 skill, 2 ultimate). */
-  proj: [number, number, Side, 0 | 1 | 2][];
+  proj: [number, number, Side, 0 | 1 | 2 | 3][];
   /** Boulders on the field (Stonewall): x, y, radius, owner side, hits left before it crumbles. */
   rocks?: [number, number, number, Side, number][];
   /** Snare traps (Trapper's Snarebow): x, y, radius, owner. */
@@ -260,9 +260,10 @@ interface FighterRt extends FighterStats {
   ultRocks: number;
   rockBuff: { base: number; maxHp: number } | null;
   /** Trapper's Snarebow: trap left by a dash skill. */
-  snareTrap: { radius: number; root: number; duration: number; nextAuto: number } | null;
+  snareTrap: { radius: number; root: number; duration: number; qBonus: number } | null;
   /** A trap went off: the next basic attack that lands deals this much more damage. */
-  trapBonus: number;
+  /** Trapper's Snarebow: the next first-skill cast is empowered (unlimited range, bonus damage). */
+  snareQ: boolean;
   /** Can't move (snared) until this time; can still attack and cast. */
   rootUntil: number;
   /** Nightfall Kris: the ultimate resets both skills; this slot is cast next. */
@@ -418,7 +419,7 @@ function buildFighter(f: FighterInput): FighterRt {
     rockBuff: items.map((i) => i.def.rockBuff).find((b) => !!b) ?? null,
     snareTrap: items.map((i) => i.def.snareTrap).filter((b) => !!b).sort((a, b) => b!.root - a!.root)[0] ?? null,
     rootUntil: -1,
-    trapBonus: 0,
+    snareQ: false,
     ultResetSkill: items.find((i) => i.def.ultResetSkill !== undefined)?.def.ultResetSkill ?? null,
     freeSkill: null,
   };
@@ -459,6 +460,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   interface Trap { id: number; side: Side; x: number; y: number; r: number; until: number }
   let traps: Trap[] = [];
   let trapIds = 0;
+  /** Trapper's Snarebow: Volley drops a snare trap where Wren stands (Roger). */
+  const dropTrap = (side: Side, t: number) => {
+    const f = F[side];
+    if (!f.snareTrap) return;
+    const k: Trap = { id: trapIds++, side, x: f.x, y: f.y, r: f.snareTrap.radius, until: t + f.snareTrap.duration };
+    traps.push(k);
+    events.push({ t, kind: 'trap', side, id: k.id, x: Math.round(k.x), y: Math.round(k.y), r: k.r });
+  };
   const checkTraps = (t: number) => {
     for (const k of [...traps]) {
       if (t >= k.until - 1e-9) {
@@ -470,7 +479,13 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (foe.hp <= 0 || t <= foe.stasisUntil) continue;
       if (Math.hypot(foe.x - k.x, foe.y - k.y) > foe.radius + k.r) continue;
       const root = F[k.side].snareTrap?.root ?? 0;
-      F[k.side].trapBonus = F[k.side].snareTrap?.nextAuto ?? 0;
+      // Snaring resets Piercing Arrow and lines it up next, empowered (Roger).
+      const own = F[k.side];
+      own.skillCd[0] = 0;
+      own.nextSkill = 0;
+      own.snareQ = true;
+      own.freeSkill = 0; // and costs no mana, so it is never stuck waiting
+      events.push({ t, kind: 'reset', side: k.side, slot: 0 });
       foe.rootUntil = Math.max(foe.rootUntil, t + root);
       foe.vx *= 0.001;
       foe.vy *= 0.001;
@@ -613,9 +628,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
   };
   /** Homing projectiles: they always reach their target, and their effects apply on impact. */
-  interface Projectile { side: Side; x: number; y: number; speed: number; kind: 0 | 1 | 2; land: (t: number) => void }
+  interface Projectile { side: Side; x: number; y: number; speed: number; kind: 0 | 1 | 2 | 3; land: (t: number) => void }
   let projs: Projectile[] = [];
-  const launch = (side: Side, speed: number, kind: 0 | 1 | 2, land: (t: number) => void) => {
+  const launch = (side: Side, speed: number, kind: 0 | 1 | 2 | 3, land: (t: number) => void) => {
     const f = F[side];
     projs.push({ side, x: f.x, y: f.y, speed, kind, land });
   };
@@ -832,11 +847,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
     if (f.nthHit && f.autosLanded % f.nthHit.every === 0) bonus += f.nthHit.base + f.nthHit.ad * f.ad;
     dmg = Math.round(dmg + bonus);
-    // Trapper's Snarebow: the first basic attack after a trap snares the enemy hits harder.
-    if (src === 'auto' && f.trapBonus > 0) {
-      dmg = Math.round(dmg * (1 + f.trapBonus));
-      f.trapBonus = 0;
-    }
     const { blocked, dealt } = takeDamage(foe, dmg, t, magic, src);
     events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic, ...(skill ? { skill } : {}) });
     if (src === 'auto') f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
@@ -880,6 +890,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Skills crit only with a skillCrit item (Boundless Edge, Boundless Orb).
     const skillCrit = !!sk.damage && f.skillCrit && rng.next() < f.crit;
     if (skillCrit) dmg = Math.round(dmg * f.critMult);
+    // Trapper's Snarebow: the arrow after a snare hits harder (and flew from any range).
+    const empowered = slot === 0 && f.snareQ && !!f.snareTrap;
+    if (empowered) {
+      dmg = Math.round(dmg * (1 + f.snareTrap!.qBonus));
+      f.snareQ = false;
+    }
     // Quickdraw: attack faster for a while, and the next basic attack is ready now.
     if (sk.selfHaste) {
       f.skillHasteAs = sk.selfHaste.as;
@@ -888,12 +904,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
     // Quickdraw's tumble: dash away from the enemy to keep the distance.
     if (sk.dash) {
-      // Trapper's Snarebow: a snare trap where the caster stood.
-      if (f.snareTrap) {
-        const k: Trap = { id: trapIds++, side, x: f.x, y: f.y, r: f.snareTrap.radius, until: t + f.snareTrap.duration };
-        traps.push(k);
-        events.push({ t, kind: 'trap', side, id: k.id, x: Math.round(k.x), y: Math.round(k.y), r: k.r });
-      }
       const dx = f.x - foe.x, dy = f.y - foe.y;
       const d = Math.hypot(dx, dy) || 1;
       f.vx = (dx / d) * sk.dash.speed;
@@ -957,7 +967,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Stonewall: the boulder always drops; its crush (damage and on-land effects) only if the enemy is close to it.
     if (sk.rock) {
       if (dropRock(side, sk, t)) land(t);
-    } else if (sk.projectile) launch(side, sk.projectile.speed, 1, land);
+    } else if (sk.projectile) launch(side, sk.projectile.speed, empowered ? 3 : 1, land);
     else land(t);
   };
 
@@ -1107,7 +1117,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         const sk = f.champ.skills[slot];
         // Nightfall Kris: the next cast of the reset skill is free.
         const cost = f.freeSkill === slot ? 0 : sk.cost;
-        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && g <= sk.range) {
+        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && (g <= sk.range || (slot === 0 && f.snareQ))) {
           if (f.freeSkill === slot) f.freeSkill = null;
           f.mana -= cost;
           f.ultCharge += cost;
@@ -1212,6 +1222,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           if (f.ultBoltsLeft === 0) f.nextUltBolt = t;
           f.ultBoltsLeft += ult.arrows;
           events.push({ t, kind: 'ult', side, amount: ult.arrows });
+          dropTrap(side, t);
         }
         if (f.ultBoltsLeft > 0 && f.hp > 0 && t >= f.nextUltBolt - 1e-9) {
           f.ultBoltsLeft--;
