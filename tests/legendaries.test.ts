@@ -168,3 +168,15 @@ describe('Legendary items: one per champion', () => {
     expect(quick).toBeGreaterThan(0);
   });
 });
+
+describe('Legendary test runs (?legendary)', () => {
+  it('start with the champion\'s Legendary in storage, marked as a test run', async () => {
+    const { newRun } = await import('../src/game/run');
+    for (const id of Object.keys(CHAMPIONS)) {
+      const run = newRun(7, id, { legendary: true });
+      expect(run.test).toBe(true);
+      expect(run.bench.map((b) => b.defId)).toEqual([LEGENDARY[id], 'satchel']);
+      expect(newRun(7, id).bench).toHaveLength(0);
+    }
+  });
+});
