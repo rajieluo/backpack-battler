@@ -38,7 +38,7 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
   },
   lyra: {
     stats: [
-      { stat: 'ap', why: 'Her passive adds 10% to item AP, and Arcane Lance, Repulse and Starfall all scale with it.' },
+      { stat: 'ap', why: 'Arcane Lance (40% AP), Repulse (25% AP) and Starfall all scale with it.' },
       { stat: 'haste', why: 'Arcane Lance has a 9 s cooldown, so haste means more lances and more Starfall charge.' },
       { stat: 'hp', why: 'She is squishy. Extra HP buys time for Repulse to keep melee champions away.' },
     ],

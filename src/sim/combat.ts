@@ -315,7 +315,7 @@ function buildFighter(f: FighterInput): FighterRt {
     st.maxHp += s.hp ?? 0;
     if (!champ.growth) st.maxHp += it.def.noGrowthHp ?? 0;
     st.ad += s.ad ?? 0;
-    st.ap += (s.ap ?? 0) * (champ.apMult ?? 1);
+    st.ap += s.ap ?? 0;
     st.as += s.as ?? 0;
     st.armor += Math.round((s.armor ?? 0) * it.armorMult);
     st.mr += Math.round((s.mr ?? 0) * it.armorMult);

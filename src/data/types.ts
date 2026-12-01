@@ -312,8 +312,6 @@ export interface ChampionDef {
   /** Basic attacks: melee swing by default, or a homing projectile. Damage is AD (+ apRatio × AP), physical unless magic.
    *  `look: 'dagger'` draws a melee hit as a quick dagger jab (Kesh); visual only. */
   auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number; orbit?: OrbitDef; look?: 'dagger' };
-  /** Multiplier on ability power granted by items. */
-  apMult?: number;
   /** Grows during the fight (see GrowthDef). */
   growth?: GrowthDef;
   /** Every `critEvery`-th basic attack is a guaranteed crit (Wren's Bullseye). */
@@ -328,6 +326,8 @@ export interface ChampionDef {
   critCharge?: number;
   /** Bots favour attack damage, attack speed and crit items (marksmen). */
   autoBuild?: boolean;
+  /** Bots lean on ability power items when building this champion (mages, AP assassins). */
+  apBuild?: boolean;
   /** Starting bag id (default 'backpack', 4x3). */
   startBag?: string;
   /** Items you start a run with. */
