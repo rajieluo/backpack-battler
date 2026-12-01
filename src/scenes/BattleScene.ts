@@ -35,12 +35,19 @@ interface SkillTiles {
 const ATTACK = 3;
 const tileX = (slot: number) => (slot === ATTACK ? 150 : 250 + slot * 100);
 const TILE_W = 80;
+/** Finishing blow: the last SLOWMO_SIM seconds of fight time play at SLOWMO_RATE (whatever the speed setting), then the loser's death animation. */
+const SLOWMO_SIM = 0.45;
+const SLOWMO_RATE = 0.4;
+const DEATH_MS = 650;
 
 export class BattleScene extends Phaser.Scene {
   private elapsed = 0;
   private speed = 1;
   private nextEvent = 0;
   private done = false;
+  /** In slow motion toward the killing blow, then playing the loser's death animation. */
+  private slowmo = false;
+  private dying = false;
   private paused = false;
   private peek?: Phaser.GameObjects.Container;
   private bars: Bars[] = [];
@@ -83,6 +90,9 @@ export class BattleScene extends Phaser.Scene {
     this.elapsed = 0;
     this.nextEvent = 0;
     this.done = false;
+    this.slowmo = false;
+    this.dying = false;
+    this.tweens.timeScale = 1;
     this.paused = false;
     this.peek = undefined;
     this.ultCount = [0, 0];
@@ -734,9 +744,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
-    if (this.done || this.paused) return;
+    if (this.done || this.dying || this.paused) return;
     const battle = session.battle!;
-    this.elapsed += (delta / 1000) * this.speed;
+    if (!this.slowmo && battle.result.duration - this.elapsed <= SLOWMO_SIM) this.startSlowmo();
+    this.elapsed = Math.min(battle.result.duration, this.elapsed + (delta / 1000) * (this.slowmo ? SLOWMO_RATE : this.speed));
     const events = battle.result.events;
     let shown = 0;
     while (this.nextEvent < events.length && events[this.nextEvent].t <= this.elapsed) {
@@ -747,7 +758,67 @@ export class BattleScene extends Phaser.Scene {
     }
     this.bounceSounds();
     this.drawState();
-    if (this.elapsed >= battle.result.duration) this.finish();
+    if (this.slowmo) this.followFight(delta);
+    if (this.elapsed >= battle.result.duration) this.playDeath();
+  }
+
+  /** Killing blow coming: slow everything down and zoom in a little. */
+  private startSlowmo() {
+    this.slowmo = true;
+    this.tweens.timeScale = SLOWMO_RATE;
+    this.cameras.main.zoomTo(1.12, 300, 'Sine.easeOut');
+  }
+
+  /** During the slow motion the camera drifts toward the two fighters (both stay in view at this zoom). */
+  private followFight(delta: number) {
+    const cam = this.cameras.main;
+    const [a, b] = this.balls;
+    const ax = AX + (ARENA.w * AS) / 2, ay = AY + (ARENA.h * AS) / 2;
+    const tx = (ax + (a.x + b.x) / 2) / 2, ty = (ay + (a.y + b.y) / 2) / 2;
+    const k = Math.min(1, delta / 150);
+    cam.centerOn(cam.midPoint.x + (tx - cam.midPoint.x) * k, cam.midPoint.y + (ty - cam.midPoint.y) * k);
+  }
+
+  /** The loser's ball flashes, bursts into shards and shrinks away; then the results panel opens. */
+  private playDeath() {
+    if (this.dying || this.done) return;
+    this.dying = true;
+    this.tweens.timeScale = 1;
+    const battle = session.battle!;
+    const won = battle.result.winner === 0;
+    const loser = (1 - battle.result.winner) as Side;
+    const ball = this.balls[loser];
+    voice.stop();
+    sfx.play('death', won ? 0.8 : 1);
+    this.shieldRing[loser].clear();
+    // The loser's orbiting weapon goes with them.
+    const { pos, wpn } = this.stateAt();
+    wpn[loser] = null;
+    this.drawWeapons(pos, wpn);
+    this.cameras.main.shake(180, 0.006);
+
+    // White flash over the ball, then pop and shrink away with a spin.
+    const r = this.rad(loser) * AS;
+    const flash = this.add.circle(ball.x, ball.y, r + 4, 0xffffff, 0.95).setDepth(12);
+    this.tweens.add({ targets: flash, alpha: 0, scale: 1.8, duration: 260, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
+    this.tweens.chain({
+      targets: ball,
+      tweens: [
+        { scale: 1.2, duration: 110, ease: 'Quad.easeOut' },
+        { scale: 0, angle: 200, alpha: 0, duration: DEATH_MS - 200, ease: 'Back.easeIn' },
+      ],
+    });
+    // Shards in the loser's colour.
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+      const d = r * (1.4 + Math.random() * 1.2);
+      const shard = this.add.circle(ball.x, ball.y, 4 + Math.random() * 5, i % 3 ? SIDE_COLOR[loser] : 0xffffff, 1).setDepth(12);
+      this.tweens.add({
+        targets: shard, x: ball.x + Math.cos(a) * d, y: ball.y + Math.sin(a) * d, alpha: 0, scale: 0.3,
+        duration: 380 + Math.random() * 200, ease: 'Cubic.easeOut', onComplete: () => shard.destroy(),
+      });
+    }
+    this.time.delayedCall(DEATH_MS + 120, () => this.finish());
   }
 
   /** Overlay with a fighter's backpack and stats. The fight pauses while it is open. */
@@ -930,6 +1001,12 @@ export class BattleScene extends Phaser.Scene {
   private finish() {
     if (this.done) return;
     this.done = true;
+    const deathPlayed = this.dying;
+    this.tweens.timeScale = 1;
+    const cam = this.cameras.main;
+    cam.panEffect.reset();
+    cam.zoomEffect.reset();
+    cam.setZoom(1).centerOn(W / 2, H / 2);
     if (this.peek) { this.peek.destroy(); this.peek = undefined; this.paused = false; }
     const run = session.run!;
     const battle = session.battle!;
@@ -938,8 +1015,10 @@ export class BattleScene extends Phaser.Scene {
     const won = battle.result.winner === 0;
     applyResult(run, battle);
     saveRun(run);
-    voice.stop();
-    sfx.play('death', won ? 0.8 : 1);
+    if (!deathPlayed) {
+      voice.stop();
+      sfx.play('death', won ? 0.8 : 1);
+    }
     this.time.delayedCall(450, () => sfx.play(won ? 'win' : 'lose'));
 
     const shade = this.add.graphics().setDepth(80);
