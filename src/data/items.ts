@@ -116,7 +116,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'wraith_cowl', name: 'Wraith Cowl', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '👻',
     desc: '+28 magic resist. +25 max HP. +12 haste.', stats: { mr: 28, hp: 25, haste: 12 } },
   { kind: 'item', id: 'spirit_mantle', name: 'Spirit Mantle', rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🌫️',
-    desc: '+24 magic resist. +75 max HP. +2 HP regen per second.', stats: { mr: 24, hp: 75, regen: 2 } },
+    desc: '+40 magic resist. +75 max HP. +2 HP regen per second.', stats: { mr: 40, hp: 75, regen: 2 } },
   { kind: 'item', id: 'natures_bulwark', name: "Nature's Bulwark", rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🌿',
     desc: '+85 magic resist. +20 armor. +16 haste.', stats: { mr: 85, armor: 20, haste: 16 } },
   // Bruiser (League's Giant's Belt + hammer → Titanic Hydra / Sterak's): HP + AD, hits harder the bigger you are
@@ -177,7 +177,7 @@ export const RECIPES: { a: string; b: string; result: string }[] = [
   { a: 'spiked_shield', b: 'troll_hide', result: 'giants_belt' },
   { a: 'ogre_sash', b: 'troll_hide', result: 'mountainheart' },
   { a: 'ogre_sash', b: 'war_hammer', result: 'colossus_maul' },
-  { a: 'wraith_cowl', b: 'troll_hide', result: 'spirit_mantle' },
+  { a: 'warding_cloak', b: 'troll_hide', result: 'spirit_mantle' },
   { a: 'warding_cloak', b: 'wraith_cowl', result: 'natures_bulwark' },
 ];
 
