@@ -44,7 +44,7 @@ export const ITEMS: ItemDef[] = [
     desc: '+60 ability power. An unnecessarily big staff that builds into 8 finished staffs.', stats: { ap: 60 } },
   // Components
   { kind: 'item', id: 'agility_cloak', name: 'Nimble Cloak', rarity: 'Common', w: 1, h: 2, tags: ['Trinket'], icon: '🧥',
-    desc: '+38% crit chance.', stats: { crit: 0.38 } },
+    desc: '+19% crit chance.', stats: { crit: 0.19 } },
   { kind: 'item', id: 'leech_fang', name: 'Leech Fang', rarity: 'Common', w: 1, h: 1, tags: ['Trinket'], icon: '🦷',
     desc: '+4% lifesteal for each adjacent Weapon.', adjWeaponLifesteal: 0.04, synergy: { needs: 'weapon', max: 4 } },
   { kind: 'item', id: 'recurve_bow', name: 'Hornbow', rarity: 'Common', w: 1, h: 2, tags: ['Trinket'], icon: '🏹',
