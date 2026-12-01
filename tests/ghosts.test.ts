@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GhostPool, GAME_BUILD, restoreBoard, type GhostRun } from '../src/game/ghosts';
+import { NAME_MAX, cleanName, nameProblem, safeName } from '../src/game/playerName';
+import { isOffensiveName } from '../src/game/nameFilter';
 import { applyResult, fight, newRun } from '../src/game/run';
 import { canPlaceItem } from '../src/game/grid';
 
@@ -127,5 +129,57 @@ describe('opponent pool shown in the shop', () => {
       expect(setup.champions[1]).toBe(pool[slot].championId);
       expect(setup.enemySource).toBe(pool[slot].kind);
     }
+  });
+});
+
+describe('player names on ghosts', () => {
+  it('saves the chosen name with the run and shows it to opponents', () => {
+    const pool = new GhostPool();
+    pool.playerName = () => '  Roger  ';
+    const run = newRun(7);
+    const setup = fight(run, false);
+    const before = { wins: run.wins, lives: run.lives };
+    applyResult(run, setup);
+    pool.record(run, 1, setup.playerBoard, setup.result.winner === 0, before);
+    const g = pool.all().find((x) => x.runId === run.runId)!;
+    expect(g.playerName).toBe('Roger');
+    expect(pool.nameOf(g)).toBe('Roger');
+  });
+
+  it('falls back to "A player" without a name, and cleans names from other players', () => {
+    const run = newRun(8);
+    const pool = new GhostPool();
+    expect(pool.nameOf(ghostOf(run, 1))).toBe('A player');
+    expect(pool.nameOf(ghostOf(run, 1, { playerName: '   ' }))).toBe('A player');
+    expect(pool.nameOf(ghostOf(run, 1, { playerName: 'a‮b\nc' + 'x'.repeat(40) }))).toBe('abc' + 'x'.repeat(9));
+  });
+});
+
+describe('cleanName', () => {
+  it('keeps letters, numbers and spaces only, trims, collapses spaces, caps at 12', () => {
+    expect(NAME_MAX).toBe(12);
+    expect(cleanName('  Big   Rog  ')).toBe('Big Rog');
+    expect(cleanName('R0g-er_🐉!é')).toBe('R0ger');
+    expect(cleanName('Roger the Bold One')).toBe('Roger the Bo');
+    expect(cleanName('🐉🐉')).toBe('');
+    expect(cleanName(undefined)).toBe('');
+    expect(cleanName('​')).toBe('');
+  });
+});
+
+describe('name filter', () => {
+  const blocked = ['fuck', 'f u c k', 'f.u.c.k', 'fuuuck', 'sh1t', '$h!t', 'a s s', 'Big Ass', '@ss', 'xXfuckXx', 'n1gg3r'];
+  const allowed = ['Roger', 'Classy', 'Cucumber', 'Scunthorpe', 'Spicy', 'Peacock', 'Grass', 'Assassin', 'Titan',
+    'Cockatoo', 'Happen Is', 'Essex', 'Torpedo', 'Therapist', 'Arsenal', 'Skyscraper', 'Ho Chi', 'Matsushita'];
+  it.each(blocked)('blocks %s', (n) => expect(isOffensiveName(n)).toBe(true));
+  it.each(allowed)('allows %s', (n) => expect(isOffensiveName(n)).toBe(false));
+
+  it('hides an offensive ghost name behind the fallback, and never records one', () => {
+    const run = newRun(9);
+    const pool = new GhostPool();
+    expect(pool.nameOf(ghostOf(run, 1, { playerName: 'sh1t lord' }))).toBe('A player');
+    expect(nameProblem('f u c k')).not.toBeNull();
+    expect(nameProblem('Roger')).toBeNull();
+    expect(safeName('fuuuck')).toBe('');
   });
 });
