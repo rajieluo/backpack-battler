@@ -346,12 +346,9 @@ export class ShopScene extends Phaser.Scene {
         cb.on('pointerover', () => this.showResult(pair.result));
         cb.on('pointerout', () => this.hideCombine());
         L(cb);
-        // Touch has no hover, so the result's shape is also drawn right here.
-        const mini = drawShapeFit(this, pair.result, 110, 46, 24);
-        mini.setPosition(W - 36 - mini.getData('pw'), bottom + 2 - mini.getData('ph'));
-        L(mini);
-        footerTop = Math.min(mini.y, footerLine(`✨ Drag onto its partner (or press Combine) to make ${getDef(pair.result).name}:`, W - 180));
-      } else if (recipesUsing(defId).length) footerTop = footerStrip();
+      }
+      // Always the item's full list of combines, even with a partner next to it (Roger).
+      if (recipesUsing(defId).length) footerTop = footerStrip();
       else if (recipeLine) footerTop = footerLine(recipeLine);
     } else if (this.selectedOffer !== null) {
       const price = priceOf(defId);
