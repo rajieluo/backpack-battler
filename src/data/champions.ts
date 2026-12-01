@@ -196,7 +196,7 @@ export const KESH: ChampionDef = {
   attackSpeed: 0.7,
   body: { radius: 26, speed: 300, attackRange: 120, chase: 0 },
   icon: '🗡️',
-  passive: 'Veilblade: basic attacks deal 60% AD + 12% AP magic damage. All damage is 40% higher against ranged champions. After each blink Kesh is untargetable for 1s. Each crit from a basic attack or skill adds 10 ultimate charge. Like everyone, Kesh needs Boundless Orb or Boundless Edge for skills and the ultimate to crit.',
+  passive: 'Veilblade: basic attacks deal 60% AD + 12% AP magic damage. All damage is 25% higher against ranged champions. After each blink Kesh is untargetable for 1s. Each crit from a basic attack or skill adds 10 ultimate charge. Like everyone, Kesh needs Boundless Orb or Boundless Edge for skills and the ultimate to crit.',
   ultimate: 'Veil Flurry: charges as you spend mana on skills and land basic attacks. Each time it fills, blink past the enemy and strike 4 times in 0.6s. Each strike deals 3 + 6% AP magic damage.',
   armorMult: 1,
   apMult: 1,
@@ -205,7 +205,7 @@ export const KESH: ChampionDef = {
   mana: { start: 20, regen: 6, max: 100 },
   auto: { adRatio: 0.6, apRatio: 0.12, magic: true, look: 'dagger' },
   critCharge: 10,
-  bonusVsRanged: 0.4,
+  bonusVsRanged: 0.25,
   blinkVeil: 1,
   skills: [
     {
@@ -220,13 +220,13 @@ export const KESH: ChampionDef = {
     },
     {
       name: 'Twin Fangs',
-      desc: 'Twin Fangs (30 mana, 10s cooldown): throw a pair of daggers that deal 8 + 6% AP magic damage. Enemy attacks 25% slower for 2s.',
+      desc: 'Twin Fangs (30 mana, 10s cooldown): throw a pair of daggers that deal 15 + 15% AP magic damage. Enemy attacks 25% slower for 2s.',
       cost: 30,
       cooldown: 10,
       range: 260,
       fx: 'bolt',
       projectile: { speed: 950 },
-      damage: { base: 8, ap: 0.06, magic: true },
+      damage: { base: 15, ap: 0.15, magic: true },
       slow: { pct: 0.25, duration: 2 },
     },
   ],

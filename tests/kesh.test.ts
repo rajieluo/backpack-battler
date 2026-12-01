@@ -66,4 +66,11 @@ describe('Kesh (magic assassin) and skill crits', () => {
     expect(r.events.some((e) => e.kind === 'ult' && e.side === 0)).toBe(true);
     expect(r.events.filter((e) => e.kind === 'hit' && e.side === 0 && e.skill === KESH.ult.name).length).toBeGreaterThanOrEqual(2);
   });
+  it('deals 25% more to ranged champions and Twin Fangs is 15 + 15% AP (Roger, Dec 1)', () => {
+    expect(KESH.bonusVsRanged).toBe(0.25);
+    expect(KESH.passive).toContain('25% higher against ranged');
+    const fangs = KESH.skills.find((s) => s.name === 'Twin Fangs')!;
+    expect(fangs.damage).toMatchObject({ base: 15, ap: 0.15, magic: true });
+    expect(fangs.desc).toContain('15 + 15% AP');
+  });
 });
