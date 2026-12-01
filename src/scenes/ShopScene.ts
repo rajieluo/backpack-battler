@@ -21,6 +21,8 @@ const SHOP_Y = 104;
 const CARD_W = 128;
 const CARD_H = 186;
 const SHOP_BOTTOM = 372;
+// Dragging an owned item above this line sells it: just the shop cards row, clear of the Reroll row and the bag.
+const SELL_BOTTOM = SHOP_Y + CARD_H + 10;
 const BENCH_Y = BY + BOARD_H * CELL + 44;
 const SLOT = 74;
 const SLOT_GAP = 5;
@@ -52,9 +54,9 @@ export class ShopScene extends Phaser.Scene {
     this.preview = this.add.graphics().setDepth(20);
     this.sellZone = this.add.container(0, 0).setDepth(15).setVisible(false);
     const sz = this.add.graphics();
-    sz.fillStyle(0x7f1d1d, 0.85).fillRoundedRect(12, SHOP_Y - 8, W - 24, SHOP_BOTTOM - SHOP_Y + 8, 18);
-    sz.lineStyle(3, C.bad, 1).strokeRoundedRect(12, SHOP_Y - 8, W - 24, SHOP_BOTTOM - SHOP_Y + 8, 18);
-    this.sellZone.add([sz, text(this, W / 2, (SHOP_Y + SHOP_BOTTOM) / 2, '', 34).setOrigin(0.5)]);
+    sz.fillStyle(0x7f1d1d, 0.85).fillRoundedRect(12, SHOP_Y - 8, W - 24, SELL_BOTTOM - SHOP_Y + 8, 18);
+    sz.lineStyle(3, C.bad, 1).strokeRoundedRect(12, SHOP_Y - 8, W - 24, SELL_BOTTOM - SHOP_Y + 8, 18);
+    this.sellZone.add([sz, text(this, W / 2, (SHOP_Y + SELL_BOTTOM) / 2, '', 34).setOrigin(0.5)]);
     this.combineHint = text(this, W / 2, BY - 24, '', 22, '#fde68a', { fontStyle: 'bold', backgroundColor: '#3a2d0a', padding: { x: 14, y: 6 } }).setOrigin(0.5).setDepth(25).setVisible(false);
     this.selected = null;
     this.selectedOffer = null;
@@ -592,7 +594,7 @@ export class ShopScene extends Phaser.Scene {
     if (!f) return null;
     const tgt = this.combineTarget(uid, p);
     if (tgt) return { combine: tgt.item.uid };
-    if (p.y < SHOP_BOTTOM + 20) return canSell(this.run, uid) ? 'sell' : null;
+    if (p.y < SELL_BOTTOM) return canSell(this.run, uid) ? 'sell' : null;
     if (p.y >= BENCH_Y - 30 && p.y <= BENCH_Y + SLOT + 20) return canMove(this.run, uid, { where: 'bench' }) ? { where: 'bench' } : null;
     const g = this.gridPos(v);
     const to: Where = { where: 'board', x: g.x, y: g.y, rot: f.p.rot };
@@ -604,7 +606,7 @@ export class ShopScene extends Phaser.Scene {
     this.hideCombine();
     const f = find(this.run, uid);
     if (!f) return;
-    const overShop = p.y < SHOP_BOTTOM + 20;
+    const overShop = p.y < SELL_BOTTOM;
     this.sellZone.setVisible(overShop);
     if (overShop) {
       const t = this.sellZone.list[1] as Phaser.GameObjects.Text;
