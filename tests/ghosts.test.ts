@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GhostPool, GAME_BUILD, restoreBoard, type GhostRun } from '../src/game/ghosts';
+import { NAME_MAX, cleanName } from '../src/game/playerName';
 import { applyResult, fight, newRun } from '../src/game/run';
 import { canPlaceItem } from '../src/game/grid';
 
@@ -127,5 +128,37 @@ describe('opponent pool shown in the shop', () => {
       expect(setup.champions[1]).toBe(pool[slot].championId);
       expect(setup.enemySource).toBe(pool[slot].kind);
     }
+  });
+});
+
+describe('player names on ghosts', () => {
+  it('saves the chosen name with the run and shows it to opponents', () => {
+    const pool = new GhostPool();
+    pool.playerName = () => '  Roger  ';
+    const run = newRun(7);
+    const setup = fight(run, false);
+    const before = { wins: run.wins, lives: run.lives };
+    applyResult(run, setup);
+    pool.record(run, 1, setup.playerBoard, setup.result.winner === 0, before);
+    const g = pool.all().find((x) => x.runId === run.runId)!;
+    expect(g.playerName).toBe('Roger');
+    expect(pool.nameOf(g)).toBe('Roger');
+  });
+
+  it('falls back to "A player" without a name, and cleans names from other players', () => {
+    const run = newRun(8);
+    const pool = new GhostPool();
+    expect(pool.nameOf(ghostOf(run, 1))).toBe('A player');
+    expect(pool.nameOf(ghostOf(run, 1, { playerName: '   ' }))).toBe('A player');
+    expect(pool.nameOf(ghostOf(run, 1, { playerName: 'a‮b\nc' + 'x'.repeat(40) }))).toBe('abc' + 'x'.repeat(13));
+  });
+});
+
+describe('cleanName', () => {
+  it('trims, collapses spaces, caps length without splitting emoji', () => {
+    expect(cleanName('  Big   Rog  ')).toBe('Big Rog');
+    expect([...cleanName('🐉'.repeat(30))].length).toBe(NAME_MAX);
+    expect(cleanName(undefined)).toBe('');
+    expect(cleanName('​')).toBe('');
   });
 });
