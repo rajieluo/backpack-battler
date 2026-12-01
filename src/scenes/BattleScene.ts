@@ -526,6 +526,175 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.shake(140, 0.007);
   }
 
+  /**
+   * Brakka's Shield Bash: a steel shield thrusts out from Brakka toward the enemy (up to the skill's reach),
+   * slams with a flat impact flash and kicks the enemy's outline. Stun stars come from the 'stun' event.
+   */
+  private shieldBash(side: Side, reach: number) {
+    const foe = (1 - side) as Side;
+    const g = this.add.graphics().setDepth(12);
+    const S = Math.max(26, this.rad(side) * AS * 0.95); // shield half-height
+    const o = { t: 0 };
+    let hit = false;
+    const draw = () => {
+      const a = this.ballPos(side), b = this.ballPos(foe);
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      const ux = Math.cos(ang), uy = Math.sin(ang);
+      const start = this.rad(side) * AS * 0.6;
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      const end = Math.max(start, Math.min(reach, dist - this.rad(foe) * AS - S * 0.25));
+      // 0..0.35 thrust, 0.35..0.6 hold against the enemy, 0.6..1 pull back and fade
+      const t = o.t;
+      const k = t < 0.35 ? 1 - Math.pow(1 - t / 0.35, 3) : t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+      const fade = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+      const d = start + (end - start) * k;
+      const cx = a.x + ux * d, cy = a.y + uy * d;
+      const at = (fwd: number, lat: number) => ({ x: cx + ux * fwd - uy * lat, y: cy + uy * fwd + ux * lat });
+      g.clear();
+      // speed lines behind the shield while it travels
+      if (t < 0.6 && d > start + 8) {
+        for (const lat of [-0.6, 0, 0.6]) {
+          const p0 = at(-(d - start) * 0.9, lat * S), p1 = at(-S * 0.3, lat * S);
+          g.lineStyle(lat === 0 ? 5 : 3, 0xcbd5e1, 0.55 * fade).lineBetween(p0.x, p0.y, p1.x, p1.y);
+        }
+      }
+      // steel heater shield seen edge-on toward the enemy: flat top at the back, point facing forward
+      const w = S * 0.55; // depth along the thrust
+      const pts = [at(-w, -S), at(-w, S), at(w * 0.2, S * 0.9), at(w, 0), at(w * 0.2, -S * 0.9)];
+      g.fillStyle(0x374151, fade).fillPoints(pts, true);
+      const inner = [at(-w * 0.7, -S * 0.75), at(-w * 0.7, S * 0.75), at(w * 0.1, S * 0.66), at(w * 0.65, 0), at(w * 0.1, -S * 0.66)];
+      g.fillStyle(0x9ca3af, fade).fillPoints(inner, true);
+      const r0 = at(-w * 0.55, 0), r1 = at(w * 0.55, 0), c0 = at(-w * 0.1, -S * 0.55), c1 = at(-w * 0.1, S * 0.55);
+      g.lineStyle(4, 0xf1f5f9, 0.9 * fade).lineBetween(r0.x, r0.y, r1.x, r1.y).lineBetween(c0.x, c0.y, c1.x, c1.y);
+      g.lineStyle(3, 0x1c1917, fade).strokePoints(pts, true);
+      const boss = at(-w * 0.1, 0);
+      g.fillStyle(0xe5e7eb, fade).fillCircle(boss.x, boss.y, S * 0.16).lineStyle(2, 0x1c1917, fade).strokeCircle(boss.x, boss.y, S * 0.16);
+      if (!hit && t >= 0.35) {
+        hit = true;
+        const tip = at(w, 0);
+        if (dist - this.rad(foe) * AS <= reach + S) this.bashImpact(tip.x, tip.y, ang, S);
+      }
+    };
+    draw();
+    this.tweens.add({ targets: o, t: 1, duration: 420, onUpdate: draw, onComplete: () => g.destroy() });
+  }
+
+  /** Shield Bash landing: a flat orange-white burst, a crescent shock in the thrust direction and a little shake. */
+  private bashImpact(x: number, y: number, ang: number, S: number) {
+    const g = this.add.graphics().setDepth(13).setPosition(x, y).setRotation(ang);
+    const o = { s: 0.4, a: 1 };
+    this.tweens.add({
+      targets: o, s: 1, a: 0, duration: 300, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        const R = S * 1.9 * o.s;
+        g.clear();
+        // jagged comic-book burst
+        const pts: { x: number; y: number }[] = [];
+        for (let i = 0; i < 16; i++) {
+          const r = i % 2 ? R * 0.5 : R;
+          const a2 = (i / 16) * Math.PI * 2;
+          pts.push({ x: Math.cos(a2) * r, y: Math.sin(a2) * r });
+        }
+        g.fillStyle(0xf59e0b, o.a * 0.85).fillPoints(pts, true);
+        g.fillStyle(0xfffbeb, o.a).fillCircle(0, 0, R * 0.35);
+        // forward shock arc
+        g.lineStyle(6, 0xfdba74, o.a).beginPath().arc(R * 0.4, 0, R * 1.1, -0.9, 0.9).strokePath();
+      },
+      onComplete: () => g.destroy(),
+    });
+    this.cameras.main.shake(100, 0.005);
+  }
+
+  /** Stun stars: little yellow stars circling over the stunned champion for the stun's duration. */
+  private stunStars(side: Side, duration: number) {
+    const g = this.add.graphics().setDepth(14);
+    const o = { t: 0 };
+    const ms = Math.max(450, duration * 1000);
+    const star = (cx: number, cy: number, r: number, a: number) => {
+      const pts: { x: number; y: number }[] = [];
+      for (let i = 0; i < 10; i++) {
+        const rr = i % 2 ? r * 0.45 : r, aa = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+        pts.push({ x: cx + Math.cos(aa) * rr, y: cy + Math.sin(aa) * rr });
+      }
+      g.fillStyle(0xfde047, a).fillPoints(pts, true).lineStyle(2, 0x713f12, a).strokePoints(pts, true);
+    };
+    const draw = () => {
+      const p = this.ballPos(side);
+      const R = this.rad(side) * AS;
+      const a = o.t < 0.8 ? 1 : 1 - (o.t - 0.8) / 0.2;
+      g.clear();
+      for (let i = 0; i < 3; i++) {
+        const ang = o.t * Math.PI * 2.5 + (i * Math.PI * 2) / 3;
+        star(p.x + Math.cos(ang) * R * 0.8, p.y - R - 10 + Math.sin(ang) * R * 0.25, 9, a);
+      }
+    };
+    draw();
+    this.tweens.add({ targets: o, t: 1, duration: ms, onUpdate: draw, onComplete: () => g.destroy() });
+  }
+
+  /**
+   * Brakka's Seismic Slam: the ground caves in around Brakka. A brown quake ring rolls out to the skill's
+   * full range (so the reach stays readable), radial cracks split the floor, dust puffs rise along the ring
+   * and rock chips are flung out, with a heavy screen shake.
+   */
+  private seismicSlam(side: Side, reach: number) {
+    const { x, y } = this.ballPos(side);
+    const R0 = this.rad(side) * AS;
+    // cracks: jagged lines in every direction, out to about 2/3 of the range
+    const cracks = this.add.graphics().setDepth(7).setPosition(x, y);
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      let a0 = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+      let r = R0 * 0.8;
+      const end = reach * (0.5 + Math.random() * 0.25);
+      let px = Math.cos(a0) * r, py = Math.sin(a0) * r;
+      let wdt = 6;
+      while (r < end) {
+        a0 += (Math.random() - 0.5) * 0.5;
+        r += 18 + Math.random() * 14;
+        const nx = Math.cos(a0) * r, ny = Math.sin(a0) * r;
+        cracks.lineStyle(wdt + 4, 0xb45309, 0.35).lineBetween(px, py, nx, ny); // warm glow in the crack
+        cracks.lineStyle(wdt, 0x1c1712, 0.9).lineBetween(px, py, nx, ny);
+        px = nx; py = ny;
+        wdt = Math.max(2, wdt - 1);
+      }
+    }
+    cracks.setScale(0.2);
+    this.tweens.add({ targets: cracks, scale: 1, duration: 220, ease: 'Cubic.easeOut' });
+    this.tweens.add({ targets: cracks, alpha: 0, delay: 500, duration: 500, onComplete: () => cracks.destroy() });
+    // crater flash under Brakka
+    const crater = this.add.graphics().setDepth(7).setPosition(x, y);
+    crater.fillStyle(0x3f2a14, 0.55).fillCircle(0, 0, R0 * 1.25).lineStyle(4, 0x1c1712, 0.7).strokeCircle(0, 0, R0 * 1.25);
+    this.tweens.add({ targets: crater, alpha: 0, delay: 350, duration: 450, onComplete: () => crater.destroy() });
+    // quake ring rolling out to the full range, a second ripple just behind it
+    for (const [delay, w] of [[0, 9], [110, 4]] as const) {
+      const ring = this.add.graphics().setDepth(9).setPosition(x, y);
+      const o = { r: R0, a: 0.95 };
+      this.tweens.add({
+        targets: o, r: reach, a: 0, delay, duration: 520, ease: 'Quad.easeOut',
+        onUpdate: () => {
+          ring.clear();
+          if (w > 5) ring.fillStyle(0x92400e, o.a * 0.22).fillCircle(0, 0, o.r);
+          ring.lineStyle(w, 0xd6a76c, o.a).strokeCircle(0, 0, o.r);
+          ring.lineStyle(Math.max(2, w - 5), 0x5c3a1a, o.a).strokeCircle(0, 0, o.r - w);
+        },
+        onComplete: () => ring.destroy(),
+      });
+    }
+    // dust puffs that pop up along the ring as it passes
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+      const d = R0 + (reach - R0) * (0.45 + Math.random() * 0.5);
+      const puff = this.add.circle(x + Math.cos(a) * d, y + Math.sin(a) * d, 10 + Math.random() * 8, 0xb8a58c, 0.75).setDepth(10).setScale(0.3);
+      this.tweens.add({
+        targets: puff, scale: 1.6, alpha: 0, y: puff.y - 14, delay: 120 + ((d - R0) / (reach - R0)) * 380, duration: 420,
+        ease: 'Cubic.easeOut', onComplete: () => puff.destroy(),
+      });
+    }
+    this.rubble(x, y, 14, reach * 0.55);
+    this.cameras.main.shake(200, 0.009);
+  }
+
   /** Stone chips flying out of a point (boulder landing, blocking or crumbling). */
   private rubble(x: number, y: number, n: number, spread: number) {
     for (let i = 0; i < n; i++) {
@@ -749,8 +918,8 @@ export class BattleScene extends Phaser.Scene {
         const sk = this.champs[e.side].skills[e.slot];
         sfx.cast(this.champs[e.side].id, e.slot);
         const reach = (this.rad(e.side) + sk.range) * AS;
-        if (sk.fx === 'bash') this.wave(e.side, reach, 0xf59e0b, true);
-        else if (sk.fx === 'ring') this.wave(e.side, reach, 0xa855f7, false);
+        if (sk.fx === 'bash') this.shieldBash(e.side, reach); // Shield Bash: a shield thrusts into the enemy
+        else if (sk.fx === 'ring') this.seismicSlam(e.side, reach); // Seismic Slam: the ground quakes out to the range
         else if (sk.fx === 'push') this.wave(e.side, reach, 0x67e8f9, true);
         else if (sk.fx === 'blink') this.wave(e.side, this.rad(e.side) * AS + 50, 0x6d28d9, true); // Shadowstep: a dark burst where Kesh lands
         else if (sk.fx === 'fist') this.rockfist(e.side); // Rockfist: a punch lands on the enemy
@@ -792,6 +961,8 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'stun': {
         sfx.play('stun');
+        // stars circle the target only for Shield Bash's stun (matched by duration), so other stuns look as before
+        if (this.champs[e.side].skills.some((s) => s.fx === 'bash' && s.stun === e.duration)) this.stunStars((1 - e.side) as Side, e.duration);
         const p = this.ballPos((1 - e.side) as Side);
         floatText(this, p.x, p.y + 56, 'Stunned', '#fde68a', 18);
         break;
