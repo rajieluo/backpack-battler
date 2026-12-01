@@ -36,18 +36,59 @@ describe('ghosts (async PvP)', () => {
     expect(g.championId).toBe(run.championId);
   });
 
-  it('picks a ghost recorded at the same round, never the current run, else null', () => {
+  it('picks a ghost with exactly the same wins, never the current run, else null', () => {
     const pool = new GhostPool();
     const run = newRun(7);
     expect(pool.pick(run)).toBeNull();
-    pool.add(ghostOf(run, 2));
-    expect(pool.pick(run)).toBeNull(); // round 1 has no ghost
+    const oneWin = ghostOf(run, 2);
+    oneWin.rounds[2].wins = 1;
+    pool.add(oneWin);
+    expect(pool.pick(run)).toBeNull(); // run has 0 wins, ghost has 1
     pool.add({ ...ghostOf(run, 1), runId: run.runId! });
     expect(pool.pick(run)).toBeNull(); // own run is excluded
     const others = Array.from({ length: 6 }, () => ghostOf(run, 1));
     pool.add(...others);
     // Six ghosts fill every slot, so a ghost always comes up.
     expect(others.map((o) => o.runId)).toContain(pool.pick(run)?.runId);
+  });
+
+  it('matches on wins only: a ghost at a different round or with more losses still counts', () => {
+    const run = newRun(8);
+    run.round = 6; run.wins = 3; run.lives = 3; // 3-2
+    const pool = new GhostPool();
+    // 3-0 at round 4, and 3-4 at round 8: both have 3 wins.
+    const gs = Array.from({ length: 6 }, (_, i) => {
+      const g = ghostOf(run, i % 2 ? 4 : 8);
+      const k = i % 2 ? '4' : '8';
+      g.rounds[k] = { ...g.rounds[k], wins: 3, lives: i % 2 ? 5 : 1 };
+      return g;
+    });
+    // Same round, but 2 wins: never picked.
+    const wrong = Array.from({ length: 6 }, () => ghostOf(run, 6));
+    for (const w of wrong) w.rounds['6'].wins = 2;
+    pool.add(...wrong, ...gs);
+    for (let seed = 0; seed < 50; seed++) {
+      const r = { ...run, seed };
+      const g = pool.pick(r);
+      expect(gs.map((x) => x.runId)).toContain(g?.runId);
+      expect(g?.wins).toBe(3);
+    }
+  });
+
+  it('uses the snapshot nearest the current round when a ghost has several at the same wins', () => {
+    const run = newRun(9);
+    run.round = 5; run.wins = 2; run.lives = 3;
+    const pool = new GhostPool();
+    const gs = Array.from({ length: 6 }, () => {
+      const g = ghostOf(run, 3);
+      g.rounds['3'] = { ...g.rounds['3'], wins: 2, lives: 5 };
+      g.rounds['4'] = { ...g.rounds['3'], round: 4, lives: 4 };
+      g.rounds['5'] = { ...g.rounds['3'], round: 5, lives: 3 };
+      g.rounds['6'] = { ...g.rounds['3'], round: 6, wins: 3 };
+      return g;
+    });
+    pool.add(...gs);
+    expect(pool.pick(run)?.lives).toBe(3);
   });
 
   it('fight uses a ghost when the global pool has one and labels it', async () => {
@@ -87,7 +128,7 @@ describe('ghosts (async PvP)', () => {
     expect(share).toBeLessThan(0.22);
     expect(runsWithRepeat).toBeGreaterThan(0);
     expect(backToBack).toBe(0);
-    // Ten ghosts at a round: only the 6 closest records are in the pool, and no bots.
+    // Ten ghosts at a round: only the 6 with the same wins are in the pool, and no bots.
     const many = new GhostPool();
     const near = Array.from({ length: 6 }, () => ghostOf(base, 1));
     const far = Array.from({ length: 4 }, () => ghostOf(base, 1));
