@@ -13,6 +13,7 @@ import { BAG_BY_ID, CHAMPIONS, ITEM_BY_ID, migrateId } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { canPlaceBag, canPlaceItem, findSpot, normRot, type Board, type Placed } from './grid';
 import type { RunState } from './run';
+import { getPlayerName, safeName } from './playerName';
 
 export const GHOST_VERSION = 1;
 /** Stamped on every run this build records. Date-based, so builds compare as strings. */
@@ -41,6 +42,8 @@ export interface GhostRun {
   championId: string;
   /** Viewer id of whoever played it (artifact user id), never a name. Absent for seeded or local runs. */
   ownerId?: string | null;
+  /** Name the player chose on the menu (cleaned, max NAME_MAX). Shown to opponents; absent if none was set. */
+  playerName?: string;
   source: 'player' | 'seed';
   build: string;
   createdAt: number;
@@ -112,6 +115,8 @@ export const POOL_SIZE = 6;
 export class GhostPool {
   private runs = new Map<string, GhostRun>();
   private names = new Map<string, string>();
+  /** Name saved with runs recorded from now on (the menu's name; tests swap it). */
+  playerName: () => string = getPlayerName;
   private backend: GhostBackend = memoryBackend();
   private saving = new Map<string, Promise<void>>();
   private dirty = new Set<string>();
@@ -157,9 +162,10 @@ export class GhostPool {
     } catch { /* names are cosmetic */ }
   }
 
+  /** The ghost's chosen name (offensive names are hidden), else the player's profile name (prototype), else "A player". */
   nameOf(r: GhostRun): string {
     if (r.source === 'seed') return 'Seeded run';
-    return (r.ownerId && this.names.get(r.ownerId)) || NAME_FALLBACK;
+    return safeName(r.playerName) || safeName(r.ownerId && this.names.get(r.ownerId)) || NAME_FALLBACK;
   }
 
   /** Adds runs directly (seeding, tests). */
@@ -185,6 +191,9 @@ export class GhostPool {
     g.rounds[String(round)] = { round, wins: before.wins, lives: before.lives, board: snapshotBoard(board), won };
     g.updatedAt = now;
     g.build = GAME_BUILD;
+    // Latest name each round, so a rename mid-run shows from the next fight on.
+    const name = safeName(this.playerName());
+    if (name) g.playerName = name; else delete g.playerName;
     if (run.wins >= 10 || run.lives <= 0) { g.done = true; g.finalWins = run.wins; }
     void this.flush(g.runId);
   }

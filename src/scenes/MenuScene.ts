@@ -8,6 +8,8 @@ import { volumeSlider } from '../ui/soundButton';
 import { sfx } from '../audio/sfx';
 import { champIcon } from '../ui/championView';
 import { buildSummary, showBuildInfo } from '../ui/buildInfo';
+import { getPlayerName, shouldAskName } from '../game/playerName';
+import { askPlayerName } from '../ui/nameDialog';
 
 const PICK_KEY = 'backpack-battler:champion';
 /** Test runs (Roger): `?legendary` in the URL starts new runs with the champion's Legendary in storage (never recorded as a ghost). */
@@ -33,6 +35,7 @@ export class MenuScene extends Phaser.Scene {
     } catch { /* storage blocked: keep the default */ }
     text(this, W / 2, 120, '🎒', 90).setOrigin(0.5);
     volumeSlider(this, W - 250, 44, 180);
+    this.nameChip();
     // Past runs on this device (same screen as the end of a run, opened on the list).
     button(this, W - 100, 120, 170, 54, '📜 Past runs', () => this.scene.start('end', { browse: true }), { size: 20 });
     text(this, W / 2, 222, 'Backpack Battler', 56, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
@@ -81,6 +84,25 @@ export class MenuScene extends Phaser.Scene {
     };
     showPool();
     this.time.addEvent({ delay: 1000, repeat: 9, callback: showPool });
+  }
+
+  /**
+   * Player name (Roger, Dec 1): top bar, tap to change. Saved with your ghost runs so opponents see it.
+   * Asked once on a device's first visit (Skip is fine: ghosts then show as "A player").
+   */
+  private nameChip() {
+    const label = () => `👤 ${getPlayerName() || 'Set your name'} ✏️`;
+    const chip = button(this, 290, 44, 250, 50, label(), () => edit(false), { size: 19 });
+    const fit = () => {
+      chip.label.setText(label());
+      if (chip.label.width > 230) chip.label.setScale(230 / chip.label.width); else chip.label.setScale(1);
+    };
+    const edit = async (first: boolean) => {
+      await askPlayerName({ first });
+      if (chip.scene) fit();
+    };
+    fit();
+    if (shouldAskName()) void edit(true);
   }
 
   private pick(id: string) {
