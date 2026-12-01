@@ -30,7 +30,7 @@ export const botStrength = (round: number) => Math.min(1, 0.55 + 0.035 * round);
 // HP and resists is always welcome; everything else barely counts.
 
 /** One "component's worth" of each stat, so stats can be added up (a Wooden Sword is 1 AD unit, and so on). */
-const STAT_UNIT: Required<Stats> = { hp: 28, ad: 8, ap: 15, as: 0.2, crit: 0.19, armor: 25, mr: 25, haste: 12, manaRegen: 2, mana: 25, lifesteal: 0.11, regen: 2.5, thorns: 3 };
+const STAT_UNIT: Required<Stats> = { hp: 28, ad: 8, ap: 15, as: 0.2, crit: 0.12, armor: 25, mr: 25, haste: 12, manaRegen: 2, mana: 25, lifesteal: 0.11, regen: 2.5, thorns: 3 };
 const BASE_WEIGHT: Partial<Record<keyof Stats, number>> = { hp: 0.35, armor: 0.25, mr: 0.25 };
 const REC_WEIGHTS = [1, 0.8, 0.6];
 /** Kit extras the three recommended stats leave out. */
