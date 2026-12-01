@@ -12,7 +12,7 @@ import { streakColors, winStreak } from '../game/runHistory';
 
 const PICK_KEY = 'backpack-battler:champion';
 /** Test runs (Roger): `?legendary` in the URL starts new runs with the champion's Legendary in storage (never recorded as a ghost). */
-const TEST_LEGENDARY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('legendary');
+const TEST_LEGENDARY = import.meta.env.VITE_LEGENDARY_TEST === '1' || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('legendary'));
 
 export class MenuScene extends Phaser.Scene {
   private picked = CHAMPION_LIST[0].id;
