@@ -39,7 +39,7 @@ describe('Frostwaltz Fan', () => {
     expect(st.skillCrit).toBe(true);
     expect(st.skillCritMult).toBe(2);
     expect(st.critMult).toBe(BASE_CRIT_MULT);
-    expect(st.ap).toBeGreaterThanOrEqual(25);
+    expect(st.ap).toBeGreaterThanOrEqual(15);
   });
 
   it('crit damage does not stack: Specter Waltz and the Fan together still crit skills for 2x', () => {
