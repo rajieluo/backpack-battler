@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BAGS, CHAMPIONS, ITEMS, RECIPES, craftCost, getDef, priceOf, type Rarity } from '../data';
 import { cellCount, size } from '../game/grid';
 import { sfx } from '../audio/sfx';
-import { drawShapeFit, recipesUsing, showRecipesFor } from '../ui/recipeView';
+import { drawShapeFit, hasRecipes, recipesUsing, showRecipesFor } from '../ui/recipeView';
 import { inlineItems } from '../ui/itemView';
 import { C, H, RARITY_COLOR, W, button, hex, text } from '../ui/theme';
 
@@ -37,7 +37,7 @@ export class IndexScene extends Phaser.Scene {
     } catch { /* storage blocked */ }
 
     text(this, W / 2, 40, '📚 Item Index', 34, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
-    text(this, W / 2, 80, `${ITEMS.length} items · ${BAGS.filter((b) => b.price > 0).length} bags · ${RECIPES.length} recipes · tap a part to see what it builds into`, 15, '#a59fc0').setOrigin(0.5);
+    text(this, W / 2, 80, `${ITEMS.length} items · ${BAGS.filter((b) => b.price > 0).length} bags · ${RECIPES.length} recipes · tap an item to see its recipes`, 15, '#a59fc0').setOrigin(0.5);
 
     // Filter tabs.
     const gap = 8, tw = (W - 32 - gap * (FILTERS.length - 1)) / FILTERS.length, ty = 112, th = 52;
@@ -58,7 +58,7 @@ export class IndexScene extends Phaser.Scene {
 
     this.setFilter(this.filter, mask);
 
-    // Drag / wheel scrolling; a tap (little movement) on a part opens what it builds into.
+    // Drag / wheel scrolling; a tap (little movement) on an item opens its recipes.
     let dragFrom: number | null = null, listFrom = 0, moved = 0;
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (p.y >= viewTop && p.y <= viewBottom && this.list && !this.children.getByName('popup')) { dragFrom = p.y; listFrom = this.list.y; moved = 0; }
@@ -74,9 +74,9 @@ export class IndexScene extends Phaser.Scene {
       if (was === null || moved > 12 || !this.list) return;
       const y = p.y - this.list.y;
       const row = this.rows.find((r) => y >= r.y && y < r.y + r.h);
-      if (row && recipesUsing(row.id).length) {
+      if (row && hasRecipes(row.id)) {
         sfx.play('click');
-        showRecipesFor(this, row.id, new Set()).setName('popup');
+        showRecipesFor(this, row.id, new Set());
       }
     });
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.list && this.scrollTo(this.list.y - dy));
