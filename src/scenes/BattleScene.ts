@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHAMPIONS, getDef, type ChampionDef } from '../data';
+import { CHAMPIONS, ITEM_BY_ID, getDef, isConsumable, type ChampionDef } from '../data';
 import { BOARD_H, BOARD_W, size, type Board } from '../game/grid';
 import { drawItem } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
@@ -962,6 +962,11 @@ export class BattleScene extends Phaser.Scene {
         : '🤖 No player board recorded for this round yet, so you fought a bot';
       box.add(text(this, 0, y, line, 16, g0 ? '#c4b5fd' : '#a59fc0', { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0));
       y += g0?.dropped.length ? 50 : 28;
+    }
+    const used = battle.playerBoard.items.filter((i) => isConsumable(i.defId)).map((i) => ITEM_BY_ID[i.defId].name);
+    if (used.length) {
+      box.add(text(this, 0, y, `🍽️ Used up: ${used.join(', ')}`, 16, '#fca5a5', { align: 'center', wordWrap: { width: 600 } }).setOrigin(0.5, 0));
+      y += 28;
     }
     if (battle.merged.length) {
       box.add(text(this, 0, y, `✨ Merged: ${battle.merged.join(', ')}`, 18, '#fde68a', { align: 'center', wordWrap: { width: 600 } }).setOrigin(0.5, 0));

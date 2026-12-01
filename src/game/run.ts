@@ -1,4 +1,4 @@
-import { BAG_BY_ID, RARITY_MIN_ROUND, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
+import { BAG_BY_ID, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
@@ -97,6 +97,21 @@ export function rarityOdds(round: number): Record<Rarity, number> {
 }
 /** Within a rarity every item is equally likely (Roger), except your own champion's items at 1.3x. */
 const itemWeight = (i: ItemDef, championId: string) => (i.champion === championId ? 1.3 : 1);
+/**
+ * Core components many items build from (Roger, Dec 1): each is 1.5x as likely as it would otherwise be
+ * within its rarity. Boosting weights alone would come out under 1.5x once the tier renormalizes, so the
+ * multiplier is solved per tier: m = 1.5·O / (O − 0.5·B), B = base weight of boosted items, O = the rest.
+ */
+export const CORE_COMPONENTS = new Set(['ga_sword', 'big_staff']);
+export const CORE_COMPONENT_BOOST = 1.5;
+export function tierWeights(list: ItemDef[], championId: string): number[] {
+  const base = list.map((i) => itemWeight(i, championId));
+  const boost = CORE_COMPONENT_BOOST;
+  const B = list.reduce((s, i, k) => s + (CORE_COMPONENTS.has(i.id) ? base[k] : 0), 0);
+  const O = base.reduce((s, w) => s + w, 0) - B;
+  const m = B > 0 && O > (boost - 1) * B ? (boost * O) / (O - (boost - 1) * B) : boost;
+  return list.map((i, k) => (CORE_COMPONENTS.has(i.id) ? base[k] * m : base[k]));
+}
 
 export function rollShop(run: RunState): void {
   const rng = new Rng(hashSeed(run.seed, 'shop', run.round, run.rerolls));
@@ -127,13 +142,14 @@ export function rollShop(run: RunState): void {
       }
     }
     const list = pool.filter((i) => i.rarity === tier);
-    const total = list.reduce((s, i) => s + itemWeight(i, run.championId), 0);
+    const weights = tierWeights(list, run.championId);
+    const total = weights.reduce((s, w) => s + w, 0);
     let roll = rng.next() * total;
     offer.defId = list[list.length - 1].id;
-    for (const i of list) {
-      roll -= itemWeight(i, run.championId);
+    for (let k = 0; k < list.length; k++) {
+      roll -= weights[k];
       if (roll <= 0) {
-        offer.defId = i.id;
+        offer.defId = list[k].id;
         break;
       }
     }
@@ -323,6 +339,8 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   });
   // Record the board this player fought with, so later players at this round can fight it.
   ghosts.record(run, run.round, setup.playerBoard, won, before);
+  // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
+  run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;
   run.round++;
   run.rerolls = 0;

@@ -64,3 +64,9 @@ export * from './shapes';
 /** Item ids that were merged into another item: old saves and ghost builds are mapped on load. */
 export const RENAMED_IDS: Record<string, string> = { seedstone: 'garnet_shard', leather_buckler: 'iron_plate' };
 export const migrateId = (id: string) => RENAMED_IDS[id] ?? id;
+
+/** Consumables (Potion and Food items) are used up by the fight they were on the board for (Roger). */
+export const isConsumable = (id: string): boolean => {
+  const d = ITEM_BY_ID[id];
+  return !!d && d.tags.some((t) => t === 'Potion' || t === 'Food');
+};
