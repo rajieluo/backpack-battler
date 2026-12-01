@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyResult, buy, fight, newRun, reroll, sell, isOver, move, rotate, combine, combineOnto, combinePartner, buyTo, rollShop, MAX_SHOP_BAGS } from '../src/game/run';
+import { applyResult, buy, fight, newRun, reroll, sell, isOver, move, rotate, combineOnto, buyTo, rollShop, MAX_SHOP_BAGS } from '../src/game/run';
 import { priceOf, BAG_BY_ID } from '../src/data';
 
 describe('run', () => {
@@ -80,19 +80,6 @@ describe('run', () => {
     expect(isOver(run)).toBe(true);
   });
 
-  it('combines an adjacent recipe pair in the shop', () => {
-    const run = newRun(5);
-    run.board.items = [
-      { uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 },
-      { uid: 901, defId: 'warded_bracer', x: 4, y: 1, rot: 0 },
-    ];
-    run.board.bags.push({ uid: 902, defId: 'satchel', x: 6, y: 1, rot: 0 });
-    const r = combine(run, 901);
-    expect(r).toEqual({ ok: true, result: 'chain_hauberk' });
-    expect(run.board.items.map((i) => i.defId)).toEqual(['chain_hauberk']);
-    expect(combine(run, 999).ok).toBe(false);
-  });
-
   it('does not auto-merge recipe pairs when the fight starts', () => {
     const run = newRun(5);
     run.board.items = [
@@ -135,24 +122,6 @@ describe('run', () => {
     expect(combineOnto(run, 900, 904)).toEqual({ ok: true, result: 'leech_blade' });
     expect(run.board.items).toHaveLength(0);
     expect(run.bench.map((b) => b.defId)).toEqual(['apple', 'chain_hauberk', 'leech_blade']);
-  });
-
-  it('Combine button works for storage items, preferring a storage partner', () => {
-    const run = newRun(6);
-    run.board.items = [{ uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 }];
-    run.bench = [
-      { uid: 901, defId: 'warded_bracer', rot: 0 },
-      { uid: 902, defId: 'iron_plate', rot: 0 },
-    ];
-    expect(combinePartner(run, 901)).toEqual({ partner: 902, result: 'chain_hauberk' });
-    expect(combine(run, 901)).toEqual({ ok: true, result: 'chain_hauberk' });
-    expect(run.bench.map((b) => b.defId)).toEqual(['chain_hauberk']);
-    expect(run.board.items.map((i) => i.defId)).toEqual(['iron_plate']);
-    // A backpack item with its partner only in storage: the result stays in the backpack.
-    run.bench.push({ uid: 903, defId: 'warded_bracer', rot: 0 });
-    expect(combine(run, 900)).toEqual({ ok: true, result: 'chain_hauberk' });
-    expect(run.board.items.map((i) => i.defId)).toEqual(['chain_hauberk']);
-    expect(run.bench.map((b) => b.defId)).toEqual(['chain_hauberk']);
   });
 
   it('drag-to-buy can combine with a storage item', () => {

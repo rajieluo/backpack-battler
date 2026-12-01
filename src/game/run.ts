@@ -1,7 +1,7 @@
 import { BAG_BY_ID, ITEMS, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
-import { pendingMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
+import { bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './bot';
 import { ghosts, newRunId } from './ghosts';
 
@@ -313,7 +313,7 @@ export interface BattleSetup {
 
 /**
  * Ends the shop phase: finds an opponent and runs the fight.
- * Recipes no longer merge on their own here (Roger); the player combines by dragging or with the Combine button.
+ * Recipes no longer merge on their own here (Roger); the player combines by dragging one part onto the other.
  */
 export function fight(run: RunState, useGhosts = true): BattleSetup {
   const merged: { defId: string }[] = [];
@@ -418,16 +418,6 @@ export function loadRun(): RunState | null {
   }
 }
 
-/** Combine button: combines this item with its partner (see combinePartner), right away in the shop. */
-export function combine(run: RunState, uid: number): { ok: boolean; result?: string } {
-  const p = combinePartner(run, uid);
-  if (!p) return { ok: false };
-  const f = find(run, uid)!;
-  const t = find(run, p.partner)!;
-  // A backpack item stays in the backpack: the storage partner is the one used up.
-  return f.at === 'item' && t.at === 'bench' ? combineOnto(run, p.partner, uid) : combineOnto(run, uid, p.partner);
-}
-
 /**
  * Drag-and-drop combine: drop item `uid` (from the backpack or storage) onto `targetUid` (in the backpack or storage).
  * Onto a backpack item: the finished item takes the target's spot (or the nearest place it fits), else goes to storage.
@@ -460,26 +450,6 @@ function combineInto(run: RunState, targetUid: number, result: string, extraPref
   const spot = bestSpot(run.board, result, prefer);
   if (spot) run.board.items.push({ ...spot, uid: nextUid(run) });
   else run.bench.push({ uid: nextUid(run), defId: result, rot: 0 });
-}
-
-/**
- * The partner the Combine button uses for an owned item: an adjacent backpack partner first,
- * then (for storage items) another storage item, then any partner in the backpack or storage.
- */
-export function combinePartner(run: RunState, uid: number): { partner: number; result: string } | null {
-  const f = find(run, uid);
-  if (!f || f.at === 'bag') return null;
-  if (f.at === 'item') {
-    const m = pendingMerges(run.board).find((x) => x.a.uid === uid || x.b.uid === uid);
-    if (m) return { partner: m.a.uid === uid ? m.b.uid : m.a.uid, result: m.result };
-  }
-  const pool = f.at === 'bench' ? [...run.bench, ...run.board.items] : [...run.bench];
-  for (const o of pool) {
-    if (o.uid === uid) continue;
-    const result = recipeFor(f.p.defId, o.defId);
-    if (result) return { partner: o.uid, result };
-  }
-  return null;
 }
 
 export type BuyTarget = Where | { combine: number };

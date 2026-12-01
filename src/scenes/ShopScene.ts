@@ -3,7 +3,7 @@ import { getDef, priceOf, craftCost, sellValue, CHAMPIONS, ITEM_BY_ID, RECIPES, 
 import { BOARD_H, BOARD_W, canPlaceBag, canPlaceItem, cellsOf, recipeFor, neighbours, pendingMerges, size, shapeCells, cellCount, type Placed, type Rot } from '../game/grid';
 import { computeStats } from '../sim/combat';
 import {
-  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, canMove, buyTo, canSell, combine, combineOnto, combinePartner, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
+  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, canMove, buyTo, canSell, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
 } from '../game/run';
 import { session } from '../game/session';
 import { drawItem, inlineItems, itemIcon, outlineCells } from '../ui/itemView';
@@ -325,28 +325,12 @@ export class ShopScene extends Phaser.Scene {
     let footerTop = bottom;
     if (owned && uid !== null) {
       const sellable = canSell(run, uid);
-      const pair = combinePartner(run, uid);
-      // Sell sits in the corner on its own, and moves left to make room for Combine.
-      const b = button(this, pair ? btnL : btnR, BTN_Y, BTN_W, BTN_H, `Sell  🪙 ${sellValue(defId)}`, () => {
+      // Combining is drag-only (Roger): drop a part onto its partner. No Combine button.
+      L(button(this, btnR, BTN_Y, BTN_W, BTN_H, `Sell  🪙 ${sellValue(defId)}`, () => {
         if (sell(run, uid!)) sfx.play('sell');
         this.selected = null;
         this.commit();
-      }, { size: 18, fill: 0x7f1d1d }).setEnabled(sellable);
-      L(b);
-      if (pair) {
-        const cb = button(this, btnR, BTN_Y, BTN_W, BTN_H, '✨ Combine', () => {
-          this.hideCombine();
-          const r = combine(run, uid!);
-          sfx.play(r.ok ? 'combine' : 'deny');
-          this.selected = null;
-          this.commit();
-          if (r.ok) floatText(this, W / 2, INFO_Y - 20, `✨ ${getDef(r.result!).name}!`, '#fde68a', 30);
-        }, { size: 18, fill: 0x6b4f12 });
-        // Hovering Combine shows the finished item's shape and effect over the shop.
-        cb.on('pointerover', () => this.showResult(pair.result));
-        cb.on('pointerout', () => this.hideCombine());
-        L(cb);
-      }
+      }, { size: 18, fill: 0x7f1d1d }).setEnabled(sellable));
       // Always the item's full list of combines, even with a partner next to it (Roger).
       if (recipesUsing(defId).length) footerTop = footerStrip();
       else if (recipeLine) footerTop = footerLine(recipeLine);
