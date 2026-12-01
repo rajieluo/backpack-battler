@@ -1,4 +1,4 @@
-import { BAG_BY_ID, ITEMS, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
+import { BAG_BY_ID, ITEMS, RECIPES, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
@@ -43,6 +43,8 @@ export interface RunState {
   runId?: string;
   /** Test run (`?legendary` in the URL): starts with the champion's Legendary in storage and is never recorded as a ghost. */
   test?: boolean;
+  /** Item the player is building toward (see game/target.ts); its missing parts are highlighted in the shop. */
+  target?: string;
 }
 
 /** One fight of a run, kept for the run history on the end screen. Fields after `ghost` are absent in older saves. */
@@ -449,6 +451,8 @@ export function loadRun(): RunState | null {
     run.board.items = run.board.items.filter(keep);
     run.bench = run.bench.filter(keep);
     for (const o of run.shop) if (o.defId && REMOVED_IDS[o.defId] !== undefined) o.defId = null;
+    if (run.target) run.target = migrateId(run.target);
+    if (run.target && !RECIPES.some((r) => r.result === run.target)) run.target = undefined;
     return run;
   } catch {
     return null;

@@ -23,6 +23,8 @@ export const C = {
   button: 0x3b3260,
   buttonHi: 0x4c4180,
   accent: 0xf59e0b,
+  /** Build target highlight (🎯): parts you still need in the shop, parts you own in the bag. */
+  target: 0x22d3ee,
 };
 
 export const RARITY_COLOR: Record<Rarity, number> = {
