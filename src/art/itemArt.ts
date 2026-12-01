@@ -162,10 +162,14 @@ export const ITEM_ART: Record<string, string> = {
     [60, 100, 200, 240].map((x) => star(x, 50, 14, '#9fd0ff')).join('') +
     circ(150, 50, 16, gold) + circ(150, 50, 8, '#7a4cff', NS) + line('M30 22 H130', HI, 5, 'stroke-linecap="round"'),
 
-  leech_blade: // Rare 4x1 (drawn 3x1, stretched below), AD + lifesteal (Wooden Sword + Leech Fang)
-    rect(16, 40, 60, 20, leatherD, 8) + rect(70, 26, 16, 48, gold, 5) +
-    poly([86, 36, 270, 42, 292, 50, 270, 58, 86, 64], steel) + poly([90, 42, 266, 46, 266, 50, 90, 50], HI, NS) +
-    path('M150 56 Q156 74 150 86 Q144 74 150 56Z', red) + path('M210 56 Q215 70 210 80 Q205 70 210 56Z', red) + line('M100 50 H260', '#b3202b', 4),
+  leech_blade: // Rare L ['#.','#.','##'], AD + lifesteal (Wooden Sword + Leech Fang): a scythe, haft up the long side, blade along the foot
+    rod('M50 14 L52 262', woodD, 14) + line('M50 18 L51 250', wood, 6) +
+    line('M44 60 L58 70 M44 84 L58 94 M44 108 L58 118', leatherD, 4) + circ(50, 14, 9, gold) +
+    rect(36, 244, 32, 30, steelD, 6) +
+    path('M62 250 Q140 222 194 262 Q160 252 120 262 Q90 270 64 280Z', steel) +
+    path('M70 256 Q140 234 186 258 Q150 250 118 256 Q92 262 72 266Z', HI, NS) +
+    path('M80 272 Q130 256 180 262', 'none', 'stroke="#b3202b" stroke-width="4" stroke-linecap="round"') +
+    path('M120 266 Q126 282 120 294 Q114 282 120 266Z', red) + path('M160 264 Q164 276 160 286 Q156 276 160 264Z', red),
 
   hunters_recurve: // Rare C-shaped 2x3 bow ['##','#.','##'] (Hornbow + Quill Dagger)
     path('M180 30 Q40 20 30 150 Q40 280 180 270', 'none', `stroke="${O}" stroke-width="30" stroke-linecap="round"`) +
@@ -194,14 +198,16 @@ export const ITEM_ART: Record<string, string> = {
     path('M42 134 L50 160 L58 134Z', '#fffaf0') +
     line('M34 290 v-20 M50 292 v-24 M66 290 v-20', '#55792b', 5, 'stroke-linecap="round"'),
 
-  zephyr_charm: // Zephyr Blade, Rare, attack speed + crit: a slim curved sabre with wind curling off it
-    path('M8 70 Q26 54 42 66 M60 120 Q78 106 94 118 M6 160 Q22 148 38 158', 'none', 'stroke="#e5fff0" stroke-width="4" stroke-linecap="round"') +
-    path('M58 8 C76 60 70 140 58 198 H40 C50 140 52 64 58 8Z', '#bfe9cf') +
-    path('M58 8 C70 60 66 140 56 198 H50 C58 140 60 64 58 8Z', HI, NS) +
-    path('M54 40 C60 90 58 140 50 190', 'none', 'stroke="#64c98a" stroke-width="4" opacity=".8"') +
-    path('M14 200 Q50 186 86 200 Q50 214 14 200Z', gold) + circ(50, 200, 8, '#64c98a') +
-    rect(42, 210, 16, 56, '#2f7d4f', 5) + line('M42 222 L58 230 M42 238 L58 246 M42 254 L58 262', '#64c98a', 3) +
-    circ(50, 278, 12, gold) + spark(84, 36, 8) + spark(20, 240, 6, '#e5fff0'),
+  zephyr_charm: // Zephyr Blade, Rare L ['#.','#.','##'], attack speed + crit: a slim sabre with a swept guard and wind curling into the foot
+    path('M10 60 Q28 44 44 56 M66 120 Q82 106 96 118 M8 150 Q24 138 40 148', 'none', 'stroke="#e5fff0" stroke-width="4" stroke-linecap="round"') +
+    path('M58 8 C76 60 70 140 58 200 H40 C50 140 52 64 58 8Z', '#bfe9cf') +
+    path('M58 8 C70 60 66 140 56 200 H50 C58 140 60 64 58 8Z', HI, NS) +
+    path('M54 40 C60 90 58 140 50 192', 'none', 'stroke="#64c98a" stroke-width="4" opacity=".8"') +
+    path('M18 204 Q50 192 90 206 Q130 222 150 252 Q120 228 88 220 Q50 214 18 204Z', gold) + circ(50, 208, 8, '#64c98a') +
+    rect(42, 216, 16, 50, '#2f7d4f', 5) + line('M42 228 L58 236 M42 244 L58 252', '#64c98a', 3) + circ(50, 276, 11, gold) +
+    path('M96 262 Q130 236 162 256 Q186 272 170 288 Q154 300 146 282', 'none', 'stroke="#e5fff0" stroke-width="6" stroke-linecap="round"') +
+    path('M110 286 Q140 272 168 278', 'none', 'stroke="#9ee8bd" stroke-width="5" stroke-linecap="round"') +
+    spark(84, 36, 8) + spark(184, 226, 6, '#e5fff0'),
 
   twinquiver: // Twinblades, Rare, AD + attack speed: a matched pair of short swords, red and blue hilts
     poly([30, 8, 42, 30, 40, 176, 20, 176, 18, 30], steel) + poly([30, 14, 38, 31, 36, 170, 30, 170], HI, NS) +
@@ -488,7 +494,8 @@ export const ITEM_ART: Record<string, string> = {
  */
 for (const id of ['garnet_shard', 'primer_tome', 'agility_cloak', 'glimmer_mote']) ITEM_ART[id] = g('scale(1 1.9) translate(0 2.6)', ITEM_ART[id]);
 ITEM_ART.wailing_mask = g('translate(50 0)', ITEM_ART.wailing_mask);
-for (const id of ['runic_codex', 'leech_blade']) ITEM_ART[id] = g('scale(1.3333 1)', ITEM_ART[id]); // drawn 3x1, stretched to 4x1 (Roger) // 1x2 drawing centred in its 2x2 Rare frame
+ITEM_ART.runic_codex = g('scale(1.3333 1)', ITEM_ART.runic_codex);
+ITEM_ART.twinquiver = g('scale(1 1.3333)', ITEM_ART.twinquiver); // drawn 1x3, stretched to 1x4 (Roger) // drawn 3x1, stretched to 4x1 (Roger) // 1x2 drawing centred in its 2x2 Rare frame
 
 /** Bag art (atlas only; in game bags are drawn as leather slots). Same 100-units-per-cell layout. */
 export const BAG_ART: Record<string, string> = {
