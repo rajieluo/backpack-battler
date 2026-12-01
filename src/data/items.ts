@@ -115,7 +115,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'twinquiver', name: 'Twinquiver', rarity: 'Rare', w: 1, h: 3, tags: ['Weapon'], icon: '🎏',
     desc: '+10 attack damage. +35% attack speed.', stats: { ad: 10, as: 0.35 } },
   { kind: 'item', id: 'specter_waltz', name: 'Specter Waltz', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '💃',
-    desc: '+8 attack damage. +80% attack speed. +50% crit chance. Your crits deal 2x damage. Unique: crit damage doesn\'t stack (highest applies).', stats: { ad: 8, as: 0.8, crit: 0.5 }, critMult: 2 },
+    desc: '+8 attack damage. +50% attack speed. +35% crit chance. Your crits deal 2x damage. Unique: crit damage doesn\'t stack (highest applies).', stats: { ad: 8, as: 0.5, crit: 0.35 }, critMult: 2 },
   { kind: 'item', id: 'tempest_bow', name: 'Tempest Bow', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🌪️',
     desc: '+55% attack speed. +40% crit chance. Each basic attack fires a second arrow for 25% damage. Unique: only one extra arrow.', stats: { as: 0.55, crit: 0.4 }, splitShot: 0.25 },
   { kind: 'item', id: 'leviathan_slayer', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🐙',

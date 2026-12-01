@@ -144,7 +144,7 @@ export const WREN: ChampionDef = {
   name: 'Wren Halloway',
   title: 'the Far-Sight',
   role: 'Marksman',
-  baseHp: 85,
+  baseHp: 70,
   hpPerRound: 14,
   baseAd: 18,
   attackSpeed: 0.6,
