@@ -88,7 +88,7 @@ export interface ItemDef {
   /** At this time (s), adjacent Armor items give 25% of their armor and MR again. */
   rallyAt?: number;
   /**
-   * Legendary (Lyra): the bolt ultimate (Starfall) starts each battle with `startCharge` of its charge, and instead of launching
+   * Legendary (Lyra): the bolt ultimate (Starfall) starts each battle with `startCharge` of its charge (0 = none), and instead of launching
    * its bolts lays a trap where the caster stands: `stars` balls (radius starR) spin around it at distance `ring`, `revs` turns per s,
    * for `duration` s. Each hits the enemy once on touch, for the ultimate's bolt damage.
    */

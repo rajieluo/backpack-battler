@@ -1249,7 +1249,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           // Starcaller's Galaxy: a ring of spinning stars around where Lyra stands, instead of the homing bolts.
           const st = f.starTrap;
           galaxies.push({
-            id: galaxyIds++, side, x: f.x, y: f.y, ring: st.ring, starR: st.starR, spin: 2 * Math.PI * st.revs,
+            // Centred where Lyra stands, snapped into the middle 4 of the arena's 4x4 squares (Roger).
+            id: galaxyIds++, side, x: Math.min(ARENA.w * 0.75, Math.max(ARENA.w * 0.25, f.x)), y: Math.min(ARENA.h * 0.75, Math.max(ARENA.h * 0.25, f.y)), ring: st.ring, starR: st.starR, spin: 2 * Math.PI * st.revs,
             start: t, until: t + st.duration, alive: Array.from({ length: st.stars }, () => true),
             dmg: { base: ult.damage.base, ap: ult.damage.ap }, name: ult.name,
           });

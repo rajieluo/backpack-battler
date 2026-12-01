@@ -64,13 +64,13 @@ describe('Legendary items: one per champion', () => {
     expect(seen).toBeGreaterThan(5);
   });
 
-  it("Starcaller's Galaxy: starts half charged; Starfall lays 10 spinning stars that each hit once and vanish", () => {
+  it("Starcaller's Galaxy: no head start; Starfall lays 10 spinning stars that each hit once and vanish", () => {
     const plain = simulate(fighter('lyra'), fighter('brakka'), 3);
     expect(plain.snapshots[0].ult[0]).toBe(0);
     let hits = 0, ults = 0;
     for (let seed = 1; seed <= 10; seed++) {
       const r = simulate(fighter('lyra', ['starcallers_galaxy']), fighter('brakka'), seed);
-      expect(r.snapshots[0].ult[0]).toBe(0.5);
+      expect(r.snapshots[0].ult[0]).toBe(0);
       const us = r.events.filter((e) => e.kind === 'ult' && e.side === 0);
       ults += us.length;
       for (const u of us) expect(u.kind === 'ult' && u.amount).toBe(10);
@@ -78,6 +78,12 @@ describe('Legendary items: one per champion', () => {
       // stars spin: the ring is drawn, and never holds more than 10 per galaxy
       const after = r.snapshots.find((s) => us[0] && s.t > us[0].t + 0.2);
       if (after) expect((after.stars ?? []).length).toBeLessThanOrEqual(10 * us.length);
+      // centred in the middle 4 of the arena's 4x4 squares
+      const full = r.snapshots.find((q) => (q.stars ?? []).length === 10);
+      if (full) {
+        const cx = full.stars!.reduce((a, q) => a + q[0], 0) / 10, cy = full.stars!.reduce((a, q) => a + q[1], 0) / 10;
+        for (const c of [cx, cy]) expect(c > 148 && c < 452).toBe(true);
+      }
     }
     expect(ults).toBeGreaterThan(0);
     expect(hits).toBeGreaterThan(0);
