@@ -5,6 +5,7 @@ import { BRAKKA } from '../src/data';
 
 const brakka = (seed: number, round = 5) => ({ name: 'b', championId: 'brakka', round, board: botBoard(round, seed, 1, 'brakka').board });
 const lyra = (seed: number, round = 5) => ({ name: 'l', championId: 'lyra', round, board: botBoard(round, seed, 1, 'lyra').board });
+const pebble = (seed: number, round = 5) => ({ name: 'p', championId: 'pebble', round, board: botBoard(round, seed, 1, 'pebble').board });
 const ult = BRAKKA.ult;
 if (ult.kind !== 'taunt') throw new Error('Brakka ult should be a taunt');
 
@@ -119,5 +120,43 @@ describe('Brakka: spinning weapon basic attack', () => {
     }
     expect(stuns).toBeGreaterThan(0);
     expect(heals).toBeGreaterThan(0);
+  });
+});
+
+describe('Brakka: Ironclad Challenge charge lockout', () => {
+  it('gains no ult charge while Ironclad Challenge is active', () => {
+    let pairs = 0;
+    // Long fights (vs Pebble) give Brakka room for several ultimates.
+    for (let s = 0; s < 10; s++) {
+      for (const round of [3, 8]) {
+        const r = simulate(brakka(s, round), pebble(s + 40, round), s);
+        const ults = r.events.filter((e) => e.kind === 'ult' && e.side === 0).map((e) => e.t);
+        for (let i = 1; i < ults.length; i++) {
+          // Charging only restarts once the 4s window ends, so two casts are always more than 4s apart.
+          expect(ults[i] - ults[i - 1]).toBeGreaterThan(ult.thorns.duration);
+          pairs++;
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(5);
+  });
+});
+
+describe('Brakka: Ironclad Challenge range', () => {
+  it('only fires with the enemy within range', () => {
+    expect(ult.range).toBe(220);
+    let casts = 0;
+    for (let s = 0; s < 12; s++) {
+      const r = simulate(brakka(s, 8), lyra(s + 40, 8), s);
+      for (const e of r.events) {
+        if (e.kind !== 'ult' || e.side !== 0) continue;
+        const sn = r.snapshots.reduce((a, b) => (Math.abs(b.t - e.t) < Math.abs(a.t - e.t) ? b : a));
+        const gap = Math.hypot(sn.pos[0][0] - sn.pos[1][0], sn.pos[0][1] - sn.pos[1][1]) - sn.size[0] - sn.size[1];
+        casts++;
+        // Snapshots are a little apart in time, so allow for movement between them.
+        expect(gap).toBeLessThanOrEqual(ult.range + 40);
+      }
+    }
+    expect(casts).toBeGreaterThan(5);
   });
 });

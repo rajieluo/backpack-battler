@@ -2,7 +2,7 @@ import { BAG_BY_ID, ITEMS, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateI
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
-import { botBoard, botChampion, itemPoolFor, starterBoard } from './bot';
+import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './bot';
 import { ghosts, newRunId } from './ghosts';
 
 export const WINS_TO_WIN = 10;
@@ -322,7 +322,7 @@ export function fight(run: RunState, useGhosts = true): BattleSetup {
   // Async PvP: fight another player's board from this round if one is recorded, else a bot.
   const g = useGhosts ? ghosts.pick(run) : null;
   const enemyChampion = g ? g.championId : botChampion(enemySeed);
-  const enemy = g ? { name: g.name, board: g.board } : botBoard(run.round, enemySeed, undefined, enemyChampion);
+  const enemy = g ? { name: g.name, board: g.board } : botBoard(run.round, enemySeed, undefined, enemyChampion, botPersona(enemySeed));
   const playerBoard: Board = structuredClone(run.board);
   const result = simulate(
     { name: 'You', championId: run.championId, round: run.round, board: playerBoard },
