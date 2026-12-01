@@ -156,6 +156,8 @@ interface FighterRt extends FighterStats {
   speed: number;
   /** Growth stacks, and the max HP / AD they are measured from. */
   growth: number;
+  /** Extra body size from ultimates (Pebble's Landslide), as a share of base radius, on top of Growth. */
+  ultSize: number;
   growBaseHp: number;
   growBaseAd: number;
   /** Items: extra HP per Growth stack (multiplier), and stacks at the start of battle. */
@@ -305,6 +307,7 @@ function buildFighter(f: FighterInput): FighterRt {
     radius: champ.body.radius,
     speed: champ.body.speed,
     growth: 0,
+    ultSize: 0,
     growBaseHp: st.maxHp,
     growBaseAd: st.ad,
     growthCap: champ.growth ? Math.min(champ.growth.maxStacks, Math.floor(champ.growth.capStart + champ.growth.capPerRound * (f.round - 1))) : 0,
@@ -842,18 +845,19 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   const ultCrit = (f: FighterRt) => f.skillCrit && rng.next() < f.crit;
 
   /** Growth (Pebble): add stacks; each makes the body bigger, adds max HP (healed too) and AD, and slows it a little. */
-  const grow = (side: Side, n: number, t: number) => {
+  const grow = (side: Side, n: number, t: number, extraSize = 0) => {
     const f = F[side];
     const g = f.champ.growth;
     if (!g || n <= 0 || f.hp <= 0) return;
     const add = Math.min(n, f.growthCap - f.growth);
-    if (add <= 0) return;
-    f.growth += add;
-    const hpGain = Math.round(f.growBaseHp * g.hp * f.growthHpMult * add);
+    if (add <= 0 && extraSize <= 0) return;
+    f.growth += Math.max(0, add);
+    f.ultSize = Math.min(g.maxUltSize ?? 0, f.ultSize + extraSize);
+    const hpGain = Math.round(f.growBaseHp * g.hp * f.growthHpMult * Math.max(0, add));
     f.maxHp += hpGain;
     f.hp += hpGain;
     f.ad = f.growBaseAd * (1 + g.ad * f.growth);
-    f.radius = f.champ.body.radius * (1 + g.size * f.growth);
+    f.radius = f.champ.body.radius * (1 + g.size * f.growth + f.ultSize);
     f.speed = f.champ.body.speed * (1 - g.speed * f.growth);
     // Keep the new, bigger body inside the walls.
     f.x = Math.min(ARENA.w - f.radius, Math.max(f.radius, f.x));
@@ -922,7 +926,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         if (orbit) {
           // Orbiting weapon: spins faster with attack speed and hits whenever it sweeps over the enemy.
           const a0 = f.wpnAngle;
-          f.wpnAngle += 2 * Math.PI * orbit.revs * as * TICK;
+          f.wpnAngle += 2 * Math.PI * f.champ.attackSpeed * as * TICK;
           if (canTarget && orbitSweepHits(f, F[foeSide], a0, f.wpnAngle, orbit.length) && a0 - f.wpnHitAt >= Math.PI) {
             f.wpnHitAt = f.wpnAngle;
             basicAttack(side, t);
@@ -1025,7 +1029,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         }
       } else if (ult.kind === 'grow') {
         if (ultReady) {
-          grow(side, ult.stacks, t);
+          grow(side, ult.stacks, t, ult.extraSize ?? 0);
           const healed = heal(f, f.maxHp * ult.healPct);
           events.push({ t, kind: 'ult', side, amount: Math.round(healed) });
           if (g <= ult.range) {

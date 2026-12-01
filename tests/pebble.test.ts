@@ -23,7 +23,8 @@ describe('Pebble (growing juggernaut)', () => {
     const last = grows[grows.length - 1];
     if (last.kind !== 'grow') throw new Error();
     expect(last.stacks).toBeLessThanOrEqual(PEBBLE.growth!.maxStacks);
-    expect(last.radius).toBeCloseTo(PEBBLE.body.radius * (1 + PEBBLE.growth!.size * last.stacks), 1);
+    // At least the Growth size; Landslide adds more on top (checked below).
+    expect(last.radius).toBeGreaterThanOrEqual(PEBBLE.body.radius * (1 + PEBBLE.growth!.size * last.stacks) - 0.1);
     const first = r.snapshots[0], end = r.snapshots[r.snapshots.length - 1];
     expect(end.size[0]).toBeGreaterThan(first.size[0]);
     expect(end.maxHp[0]).toBeGreaterThan(first.maxHp[0]);
@@ -143,7 +144,7 @@ describe('Pebble: swinging boulder basic attack', () => {
     let late = 0;
     for (const r of fights) {
       const autos = r.events.filter((e) => e.kind === 'hit' && e.side === 0 && !e.skill);
-      for (let i = 1; i < autos.length; i++) expect(autos[i].t - autos[i - 1].t).toBeGreaterThan(0.5 / (orbit.revs * 4.2) - 1e-9);
+      for (let i = 1; i < autos.length; i++) expect(autos[i].t - autos[i - 1].t).toBeGreaterThan(0.5 / (PEBBLE.attackSpeed * 4.2) - 1e-9);
       const grown = r.events.find((e) => e.kind === 'grow' && e.side === 0 && e.stacks >= 3);
       if (grown && autos.some((e) => e.t > grown.t)) late++;
     }
@@ -160,5 +161,30 @@ describe('Pebble: swinging boulder basic attack', () => {
     }
     expect(stuns).toBeGreaterThan(0);
     expect(heals).toBeGreaterThan(0);
+  });
+});
+
+describe('Pebble: Landslide size boost', () => {
+  it('each Landslide makes Pebble bigger than its Growth stacks alone, up to maxUltSize', () => {
+    const ult = PEBBLE.ult;
+    if (ult.kind !== 'grow') throw new Error('Pebble ult should be grow');
+    const g = PEBBLE.growth!;
+    let checked = 0;
+    for (let s = 0; s < 20; s++) {
+      const r = simulate(pebble(s, 10), lyra(s + 40, 10), s);
+      let ults = 0;
+      for (let i = 0; i < r.events.length; i++) {
+        const e = r.events[i];
+        if (e.kind === 'ult' && e.side === 0) ults++;
+        if (e.kind !== 'grow' || e.side !== 0) continue;
+        // The ultimate's grow event comes just before its ult event.
+        const next = r.events[i + 1];
+        const fromUlt = next?.kind === 'ult' && next.side === 0 ? 1 : 0;
+        const extra = Math.min(g.maxUltSize!, (ult.extraSize ?? 0) * (ults + fromUlt));
+        expect(e.radius).toBeCloseTo(PEBBLE.body.radius * (1 + g.size * e.stacks + extra), 0);
+        if (extra > 0) checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });

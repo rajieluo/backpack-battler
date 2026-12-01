@@ -33,6 +33,8 @@ export class MenuScene extends Phaser.Scene {
     text(this, W / 2, 120, '🎒', 90).setOrigin(0.5);
     volumeSlider(this, W - 250, 44, 180);
     this.streakBadge(winStreak());
+    // Past runs on this device (same screen as the end of a run, opened on the list).
+    button(this, W - 100, 120, 170, 54, '📜 Past runs', () => this.scene.start('end', { browse: true }), { size: 20 });
     text(this, W / 2, 222, 'Backpack Battler', 56, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
     text(this, W / 2, 278, 'Win 10 battles before you lose 5 lives · pick your champion', 22, '#a59fc0').setOrigin(0.5);
 
@@ -64,6 +66,8 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start('shop');
     }, { size: 30, fill: saved ? C.button : 0x166534 }));
     this.pick(this.picked);
+    // Item index: every item's shape, price, effect and recipe (top left, under the streak badge).
+    button(this, 110, 120, 190, 54, '📚 Item index', () => this.scene.start('index'), { size: 20 });
 
     // Async PvP pool: other players' recorded runs you can be matched against.
     const poolText = text(this, W / 2, H - 34, '', 16, '#a59fc0').setOrigin(0.5);
