@@ -1,7 +1,7 @@
 import { BAG_BY_ID, ITEMS, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
-import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
+import { pendingMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './bot';
 import { ghosts, newRunId } from './ghosts';
 
@@ -418,33 +418,68 @@ export function loadRun(): RunState | null {
   }
 }
 
-/** Combines the recipe pair that this item is part of, right away in the shop. */
+/** Combine button: combines this item with its partner (see combinePartner), right away in the shop. */
 export function combine(run: RunState, uid: number): { ok: boolean; result?: string } {
-  const { merged, toStorage } = applyMerges(run.board, () => nextUid(run), (m) => m.a.uid === uid || m.b.uid === uid);
-  for (const id of toStorage) run.bench.push({ uid: nextUid(run), defId: id, rot: 0 });
-  const result = merged[0]?.defId ?? toStorage[0];
-  return result ? { ok: true, result } : { ok: false };
+  const p = combinePartner(run, uid);
+  if (!p) return { ok: false };
+  const f = find(run, uid)!;
+  const t = find(run, p.partner)!;
+  // A backpack item stays in the backpack: the storage partner is the one used up.
+  return f.at === 'item' && t.at === 'bench' ? combineOnto(run, p.partner, uid) : combineOnto(run, uid, p.partner);
 }
 
 /**
- * Drag-and-drop combine: drop item `uid` (from the backpack or storage) onto `targetUid` in the backpack.
- * The finished item takes the target's spot (or the nearest place it fits); if nothing fits it goes to storage.
+ * Drag-and-drop combine: drop item `uid` (from the backpack or storage) onto `targetUid` (in the backpack or storage).
+ * Onto a backpack item: the finished item takes the target's spot (or the nearest place it fits), else goes to storage.
+ * Onto a storage item: the finished item stays in storage, in the target's slot (Roger).
  */
 export function combineOnto(run: RunState, uid: number, targetUid: number): { ok: boolean; result?: string } {
   if (uid === targetUid) return { ok: false };
   const src = find(run, uid);
-  const target = run.board.items.find((i) => i.uid === targetUid);
-  if (!src || src.at === 'bag' || !target) return { ok: false };
-  const result = recipeFor(src.p.defId, target.defId);
+  const target = find(run, targetUid);
+  if (!src || src.at === 'bag' || !target || target.at === 'bag') return { ok: false };
+  const result = recipeFor(src.p.defId, target.p.defId);
   if (!result) return { ok: false };
-  const prefer = new Set(cellsOf(target).map(([x, y]) => `${x},${y}`));
-  if (src.at === 'item') for (const [x, y] of cellsOf(src.p as Placed)) prefer.add(`${x},${y}`);
-  run.board.items = run.board.items.filter((i) => i.uid !== uid && i.uid !== targetUid);
+  const prefer = src.at === 'item' && target.at === 'item' ? cellsOf(src.p as Placed) : [];
+  run.board.items = run.board.items.filter((i) => i.uid !== uid);
   run.bench = run.bench.filter((i) => i.uid !== uid);
+  combineInto(run, targetUid, result, prefer);
+  return { ok: true, result };
+}
+
+/** Replaces `targetUid` with the recipe `result`: in its storage slot, or at its backpack spot (storage if nothing fits). */
+function combineInto(run: RunState, targetUid: number, result: string, extraPrefer: [number, number][] = []) {
+  const idx = run.bench.findIndex((i) => i.uid === targetUid);
+  if (idx >= 0) {
+    run.bench[idx] = { uid: nextUid(run), defId: result, rot: 0 };
+    return;
+  }
+  const target = run.board.items.find((i) => i.uid === targetUid)!;
+  const prefer = new Set([...cellsOf(target), ...extraPrefer].map(([x, y]) => `${x},${y}`));
+  run.board.items = run.board.items.filter((i) => i.uid !== targetUid);
   const spot = bestSpot(run.board, result, prefer);
   if (spot) run.board.items.push({ ...spot, uid: nextUid(run) });
   else run.bench.push({ uid: nextUid(run), defId: result, rot: 0 });
-  return { ok: true, result };
+}
+
+/**
+ * The partner the Combine button uses for an owned item: an adjacent backpack partner first,
+ * then (for storage items) another storage item, then any partner in the backpack or storage.
+ */
+export function combinePartner(run: RunState, uid: number): { partner: number; result: string } | null {
+  const f = find(run, uid);
+  if (!f || f.at === 'bag') return null;
+  if (f.at === 'item') {
+    const m = pendingMerges(run.board).find((x) => x.a.uid === uid || x.b.uid === uid);
+    if (m) return { partner: m.a.uid === uid ? m.b.uid : m.a.uid, result: m.result };
+  }
+  const pool = f.at === 'bench' ? [...run.bench, ...run.board.items] : [...run.bench];
+  for (const o of pool) {
+    if (o.uid === uid) continue;
+    const result = recipeFor(f.p.defId, o.defId);
+    if (result) return { partner: o.uid, result };
+  }
+  return null;
 }
 
 export type BuyTarget = Where | { combine: number };
@@ -458,14 +493,10 @@ export function buyTo(run: RunState, idx: number, to: BuyTarget): { ok: boolean;
   const def = getDef(o.defId);
   let result: string | undefined;
   if ('combine' in to) {
-    const target = run.board.items.find((i) => i.uid === to.combine);
+    const target = run.board.items.find((i) => i.uid === to.combine) ?? run.bench.find((i) => i.uid === to.combine);
     result = (target && def.kind === 'item' && recipeFor(def.id, target.defId)) || undefined;
     if (!target || !result) return { ok: false, reason: "Those don't combine" };
-    const prefer = new Set(cellsOf(target).map(([x, y]) => `${x},${y}`));
-    run.board.items = run.board.items.filter((i) => i.uid !== target.uid);
-    const spot = bestSpot(run.board, result, prefer);
-    if (spot) run.board.items.push({ ...spot, uid: nextUid(run) });
-    else run.bench.push({ uid: nextUid(run), defId: result, rot: 0 });
+    combineInto(run, target.uid, result);
   } else if (to.where === 'bench') {
     if (run.bench.length >= BENCH_SIZE) return { ok: false, reason: 'Storage is full' };
     run.bench.push({ uid: nextUid(run), defId: def.id, rot: to.rot ?? 0 });
