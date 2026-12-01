@@ -6,7 +6,7 @@ import {
   BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, canMove, buyTo, canSell, combine, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
 } from '../game/run';
 import { session } from '../game/session';
-import { drawItem, itemIcon, outlineCells } from '../ui/itemView';
+import { drawItem, inlineItems, itemIcon, outlineCells } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo } from '../ui/skillInfo';
 import { isRecommendedItem, showBuildInfo } from '../ui/buildInfo';
 import { drawShapeFit, recipesUsing, resultCard, showRecipesFor } from '../ui/recipeView';
@@ -298,9 +298,9 @@ export class ShopScene extends Phaser.Scene {
     // title can use the panel's full width. Text then flows down from measured heights.
     const BTN_W = 146, BTN_H = 42, BTN_Y = INFO_Y + 33;
     const btnR = W - 36 - BTN_W / 2, btnL = btnR - BTN_W - 10;
-    const title = text(this, 36, INFO_Y + 14, `${def.icon} ${def.name}`, 24, '#f3efe0', { fontStyle: 'bold' });
+    const title = inlineItems(this, 36, INFO_Y + 10, [{ id: defId }, ` ${def.name}`], 24, '#f3efe0', { fontStyle: 'bold' });
     const titleMax = btnL - BTN_W / 2 - 12 - 36;
-    if (title.width > titleMax) title.setScale(titleMax / title.width);
+    if (title.getData('w') > titleMax) title.setScale(titleMax / title.getData('w'));
     L(title);
     const tags = def.kind === 'bag' ? 'Bag' : `${def.rarity} · ${def.tags.join(', ')}`
       + (isRecommendedItem(run.championId, defId) ? `  ·  ⭐ Recommended for ${CHAMPIONS[run.championId].name.split(' ')[0]}` : '');
@@ -544,16 +544,16 @@ export class ShopScene extends Phaser.Scene {
     let shown = 0;
     for (const u of uses) {
       const part = getDef(u.partner);
-      const pt = text(this, x, y + hgt / 2, `+${part.icon}`, 18, owned.has(u.partner) ? '#86efac' : '#f3efe0').setOrigin(0, 0.5);
+      const pt = inlineItems(this, x, y + hgt / 2 - 17, ['+', { id: part.id }], 18, owned.has(u.partner) ? '#86efac' : '#f3efe0', { box: 34 });
       const shape = drawShapeFit(this, u.result, 54, hgt - 4, 16);
-      const need = pt.width + 4 + shape.getData('pw') + 14;
+      const need = pt.getData('w') + 4 + shape.getData('pw') + 14;
       if (x + need > right - (shown < uses.length - 1 ? moreW : 0)) {
         pt.destroy();
         shape.destroy();
         break;
       }
       L(pt);
-      shape.setPosition(x + pt.width + 4, y + (hgt - shape.getData('ph')) / 2);
+      shape.setPosition(x + pt.getData('w') + 4, y + (hgt - shape.getData('ph')) / 2);
       L(shape);
       x += need;
       shown++;

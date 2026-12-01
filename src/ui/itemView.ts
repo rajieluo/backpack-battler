@@ -92,3 +92,29 @@ export function itemIcon(scene: Phaser.Scene, x: number, y: number, defId: strin
   }
   return text(scene, x, y, getDef(defId).icon, emojiSize).setOrigin(0.5);
 }
+
+/**
+ * One line of text with item pictures inline, e.g. ['+ ', { id: 'garnet_shard' }, ' Garnet Shard ✓'].
+ * Top-left at (x, y); the container's `w` / `h` data hold its size. Pictures are sized to the font unless `box` is given.
+ */
+export function inlineItems(
+  scene: Phaser.Scene, x: number, y: number, segs: (string | { id: string })[], size: number, color: string,
+  opts: { fontStyle?: string; box?: number } = {},
+): Phaser.GameObjects.Container {
+  const c = scene.add.container(x, y);
+  const box = opts.box ?? Math.round(size * 1.45);
+  let cx = 0;
+  for (const s of segs) {
+    if (typeof s === 'string') {
+      if (!s) continue;
+      const t = text(scene, cx, box / 2, s, size, color, { fontStyle: opts.fontStyle }).setOrigin(0, 0.5);
+      c.add(t);
+      cx += t.width;
+    } else {
+      c.add(itemIcon(scene, cx + box / 2, box / 2, s.id, box, size));
+      cx += box + 2;
+    }
+  }
+  c.setData('w', cx).setData('h', box);
+  return c;
+}
