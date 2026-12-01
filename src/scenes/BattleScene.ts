@@ -527,7 +527,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * Brakka's Shield Bash: an iron shield thrusts out from Brakka toward the enemy (up to the skill's reach),
+   * Brakka's Shield Bash: a steel shield thrusts out from Brakka toward the enemy (up to the skill's reach),
    * slams with a flat impact flash and kicks the enemy's outline. Stun stars come from the 'stun' event.
    */
   private shieldBash(side: Side, reach: number) {
@@ -555,17 +555,17 @@ export class BattleScene extends Phaser.Scene {
       if (t < 0.6 && d > start + 8) {
         for (const lat of [-0.6, 0, 0.6]) {
           const p0 = at(-(d - start) * 0.9, lat * S), p1 = at(-S * 0.3, lat * S);
-          g.lineStyle(lat === 0 ? 5 : 3, 0xfdba74, 0.55 * fade).lineBetween(p0.x, p0.y, p1.x, p1.y);
+          g.lineStyle(lat === 0 ? 5 : 3, 0xcbd5e1, 0.55 * fade).lineBetween(p0.x, p0.y, p1.x, p1.y);
         }
       }
-      // heater shield seen edge-on toward the enemy: flat top at the back, point facing forward
+      // steel heater shield seen edge-on toward the enemy: flat top at the back, point facing forward
       const w = S * 0.55; // depth along the thrust
       const pts = [at(-w, -S), at(-w, S), at(w * 0.2, S * 0.9), at(w, 0), at(w * 0.2, -S * 0.9)];
-      g.fillStyle(0x7c2d12, fade).fillPoints(pts, true);
+      g.fillStyle(0x374151, fade).fillPoints(pts, true);
       const inner = [at(-w * 0.7, -S * 0.75), at(-w * 0.7, S * 0.75), at(w * 0.1, S * 0.66), at(w * 0.65, 0), at(w * 0.1, -S * 0.66)];
-      g.fillStyle(0xd97706, fade).fillPoints(inner, true);
+      g.fillStyle(0x9ca3af, fade).fillPoints(inner, true);
       const r0 = at(-w * 0.55, 0), r1 = at(w * 0.55, 0), c0 = at(-w * 0.1, -S * 0.55), c1 = at(-w * 0.1, S * 0.55);
-      g.lineStyle(4, 0xfef3c7, 0.9 * fade).lineBetween(r0.x, r0.y, r1.x, r1.y).lineBetween(c0.x, c0.y, c1.x, c1.y);
+      g.lineStyle(4, 0xf1f5f9, 0.9 * fade).lineBetween(r0.x, r0.y, r1.x, r1.y).lineBetween(c0.x, c0.y, c1.x, c1.y);
       g.lineStyle(3, 0x1c1917, fade).strokePoints(pts, true);
       const boss = at(-w * 0.1, 0);
       g.fillStyle(0xe5e7eb, fade).fillCircle(boss.x, boss.y, S * 0.16).lineStyle(2, 0x1c1917, fade).strokeCircle(boss.x, boss.y, S * 0.16);
@@ -633,7 +633,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * Brakka's Seismic Slam: the ground caves in around Brakka. A purple quake ring rolls out to the skill's
+   * Brakka's Seismic Slam: the ground caves in around Brakka. A brown quake ring rolls out to the skill's
    * full range (so the reach stays readable), radial cracks split the floor, dust puffs rise along the ring
    * and rock chips are flung out, with a heavy screen shake.
    */
@@ -653,7 +653,7 @@ export class BattleScene extends Phaser.Scene {
         a0 += (Math.random() - 0.5) * 0.5;
         r += 18 + Math.random() * 14;
         const nx = Math.cos(a0) * r, ny = Math.sin(a0) * r;
-        cracks.lineStyle(wdt + 4, 0xa855f7, 0.35).lineBetween(px, py, nx, ny); // magic glow in the crack
+        cracks.lineStyle(wdt + 4, 0xb45309, 0.35).lineBetween(px, py, nx, ny); // warm glow in the crack
         cracks.lineStyle(wdt, 0x1c1712, 0.9).lineBetween(px, py, nx, ny);
         px = nx; py = ny;
         wdt = Math.max(2, wdt - 1);
@@ -664,7 +664,7 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: cracks, alpha: 0, delay: 500, duration: 500, onComplete: () => cracks.destroy() });
     // crater flash under Brakka
     const crater = this.add.graphics().setDepth(7).setPosition(x, y);
-    crater.fillStyle(0x3b0764, 0.55).fillCircle(0, 0, R0 * 1.25).lineStyle(4, 0x1c1712, 0.7).strokeCircle(0, 0, R0 * 1.25);
+    crater.fillStyle(0x3f2a14, 0.55).fillCircle(0, 0, R0 * 1.25).lineStyle(4, 0x1c1712, 0.7).strokeCircle(0, 0, R0 * 1.25);
     this.tweens.add({ targets: crater, alpha: 0, delay: 350, duration: 450, onComplete: () => crater.destroy() });
     // quake ring rolling out to the full range, a second ripple just behind it
     for (const [delay, w] of [[0, 9], [110, 4]] as const) {
@@ -674,9 +674,9 @@ export class BattleScene extends Phaser.Scene {
         targets: o, r: reach, a: 0, delay, duration: 520, ease: 'Quad.easeOut',
         onUpdate: () => {
           ring.clear();
-          if (w > 5) ring.fillStyle(0xa855f7, o.a * 0.18).fillCircle(0, 0, o.r);
-          ring.lineStyle(w, 0xc084fc, o.a).strokeCircle(0, 0, o.r);
-          ring.lineStyle(Math.max(2, w - 5), 0x581c87, o.a).strokeCircle(0, 0, o.r - w);
+          if (w > 5) ring.fillStyle(0x92400e, o.a * 0.22).fillCircle(0, 0, o.r);
+          ring.lineStyle(w, 0xd6a76c, o.a).strokeCircle(0, 0, o.r);
+          ring.lineStyle(Math.max(2, w - 5), 0x5c3a1a, o.a).strokeCircle(0, 0, o.r - w);
         },
         onComplete: () => ring.destroy(),
       });
