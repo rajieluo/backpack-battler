@@ -229,6 +229,20 @@ export const ITEM_ART: Record<string, string> = {
     circ(100, 108, 32, '#2f6fd6') + circ(100, 108, 22, '#f1f6ff', NS) + circ(100, 108, 14, '#6bb1ff', NS) + circ(100, 108, 7, O, NS) +
     circ(100, 26, 9, gold) + path('M40 160 L60 60', 'none', `stroke="${HI}" stroke-width="7" stroke-linecap="round"`),
 
+  rimeguard_buckler: // Rare 2x3, armor + haste (Iron Plate + Glimmering Mote)
+    path('M100 14 L184 44 Q188 200 100 290 Q12 200 16 44Z', steelD) + path('M100 32 L166 56 Q168 190 100 266 Q32 190 34 56Z', '#bfe6f2') +
+    poly([100, 70, 108, 140, 100, 230, 92, 140], '#8fd3ea', NS) + poly([40, 150, 100, 142, 160, 150, 100, 158], '#8fd3ea', NS) +
+    poly([100, 110, 112, 140, 142, 150, 112, 160, 100, 190, 88, 160, 58, 150, 88, 140], cyan) +
+    poly([100, 124, 106, 144, 126, 150, 106, 156, 100, 176, 94, 156, 74, 150, 94, 144], '#e9fbff', NS) +
+    spark(60, 80, 7) + spark(146, 214, 6) + path('M44 70 L60 190', 'none', `stroke="${HI}" stroke-width="7" stroke-linecap="round"`),
+
+  glimmerward_scarf: // Rare 2x2, MR + haste (Hexward Scarf + Glimmering Mote)
+    path('M30 40 Q100 70 170 40 L176 76 Q100 104 24 76Z', '#4b3a8a') + path('M120 84 L150 186 L126 176 L112 190 L96 92Z', '#35286a') +
+    circ(70, 130, 30, 'rgba(90,209,230,0.28)', NS) +
+    poly([70, 96, 79, 121, 104, 130, 79, 139, 70, 164, 61, 139, 36, 130, 61, 121], cyan) +
+    poly([70, 108, 74, 126, 92, 130, 74, 134, 70, 152, 66, 134, 48, 130, 66, 126], '#c9f6ff', NS) +
+    spark(160, 22, 7) + spark(28, 176, 6) + path('M40 56 Q100 80 160 56', 'none', `stroke="${HI}" stroke-width="6" stroke-linecap="round"`),
+
   wraith_cowl: // Rare, MR + HP
     path('M100 12 C162 12 184 70 184 120 L190 192 L166 178 L146 194 L124 180 L100 194 L76 180 L54 194 L34 178 L10 192 L16 120 C16 70 38 12 100 12Z', '#4a4f6b') +
     path('M100 48 C140 48 152 88 148 130 Q100 162 52 130 C48 88 60 48 100 48Z', '#0f1020') +
