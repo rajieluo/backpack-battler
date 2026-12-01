@@ -64,6 +64,8 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start('shop');
     }, { size: 30, fill: saved ? C.button : 0x166534 }));
     this.pick(this.picked);
+    // Item index: every item's shape, price, effect and recipe (top left, under the streak badge).
+    button(this, 110, 120, 190, 54, '📚 Item index', () => this.scene.start('index'), { size: 20 });
 
     // Async PvP pool: other players' recorded runs you can be matched against.
     const poolText = text(this, W / 2, H - 34, '', 16, '#a59fc0').setOrigin(0.5);
