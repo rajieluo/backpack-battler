@@ -14,6 +14,7 @@ import { C, H, RARITY_COLOR, RARITY_FILL, W, button, floatText, hex, text } from
 import { sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { champIcon } from '../ui/championView';
+import { SECONDARY_TAP } from '../ui/singleTouch';
 
 const CELL = 72;
 const BX = (W - BOARD_W * CELL) / 2; // board left
@@ -40,6 +41,8 @@ export class ShopScene extends Phaser.Scene {
   private selected: number | null = null;
   private selectedOffer: number | null = null;
   private dragging = false;
+  /** Rotates whatever is being dragged; set for the length of a drag. A second-finger tap calls it. */
+  private rotateDrag: (() => void) | null = null;
   private combineHint!: Phaser.GameObjects.Text;
   /** Drawn preview of the item a combine will make (shown over the shop while you aim). */
   private resultPanel: Phaser.GameObjects.Container | null = null;
@@ -62,6 +65,7 @@ export class ShopScene extends Phaser.Scene {
     this.selected = null;
     this.selectedOffer = null;
     this.resultPanel = null;
+    this.rotateDrag = null;
     // Tapping empty space (not an item, card or button) clears the selection and shows your stats again.
     this.input.on('pointerup', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.dragging || p.getDistance() > 10 || over.length) return;
@@ -70,6 +74,8 @@ export class ShopScene extends Phaser.Scene {
       this.selectedOffer = null;
       this.render();
     });
+    // A second finger tapping while you drag rotates the dragged item (Roger, Dec 1); see ui/singleTouch.ts.
+    this.input.on(SECONDARY_TAP, () => this.rotateDrag?.());
     this.render();
   }
 
@@ -407,6 +413,7 @@ export class ShopScene extends Phaser.Scene {
     v.setData('uid', uid);
     let offX = 0;
     let offY = 0;
+    let rot: Rot = 0;
     v.on('pointerup', () => {
       if (this.dragging) return;
       // tap: select, or rotate if already selected
@@ -434,15 +441,33 @@ export class ShopScene extends Phaser.Scene {
       this.children.bringToTop(this.layer);
       this.layer.bringToTop(v);
       v.setAlpha(0.9);
+      const f = find(this.run, uid);
+      if (!f) return;
+      rot = f.p.rot;
+      this.rotateDrag = () => {
+        // Redraw the item turned a quarter, centred on the finger; it lands with this rotation.
+        rot = ((rot + 1) % 4) as Rot;
+        const turned = drawItem(this, f.p.defId, rot, startCell);
+        v.removeAll(true);
+        v.add(turned.list.slice());
+        turned.destroy();
+        const { w, h } = size(f.p.defId, rot);
+        offX = (w * CELL) / 2;
+        offY = (h * CELL) / 2;
+        v.setPosition(p.x - offX, p.y - offY);
+        sfx.play('rotate');
+        this.updatePreview(uid, v, p, rot);
+      };
     });
     v.on('drag', (p: Phaser.Input.Pointer) => {
       v.setPosition(p.x - offX, p.y - offY);
-      this.updatePreview(uid, v, p);
+      this.updatePreview(uid, v, p, rot);
     });
     v.on('dragend', (p: Phaser.Input.Pointer) => {
       this.preview.clear();
       this.sellZone.setVisible(false);
-      const target = this.dropTarget(uid, v, p);
+      this.rotateDrag = null;
+      const target = this.dropTarget(uid, v, p, rot);
       this.hideCombine();
       if (target === 'sell') sfx.play(sell(this.run, uid) ? 'sell' : 'deny');
       else if (target && 'combine' in target) {
@@ -508,8 +533,9 @@ export class ShopScene extends Phaser.Scene {
   private makeCardDraggable(card: Phaser.GameObjects.Container, idx: number, defId: string) {
     this.input.setDraggable(card);
     let ghost: Phaser.GameObjects.Container | null = null;
+    let rot: Rot = 0;
     const place = (p: Phaser.Input.Pointer) => {
-      const { w, h } = size(defId, 0);
+      const { w, h } = size(defId, rot);
       ghost!.setPosition(p.x - (w * CELL) / 2, p.y - (h * CELL) / 2);
     };
     card.on('dragstart', (p: Phaser.Input.Pointer) => {
@@ -517,11 +543,20 @@ export class ShopScene extends Phaser.Scene {
       sfx.play('pickup');
       this.selectedOffer = idx;
       this.selected = null;
-      ghost = drawItem(this, defId, 0, CELL).setAlpha(0.9).setDepth(30);
+      rot = 0;
+      ghost = drawItem(this, defId, rot, CELL).setAlpha(0.9).setDepth(30);
       place(p);
       card.setAlpha(0.4);
+      this.rotateDrag = () => {
+        if (!ghost) return;
+        rot = ((rot + 1) % 4) as Rot;
+        ghost.destroy();
+        ghost = drawItem(this, defId, rot, CELL).setAlpha(0.9).setDepth(30);
+        sfx.play('rotate');
+        drag(p);
+      };
     });
-    card.on('drag', (p: Phaser.Input.Pointer) => {
+    const drag = (p: Phaser.Input.Pointer) => {
       if (!ghost) return;
       place(p);
       this.preview.clear();
@@ -533,12 +568,13 @@ export class ShopScene extends Phaser.Scene {
       }
       if (p.y >= BENCH_Y - 30 || p.y <= SHOP_BOTTOM + 20) return;
       const g = this.gridPos(ghost);
-      const q = { defId, x: g.x, y: g.y, rot: 0 as const };
+      const q = { defId, x: g.x, y: g.y, rot };
       const ok = getDef(defId).kind === 'bag' ? canPlaceBag(run().board, q) : canPlaceItem(run().board, q);
       this.preview.fillStyle(ok ? C.good : C.bad, 0.35);
       for (const [cx, cy] of cellsOf(q))
         if (cx >= 0 && cy >= 0 && cx < BOARD_W && cy < BOARD_H) this.preview.fillRoundedRect(BX + cx * CELL + 3, BY + cy * CELL + 3, CELL - 6, CELL - 6, 8);
-    });
+    };
+    card.on('drag', drag);
     const run = () => this.run;
     card.on('dragend', (p: Phaser.Input.Pointer) => {
       this.preview.clear();
@@ -546,13 +582,14 @@ export class ShopScene extends Phaser.Scene {
       const g = ghost ? this.gridPos(ghost) : { x: 0, y: 0 };
       ghost?.destroy();
       ghost = null;
+      this.rotateDrag = null;
       this.time.delayedCall(0, () => (this.dragging = false));
       if (p.y <= SHOP_BOTTOM + 20) {
         this.render();
         return;
       }
       const tgt = this.combineTargetFor(defId, p);
-      const to = tgt ? { combine: tgt.item.uid } : p.y >= BENCH_Y - 30 ? { where: 'bench' as const } : { where: 'board' as const, x: g.x, y: g.y, rot: 0 as const };
+      const to = tgt ? { combine: tgt.item.uid } : p.y >= BENCH_Y - 30 ? { where: 'bench' as const, rot } : { where: 'board' as const, x: g.x, y: g.y, rot };
       const r = buyTo(run(), idx, to);
       if (!r.ok) sfx.play('deny');
       else if (r.result) sfx.play('combine');
@@ -626,19 +663,19 @@ export class ShopScene extends Phaser.Scene {
     this.combineHint.setText(hint).setVisible(true);
   }
 
-  private dropTarget(uid: number, v: Phaser.GameObjects.Container, p: Phaser.Input.Pointer): Where | 'sell' | { combine: number } | null {
+  private dropTarget(uid: number, v: Phaser.GameObjects.Container, p: Phaser.Input.Pointer, rot: Rot): Where | 'sell' | { combine: number } | null {
     const f = find(this.run, uid);
     if (!f) return null;
     const tgt = this.combineTarget(uid, p);
     if (tgt) return { combine: tgt.item.uid };
     if (p.y < SELL_BOTTOM) return canSell(this.run, uid) ? 'sell' : null;
-    if (p.y >= BENCH_Y - 30 && p.y <= BENCH_Y + SLOT + 20) return canMove(this.run, uid, { where: 'bench' }) ? { where: 'bench' } : null;
+    if (p.y >= BENCH_Y - 30 && p.y <= BENCH_Y + SLOT + 20) return canMove(this.run, uid, { where: 'bench', rot }) ? { where: 'bench', rot } : null;
     const g = this.gridPos(v);
-    const to: Where = { where: 'board', x: g.x, y: g.y, rot: f.p.rot };
+    const to: Where = { where: 'board', x: g.x, y: g.y, rot };
     return canMove(this.run, uid, to) ? to : null;
   }
 
-  private updatePreview(uid: number, v: Phaser.GameObjects.Container, p: Phaser.Input.Pointer) {
+  private updatePreview(uid: number, v: Phaser.GameObjects.Container, p: Phaser.Input.Pointer, rot: Rot) {
     this.preview.clear();
     this.hideCombine();
     const f = find(this.run, uid);
@@ -658,9 +695,9 @@ export class ShopScene extends Phaser.Scene {
     }
     if (p.y >= BENCH_Y - 30) return;
     const g = this.gridPos(v);
-    const ok = canMove(this.run, uid, { where: 'board', x: g.x, y: g.y, rot: f.p.rot });
+    const ok = canMove(this.run, uid, { where: 'board', x: g.x, y: g.y, rot });
     this.preview.fillStyle(ok ? C.good : C.bad, 0.35);
-    for (const [cx, cy] of cellsOf({ defId: f.p.defId, x: g.x, y: g.y, rot: f.p.rot }))
+    for (const [cx, cy] of cellsOf({ defId: f.p.defId, x: g.x, y: g.y, rot }))
       if (cx >= 0 && cy >= 0 && cx < BOARD_W && cy < BOARD_H) this.preview.fillRoundedRect(BX + cx * CELL + 3, BY + cy * CELL + 3, CELL - 6, CELL - 6, 8);
   }
 
