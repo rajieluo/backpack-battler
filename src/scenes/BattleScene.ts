@@ -62,6 +62,7 @@ export class BattleScene extends Phaser.Scene {
   private projG!: Phaser.GameObjects.Graphics;
   /** Stonewall boulders (Pebble), drawn from the snapshots under the balls. */
   private rockG!: Phaser.GameObjects.Graphics;
+  private galaxyStarR?: number;
   /** Orbiting weapons (Brakka's sword, Pebble's boulder), drawn just under the balls. */
   private wpnG!: Phaser.GameObjects.Graphics;
   /** Last snapshot checked for wall and ball-to-ball bounces (sound only). */
@@ -299,6 +300,42 @@ export class BattleScene extends Phaser.Scene {
     this.clock.setText(`${s.t.toFixed(1)}s`);
     this.drawProjectiles();
     this.drawRocks();
+    this.drawTraps();
+  }
+
+  /** Farsight Arbalest snare traps: a toothed ring in the owner's colour. */
+  private drawTraps() {
+    const snaps = session.battle!.result.snapshots;
+    const i = Math.min(snaps.length - 1, Math.floor(this.elapsed / TICK + 1e-6));
+    const g = this.rockG;
+    for (const [x, y, r, side] of snaps[i].traps ?? []) {
+      const p = this.screen([x, y]);
+      const R = r * AS;
+      g.fillStyle(0x000000, 0.25).fillCircle(p.x, p.y + 3, R);
+      g.lineStyle(6, 0x6b7280, 1).strokeCircle(p.x, p.y, R * 0.8);
+      g.lineStyle(3, SIDE_COLOR[side as Side], 0.9).strokeCircle(p.x, p.y, R);
+      g.fillStyle(0xd1d5db, 1);
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const cx = p.x + Math.cos(a) * R * 0.8, cy = p.y + Math.sin(a) * R * 0.8;
+        g.fillTriangle(cx + Math.cos(a + 1.6) * 5, cy + Math.sin(a + 1.6) * 5, cx - Math.cos(a + 1.6) * 5, cy - Math.sin(a + 1.6) * 5, p.x + Math.cos(a) * R * 0.45, p.y + Math.sin(a) * R * 0.45);
+      }
+    }
+    // Starcaller's Galaxy: spinning 5-point stars (Roger), each with a glow in the owner's colour; they turn as they orbit.
+    const R = (this.galaxyStarR ??= Math.max(0, ...Object.values(ITEM_BY_ID).map((d) => d.starTrap?.starR ?? 0))) * AS * 1.25;
+    for (const [x, y, side] of snaps[i].stars ?? []) {
+      const p = this.screen([x, y]);
+      const turn = snaps[i].t * 4 + x * 0.01;
+      const pts: Phaser.Math.Vector2[] = [];
+      for (let k = 0; k < 10; k++) {
+        const a = turn - Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? R * 0.45 : R;
+        pts.push(new Phaser.Math.Vector2(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr));
+      }
+      g.fillStyle(SIDE_COLOR[side as Side], 0.3).fillCircle(p.x, p.y, R + 4);
+      g.fillStyle(0xfde047, 1).fillPoints(pts, true);
+      g.lineStyle(2, 0x92400e, 1).strokePoints(pts, true, true);
+      g.fillStyle(0xfffbeb, 1).fillCircle(p.x, p.y, R * 0.22);
+    }
   }
 
   /** Stonewall boulders: a lumpy stone with a ring in the owner's colour; cracks show as it takes hits. */
@@ -625,6 +662,32 @@ export class BattleScene extends Phaser.Scene {
           this.rubble(p.x, p.y, 14, 70);
           floatText(this, p.x, p.y - 30, 'Crumbled', '#d6c3a5', 18);
         } else this.rubble(p.x, p.y, 6, 30);
+        break;
+      }
+      case 'trap': {
+        const p = this.screen([e.x, e.y]);
+        floatText(this, p.x, p.y - 30, 'Trap set', '#d1d5db', 16);
+        break;
+      }
+      case 'trapGone':
+        break;
+      case 'snare': {
+        sfx.play('stun');
+        const p = this.ballPos((1 - e.side) as Side);
+        this.wave((1 - e.side) as Side, this.rad((1 - e.side) as Side) * AS + 16, 0x9ca3af, false);
+        floatText(this, p.x, p.y + 56, 'Snared!', '#e5e7eb', 22);
+        break;
+      }
+      case 'berserk': {
+        if (e.amp <= 0) break;
+        const p = this.ballPos(e.side);
+        this.wave(e.side, this.rad(e.side) * AS + 40, 0xdc2626, true);
+        floatText(this, p.x, p.y + 60, `BERSERK +${Math.round(e.amp * 100)}% dmg`, '#f87171', 24);
+        break;
+      }
+      case 'reset': {
+        const p = this.ballPos(e.side);
+        floatText(this, p.x, p.y + 56, `${this.champs[e.side].skills[e.slot].name} ready!`, '#c4b5fd', 18);
         break;
       }
       case 'knock': {

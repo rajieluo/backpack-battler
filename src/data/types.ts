@@ -87,8 +87,21 @@ export interface ItemDef {
   growthHp?: number;
   /** At this time (s), adjacent Armor items give 25% of their armor and MR again. */
   rallyAt?: number;
-  /** Every `cooldown` s: gain `armor` armor, then shield equal to `pct` of your armor. */
-  stoneShield?: { cooldown: number; pct: number; armor?: number };
+  /**
+   * Legendary (Lyra): the bolt ultimate (Starfall) starts each battle with `startCharge` of its charge, and instead of launching
+   * its bolts lays a trap where the caster stands: `stars` balls (radius starR) spin around it at distance `ring`, `revs` turns per s,
+   * for `duration` s. Each hits the enemy once on touch, for the ultimate's bolt damage.
+   */
+  starTrap?: { stars: number; ring: number; starR: number; revs: number; duration: number; startCharge: number };
+  /** Legendary (Brakka): each taunt ultimate, lose `share` of your armor and MR for `duration` s; all your damage is +ampPer per point lost meanwhile. */
+  berserk?: { share: number; ampPer: number; duration: number };
+  /** Legendary (Pebble): the Growth ultimate also drops this many boulders (the Stonewall skill's) around the caster, on top of its usual limit. */
+  ultRocks?: number;
+  /** Legendary (Wren): a dash skill leaves a trap where the caster stood; the enemy touching it can't move for `root` s,
+   * and the caster's next basic attack that lands deals `nextAuto` more damage. Lasts `duration` s. */
+  snareTrap?: { radius: number; root: number; duration: number; nextAuto: number };
+  /** Legendary (Kesh): the ultimate resets this skill slot's cooldown and makes it the next skill. */
+  ultResetSkill?: 0 | 1;
   /** Each basic attack also fires a second arrow for this share of its damage (no further on-hit effects). */
   splitShot?: number;
   /** Every `every`-th basic attack that lands deals base + ad × AD bonus physical damage. */
