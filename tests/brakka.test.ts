@@ -5,6 +5,7 @@ import { BRAKKA } from '../src/data';
 
 const brakka = (seed: number, round = 5) => ({ name: 'b', championId: 'brakka', round, board: botBoard(round, seed, 1, 'brakka').board });
 const lyra = (seed: number, round = 5) => ({ name: 'l', championId: 'lyra', round, board: botBoard(round, seed, 1, 'lyra').board });
+const pebble = (seed: number, round = 5) => ({ name: 'p', championId: 'pebble', round, board: botBoard(round, seed, 1, 'pebble').board });
 const ult = BRAKKA.ult;
 if (ult.kind !== 'taunt') throw new Error('Brakka ult should be a taunt');
 
@@ -125,9 +126,10 @@ describe('Brakka: spinning weapon basic attack', () => {
 describe('Brakka: Ironclad Challenge charge lockout', () => {
   it('gains no ult charge while Ironclad Challenge is active', () => {
     let pairs = 0;
-    for (let s = 0; s < 12; s++) {
-      for (const round of [8, 14]) {
-        const r = simulate(brakka(s, round), lyra(s + 40, round), s);
+    // Long fights (vs Pebble) give Brakka room for several ultimates.
+    for (let s = 0; s < 10; s++) {
+      for (const round of [3, 8]) {
+        const r = simulate(brakka(s, round), pebble(s + 40, round), s);
         const ults = r.events.filter((e) => e.kind === 'ult' && e.side === 0).map((e) => e.t);
         for (let i = 1; i < ults.length; i++) {
           // Charging only restarts once the 4s window ends, so two casts are always more than 4s apart.
@@ -136,7 +138,7 @@ describe('Brakka: Ironclad Challenge charge lockout', () => {
         }
       }
     }
-    expect(pairs).toBeGreaterThan(2);
+    expect(pairs).toBeGreaterThan(5);
   });
 });
 
