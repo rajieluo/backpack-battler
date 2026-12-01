@@ -16,8 +16,15 @@ export const MAX_ATTACKS_PER_SEC = 2.5;
 export const HP_ON_HIT_CD = 1;
 /** Most extra physical damage giant slayer can give. */
 export const GIANT_SLAYER_CAP = 0.5;
-/** League-style haste: cooldown multiplier for a haste value. 25 haste = 0.8x, 100 haste = 0.5x. */
-export const hasteMult = (haste: number) => 100 / (100 + Math.max(0, haste));
+/** Haste above this counts half, so stacking lots of haste gives less and less. */
+export const HASTE_SOFT_CAP = 40;
+/** Haste after the soft cap: full value up to HASTE_SOFT_CAP, half value beyond it. */
+export const effectiveHaste = (haste: number) => {
+  const h = Math.max(0, haste);
+  return h <= HASTE_SOFT_CAP ? h : HASTE_SOFT_CAP + (h - HASTE_SOFT_CAP) / 2;
+};
+/** League-style haste with a soft cap: cooldown multiplier for a haste value. 25 haste = 0.8x, 40 = 0.71x, 100 haste = 0.59x. */
+export const hasteMult = (haste: number) => 100 / (100 + effectiveHaste(haste));
 
 export interface FighterInput {
   name: string;
