@@ -6,6 +6,7 @@ import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './
 import { POOL_SIZE, ghosts, newRunId, type GhostRun } from './ghosts';
 import { damageProfile, type DamageProfile } from '../sim/damageProfile';
 import { TUTORIAL_CHAMPION, TUTORIAL_GOLD, TUTORIAL_SEED, TUTORIAL_TARGET, tutorialBoard, tutorialEnemy, tutorialShop, type TutorialState } from './tutorial';
+import { matchLog } from './matchLog';
 
 export const WINS_TO_WIN = 10;
 export const START_LIVES = 5;
@@ -460,7 +461,7 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   // Record the board this player fought with, so later players at this round can fight it.
   // Test runs (Legendary from round 1) stay out of the pool so they never face real players.
   // Tutorial runs too: scripted, so they'd only pollute the pool.
-  if (!run.test && !run.tutorial) ghosts.record(run, run.round, setup.playerBoard, won, before);
+  if (!run.test && !run.tutorial) ghosts.record(run, run.round, setup.playerBoard, won, before, matchLog(setup));
   // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
   run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;
