@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { MenuScene } from './scenes/MenuScene';
 import { ShopScene } from './scenes/ShopScene';
 import { RecipesScene } from './scenes/RecipesScene';
+import { IndexScene } from './scenes/IndexScene';
 import { BattleScene } from './scenes/BattleScene';
 import { EndScene } from './scenes/EndScene';
 import { C, H, W } from './ui/theme';
@@ -18,7 +19,7 @@ const game = new Phaser.Game({
   backgroundColor: C.bg,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: W, height: H },
   resolution: Math.min(window.devicePixelRatio || 1, 2),
-  scene: [MenuScene, ShopScene, RecipesScene, BattleScene, EndScene],
+  scene: [MenuScene, ShopScene, RecipesScene, IndexScene, BattleScene, EndScene],
   input: { activePointers: 2 },
 } as Phaser.Types.Core.GameConfig);
 

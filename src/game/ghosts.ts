@@ -16,7 +16,7 @@ import type { RunState } from './run';
 
 export const GHOST_VERSION = 1;
 /** Stamped on every run this build records. Date-based, so builds compare as strings. */
-export const GAME_BUILD = '2026-11-30.2';
+export const GAME_BUILD = '2026-12-01.1';
 /**
  * Runs recorded by older builds are ignored (never loaded as opponents). Bump this to GAME_BUILD
  * when items change so much that old boards no longer make sense, e.g. when basic components

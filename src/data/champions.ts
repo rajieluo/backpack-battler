@@ -8,7 +8,7 @@ export const BRAKKA: ChampionDef = {
   baseHp: 105,
   hpPerRound: 5,
   baseAd: 5,
-  attackSpeed: 0.6,
+  attackSpeed: 0.9,
   body: { radius: 40, speed: 260, attackRange: 130, chase: 0 },
   icon: '🛡️',
   passive: 'Armor items give 20% more armor and magic resist. Basic attack: a long sword spins around Brakka and hits the enemy each time it sweeps over them. Attack speed makes it spin faster.',
@@ -44,7 +44,7 @@ export const BRAKKA: ChampionDef = {
     taunt: 1.5, shieldMaxHp: 0.04, thorns: { base: 3, armor: 0.03, duration: 4 },
   },
   starter: ['iron_plate', 'wooden_sword'],
-  auto: { orbit: { length: 130, revs: 0.9 } },
+  auto: { orbit: { length: 130 } },
 };
 
 export const LYRA: ChampionDef = {
@@ -101,7 +101,7 @@ export const PEBBLE: ChampionDef = {
   baseHp: 82,
   hpPerRound: 5,
   baseAd: 5,
-  attackSpeed: 0.7,
+  attackSpeed: 1.3,
   body: { radius: 22, speed: 290, attackRange: 120, chase: 0 },
   icon: '🪨',
   passive: 'Growth: each skill cast adds 1 Growth stack, and each ultimate adds 5. The most stacks per fight starts at 4 in round 1 and rises each round, up to 15. Every stack makes Pebble 7% bigger, gives 2% more max HP (and heals it) and 3.5% more AD, and slows Pebble by 1.5%. Stacks last for the whole fight. Basic attack: a boulder on a chain swings around Pebble and hits the enemy each time it sweeps over them. Attack speed makes it spin faster, and the boulder grows with Pebble.',
@@ -135,8 +135,8 @@ export const PEBBLE: ChampionDef = {
   ],
   ult: { kind: 'grow', name: 'Landslide', icon: '⛰️', charge: 70, chargePerAuto: 6, stacks: 5, healPct: 0.1, range: 160, damage: { base: 4, maxHp: 0.05 } },
   startBag: 'rucksack',
-  starter: ['garnet_shard', 'apple'],
-  auto: { orbit: { length: 120, revs: 1.3, look: 'boulder' } },
+  starter: ['garnet_shard', 'glimmer_mote'],
+  auto: { orbit: { length: 120, look: 'boulder' } },
 };
 
 export const WREN: ChampionDef = {
@@ -144,7 +144,7 @@ export const WREN: ChampionDef = {
   name: 'Wren Halloway',
   title: 'the Far-Sight',
   role: 'Marksman',
-  baseHp: 85,
+  baseHp: 70,
   hpPerRound: 14,
   baseAd: 18,
   attackSpeed: 0.6,
