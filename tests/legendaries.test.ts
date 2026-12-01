@@ -97,6 +97,8 @@ describe('Legendary items: one per champion', () => {
       const ult = r.events.find((e) => e.kind === 'ult' && e.side === 0);
       if (!ult) continue;
       const drops = r.events.filter((e) => e.kind === 'rock' && e.side === 0 && Math.abs(e.t - ult.t) < 1e-6);
+      // A Stonewall cast on the same tick drops its own boulder first; leave it out.
+      if (r.events.some((e) => e.kind === 'cast' && e.side === 0 && e.skill === 'Stonewall' && Math.abs(e.t - ult.t) < 1e-6)) drops.shift();
       expect(drops).toHaveLength(3);
       // scattered at random open spots: never on top of either champion (Roger: they boxed Pebble in)
       const at = r.snapshots.find((q) => q.t >= ult.t - 1e-9)!;

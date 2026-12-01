@@ -430,6 +430,21 @@ const GALAXY_INNER = 0.45;
 
 const round1 = (n: number) => Math.round(n * 100) / 100;
 
+/** Half-width of the banned starting heading zones (Roger: 15°). */
+export const START_BAN = (15 * Math.PI) / 180;
+
+/**
+ * Starting heading in radians (screen axes, y down) from one roll `u` in [0, 1), uniform over the allowed angles.
+ * Melee may not start within START_BAN of horizontal (left or right); ranged (projectile autos) may not start within
+ * START_BAN of vertical (up or down).
+ */
+export function startAngle(ranged: boolean, u: number): number {
+  const arc = Math.PI - 2 * START_BAN;
+  const a = u * 2 * arc;
+  const ang = a < arc ? START_BAN + a : Math.PI + START_BAN + (a - arc);
+  return ranged ? ang + Math.PI / 2 : ang;
+}
+
 /**
  * Deterministic battle: the same two boards and seed always give the same result.
  * Each champion basic-attacks on its attack speed, generates mana every second, and casts its two skills in turn
@@ -439,13 +454,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   const rng = new Rng(seed);
   const F: [FighterRt, FighterRt] = [buildFighter(a), buildFighter(b)];
   const events: BattleEvent[] = [];
-  // Start in opposite corners, heading off at a random angle.
+  // Start in opposite corners (side 0 bottom-left, side 1 top-right), heading off at a random angle, except that melee
+  // never starts within 15° of horizontal and ranged never within 15° of vertical (Roger).
   for (const side of [0, 1] as const) {
     const f = F[side];
     const r = f.radius;
     f.x = side === 0 ? r + 60 : ARENA.w - r - 60;
     f.y = side === 0 ? ARENA.h - r - 60 : r + 60;
-    const ang = rng.next() * Math.PI * 2;
+    const ang = startAngle(!!f.champ.auto?.projectile, rng.next());
     f.vx = Math.cos(ang) * f.speed;
     f.vy = Math.sin(ang) * f.speed;
   }
