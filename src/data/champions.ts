@@ -135,7 +135,7 @@ export const PEBBLE: ChampionDef = {
   ],
   ult: { kind: 'grow', name: 'Landslide', icon: '⛰️', charge: 70, chargePerAuto: 6, stacks: 5, healPct: 0.1, range: 160, damage: { base: 4, maxHp: 0.05 } },
   startBag: 'rucksack',
-  starter: ['garnet_shard', 'apple'],
+  starter: ['garnet_shard', 'glimmer_mote'],
   auto: { orbit: { length: 120, revs: 1.3, look: 'boulder' } },
 };
 
