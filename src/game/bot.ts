@@ -38,7 +38,7 @@ export function botBoard(round: number, seed: number, budgetMult = botStrength(r
 
   const pool = itemPoolFor(championId).filter((i) => RARITY_MIN_ROUND[i.rarity] <= round);
   // Mages lean on ability power, everyone else on an even split.
-  const apBias = CHAMPIONS[championId].apMult ? 0.4 : 0.18;
+  const apBias = CHAMPIONS[championId].apBuild ? 0.4 : 0.18;
   // Attack damage and ability power items are favoured equally, so armor and magic resist both matter.
   // Marksmen (autoBuild) also count attack speed and crit items as their damage items.
   const phys = pool.filter((i) => (i.stats?.ad ?? 0) > 0 || (CHAMPIONS[championId].autoBuild && ((i.stats?.as ?? 0) > 0 || (i.stats?.crit ?? 0) > 0)));
