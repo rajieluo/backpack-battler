@@ -56,6 +56,8 @@ describe('Brakka: Ironclad Challenge (taunt ultimate)', () => {
         const at = (t: number) => r.snapshots[Math.round(t / TICK)];
         const a = at(stun.t + 0.1), b = at(Math.min(end - 0.05, stun.t + 0.2));
         if (!a || !b || r.duration < end + stun.duration) continue;
+        // Already pressed against Brakka (e.g. him pinned in a corner): a charge can't move her, so nothing to see.
+        if (Math.hypot(a.pos[1][0] - a.pos[0][0], a.pos[1][1] - a.pos[0][1]) <= a.size[0] + a.size[1] + 1) continue;
         const moved = Math.hypot(a.pos[1][0] - b.pos[1][0], a.pos[1][1] - b.pos[1][1]);
         expect(moved).toBeGreaterThan(5);
         // ...and Lyra casts nothing until the held stun has run its course after the taunt.
