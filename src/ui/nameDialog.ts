@@ -22,12 +22,12 @@ export function askPlayerName(opts: { first?: boolean } = {}): Promise<string | 
     title.textContent = opts.first ? 'What should opponents call you?' : 'Your player name';
     title.style.cssText = 'font-size:20px;font-weight:bold;';
     const hint = document.createElement('div');
-    hint.textContent = `Saved with your runs, so players who fight your ghost see it. Up to ${NAME_MAX} characters.`;
+    hint.textContent = `Saved with your runs, so players who fight your ghost see it. Up to ${NAME_MAX} letters, numbers and spaces.`;
     hint.style.cssText = 'font-size:14px;color:#a59fc0;line-height:1.35;';
     const input = document.createElement('input');
     input.type = 'text';
     input.value = getPlayerName();
-    input.maxLength = NAME_MAX * 2; // emoji count double in maxLength; cleanName enforces the real limit
+    input.maxLength = NAME_MAX;
     input.placeholder = 'Your name';
     input.setAttribute('autocomplete', 'nickname');
     input.enterKeyHint = 'done';
@@ -55,7 +55,7 @@ export function askPlayerName(opts: { first?: boolean } = {}): Promise<string | 
     document.body.append(back);
 
     const update = () => {
-      const n = [...cleanName(input.value)].length;
+      const n = cleanName(input.value).length;
       const problem = nameProblem(input.value);
       count.textContent = problem ?? `${n}/${NAME_MAX}`;
       count.style.color = problem ? '#f87171' : '#8f89aa';
@@ -63,7 +63,12 @@ export function askPlayerName(opts: { first?: boolean } = {}): Promise<string | 
       save.disabled = !!problem;
       save.style.opacity = problem ? '0.45' : '1';
     };
-    input.addEventListener('input', update);
+    // Drop anything but letters, numbers and spaces as it's typed or pasted.
+    input.addEventListener('input', () => {
+      const ok = input.value.replace(/[^A-Za-z0-9 ]+/g, '').replace(/ {2,}/g, ' ').replace(/^ +/, '').slice(0, NAME_MAX);
+      if (ok !== input.value) input.value = ok;
+      update();
+    });
     update();
 
     const close = (result: string | null) => {

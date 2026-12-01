@@ -6,23 +6,17 @@
 
 import { isOffensiveName } from './nameFilter';
 
-export const NAME_MAX = 16;
+export const NAME_MAX = 12;
 const KEY = 'backpack-battler:player-name';
 const ASKED_KEY = 'backpack-battler:player-name-asked';
 
 /**
- * Trims, drops control / zero-width / text-direction characters, collapses whitespace and caps the
- * length at NAME_MAX characters (counted as code points, so emoji aren't cut in half).
- * Returns '' when nothing usable is left.
+ * Names are letters, numbers and spaces only (Roger, Dec 1): anything else is dropped, spaces are
+ * collapsed and trimmed, and the result is capped at NAME_MAX characters. Returns '' when nothing is left.
  */
 export function cleanName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  const s = raw
-    .normalize('NFC')
-    .replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, '')
-    .replace(/\s+/gu, ' ')
-    .trim();
-  return [...s].slice(0, NAME_MAX).join('').trim();
+  return raw.replace(/[^A-Za-z0-9 ]+/g, '').replace(/ +/g, ' ').trim().slice(0, NAME_MAX).trim();
 }
 
 /** A cleaned name that is fine to show other players, or '' (offensive or empty). */

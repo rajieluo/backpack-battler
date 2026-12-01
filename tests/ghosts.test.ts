@@ -151,14 +151,17 @@ describe('player names on ghosts', () => {
     const pool = new GhostPool();
     expect(pool.nameOf(ghostOf(run, 1))).toBe('A player');
     expect(pool.nameOf(ghostOf(run, 1, { playerName: '   ' }))).toBe('A player');
-    expect(pool.nameOf(ghostOf(run, 1, { playerName: 'a‮b\nc' + 'x'.repeat(40) }))).toBe('abc' + 'x'.repeat(13));
+    expect(pool.nameOf(ghostOf(run, 1, { playerName: 'a‮b\nc' + 'x'.repeat(40) }))).toBe('abc' + 'x'.repeat(9));
   });
 });
 
 describe('cleanName', () => {
-  it('trims, collapses spaces, caps length without splitting emoji', () => {
+  it('keeps letters, numbers and spaces only, trims, collapses spaces, caps at 12', () => {
+    expect(NAME_MAX).toBe(12);
     expect(cleanName('  Big   Rog  ')).toBe('Big Rog');
-    expect([...cleanName('🐉'.repeat(30))].length).toBe(NAME_MAX);
+    expect(cleanName('R0g-er_🐉!é')).toBe('R0ger');
+    expect(cleanName('Roger the Bold One')).toBe('Roger the Bo');
+    expect(cleanName('🐉🐉')).toBe('');
     expect(cleanName(undefined)).toBe('');
     expect(cleanName('​')).toBe('');
   });
