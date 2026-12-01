@@ -651,21 +651,34 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     events.push({ t, kind: 'rockGone', side: k.side, id: k.id, x: Math.round(k.x), y: Math.round(k.y), broke });
   };
   /** Stonewall: drop a boulder just in front of the caster, toward the enemy. */
-  const dropRock = (side: Side, sk: SkillDef, t: number, turn = 0) => {
+  const dropRock = (side: Side, sk: SkillDef, t: number, scatter = false) => {
     const rk = sk.rock!;
     const f = F[side], foe = F[1 - side];
     const r = rk.radius * (1 + rk.growthSize * f.growth);
     let dx = foe.x - f.x, dy = foe.y - f.y;
     const d = Math.hypot(dx, dy) || 1;
     dx /= d; dy /= d;
-    // Turned `turn` radians away from the enemy's direction (Worldspine Core drops a ring of them).
-    if (turn) [dx, dy] = [dx * Math.cos(turn) - dy * Math.sin(turn), dx * Math.sin(turn) + dy * Math.cos(turn)];
     const off = f.radius + r + 6;
     // Always leave a lane wide enough for either ball between the boulder and every wall, so nobody gets wedged
     // in behind it (a ball under the boulder is pushed out into open space).
-    const lane = 2 * Math.max(F[0].radius, F[1].radius) * 1.3 + 8;
-    const x = Math.min(ARENA.w - r - lane, Math.max(r + lane, f.x + dx * off));
-    const y = Math.min(ARENA.h - r - lane, Math.max(r + lane, f.y + dy * off));
+    const ball = Math.max(F[0].radius, F[1].radius);
+    const lane = 2 * ball * 1.3 + 8;
+    let x = Math.min(ARENA.w - r - lane, Math.max(r + lane, f.x + dx * off));
+    let y = Math.min(ARENA.h - r - lane, Math.max(r + lane, f.y + dy * off));
+    // Worldspine Core (Roger): the ultimate's boulders land at random open spots, clear of both champions and of
+    // other boulders by a ball's width, so nobody gets boxed in. No open spot found: no boulder.
+    if (scatter) {
+      let found = false;
+      for (let tries = 0; tries < 80 && !found; tries++) {
+        // Anywhere in the arena; a boulder too close to a wall for a ball to slip past is pushed flush against it.
+        const snap = (v: number, max: number) => (v - r < 2 * ball + 4 ? r : max - v - r < 2 * ball + 4 ? max - r : v);
+        const cx = snap(r + rng.next() * (ARENA.w - 2 * r), ARENA.w), cy = snap(r + rng.next() * (ARENA.h - 2 * r), ARENA.h);
+        const clearOfBalls = F.every((b) => Math.hypot(b.x - cx, b.y - cy) >= b.radius + r + ball * 1.2);
+        const clearOfRocks = rocks.every((k) => Math.hypot(k.x - cx, k.y - cy) >= k.r + r + 2 * ball + 4);
+        if (clearOfBalls && clearOfRocks) { x = cx; y = cy; found = true; }
+      }
+      if (!found) return false;
+    }
     // Worldspine Core raises the limit by the boulders its ultimate drops.
     const mine = rocks.filter((k) => k.side === side);
     for (let n = mine.length; n >= rk.max + f.ultRocks; n--) removeRock(mine[mine.length - n], t, true);
@@ -1176,9 +1189,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           grow(side, ult.stacks, t, ult.extraSize ?? 0);
           const healed = heal(f, f.maxHp * ult.healPct);
           events.push({ t, kind: 'ult', side, amount: Math.round(healed) });
-          // Worldspine Core: a ring of boulders around Pebble, one toward the enemy.
+          // Worldspine Core: boulders at random open spots.
           const rockSkill = f.champ.skills.find((k) => k.rock);
-          if (rockSkill) for (let n = 0; n < f.ultRocks; n++) dropRock(side, rockSkill, t, (n * 2 * Math.PI) / f.ultRocks);
+          if (rockSkill) for (let n = 0; n < f.ultRocks; n++) dropRock(side, rockSkill, t, true);
           if (g <= ult.range) {
             const crit = ultCrit(f);
             const dmg = Math.round((ult.damage.base + ult.damage.maxHp * f.maxHp) * (crit ? f.critMult : 1));

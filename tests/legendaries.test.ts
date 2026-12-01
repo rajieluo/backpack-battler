@@ -84,7 +84,7 @@ describe('Legendary items: one per champion', () => {
     expect(hits).toBeLessThanOrEqual(ults * 10);
   });
 
-  it('Worldspine Core: Landslide drops 3 extra boulders that sit on top of Stonewall\'s limit', () => {
+  it('Worldspine Core: Landslide drops 3 extra boulders at random open spots, on top of Stonewall\'s limit', () => {
     let most = 0;
     for (let seed = 1; seed <= 8; seed++) {
       const r = simulate(fighter('pebble', ['worldspine_core']), fighter('lyra'), seed);
@@ -92,6 +92,12 @@ describe('Legendary items: one per champion', () => {
       if (!ult) continue;
       const drops = r.events.filter((e) => e.kind === 'rock' && e.side === 0 && Math.abs(e.t - ult.t) < 1e-6);
       expect(drops).toHaveLength(3);
+      // scattered at random open spots: never on top of either champion (Roger: they boxed Pebble in)
+      const at = r.snapshots.find((q) => q.t >= ult.t - 1e-9)!;
+      for (const d of drops) {
+        if (d.kind !== 'rock') continue;
+        for (const sd of [0, 1] as const) expect(Math.hypot(at.pos[sd][0] - d.x, at.pos[sd][1] - d.y)).toBeGreaterThan(at.size[sd] + d.r);
+      }
       for (const s of r.snapshots) most = Math.max(most, (s.rocks ?? []).filter((k) => k[3] === 0).length);
     }
     expect(most).toBeGreaterThan(2);
