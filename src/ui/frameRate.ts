@@ -57,8 +57,11 @@ export function wakeRendering() {
   lastActivity = performance.now();
   const loop = game?.loop;
   if (!loop || loop.running) return;
-  // Without this the first step after waking would see the whole sleep as one huge delta.
-  loop.resetDelta();
+  // Start timing from now, so the first step after waking doesn't see the whole sleep as one huge delta.
+  // (Not loop.resetDelta(): that also starts Phaser's 120-frame "panic" cool-down, which clamps every delta
+  // and made fights started right after a wake play back in slow motion.)
+  loop.lastTime = performance.now();
+  loop.delta = 0;
   loop.wake();
 }
 
