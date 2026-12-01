@@ -71,7 +71,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'leech_blade', name: 'Leech Blade', rarity: 'Rare', w: 2, h: 3, tags: ['Weapon'], icon: '🩸',
     desc: '+13 attack damage. +11% lifesteal (heals only from basic attacks).', stats: { ad: 13, lifesteal: 0.11 } },
   { kind: 'item', id: 'hunters_recurve', name: "Hunter's Recurve", rarity: 'Rare', w: 2, h: 3, tags: ['Weapon'], icon: '🏹',
-    desc: '+5 attack damage. +45% attack speed.', stats: { ad: 5, as: 0.45 } },
+    desc: '+5 attack damage. +30% attack speed.', stats: { ad: 5, as: 0.3 } },
   { kind: 'item', id: 'chain_hauberk', name: 'Chain Hauberk', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '⛓️',
     desc: '+42 armor.', stats: { armor: 42 } },
   // Finished 2x4 items
@@ -82,7 +82,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'angels_bargain', name: "Angel's Bargain", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Armor'], icon: '👼', price: 12,
     desc: '+12 attack damage. +15 armor. Once per battle, when you would die, revive with 30% HP. Unique: only one revive per battle.', stats: { ad: 12, armor: 15 }, revive: { hpPct: 0.3 } },
   { kind: 'item', id: 'galeshot_longbow', name: 'Galeshot Longbow', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🎯', price: 12,
-    desc: '+20 attack damage, +35% attack speed. Each basic attack: +5% attack speed (max 10). Unique: the attack speed ramp doesn\'t stack.', stats: { ad: 20, as: 0.35 }, rampAs: { perAttack: 0.05, max: 10 } },
+    desc: '+20 attack damage, +40% attack speed. Each basic attack: +5% attack speed (max 10). Unique: the attack speed ramp doesn\'t stack.', stats: { ad: 20, as: 0.4 }, rampAs: { perAttack: 0.05, max: 10 } },
   { kind: 'item', id: 'wizards_overhat', name: "Wizard's Overhat", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🎩', price: 12,
     desc: '+80 ability power. All your magic damage +35%.', stats: { ap: 80 }, magicAmp: 0.35 },
   { kind: 'item', id: 'stillstone_hourglass', name: 'Stillstone Hourglass', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic', 'Armor'], icon: '⏳', price: 12,
@@ -134,9 +134,9 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'tempest_bow', name: 'Tempest Bow', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🌪️',
     desc: '+65% attack speed. +25% crit chance. Each basic attack fires a second arrow for 30% damage. Unique: only one extra arrow.', stats: { as: 0.65, crit: 0.25 }, splitShot: 0.3 },
   { kind: 'item', id: 'leviathan_slayer', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🏹',
-    desc: '+10 attack damage. +35% attack speed. Every 3rd basic attack deals 3 + 30% AD bonus physical damage. Unique: this effect doesn\'t stack.', stats: { ad: 10, as: 0.35 }, nthHit: { every: 3, base: 3, ad: 0.3 } },
+    desc: '+10 attack damage. +45% attack speed. Every 3rd basic attack deals 3 + 30% AD bonus physical damage. Unique: this effect doesn\'t stack.', stats: { ad: 10, as: 0.45 }, nthHit: { every: 3, base: 3, ad: 0.3 } },
   { kind: 'item', id: 'fallen_kings_edge', name: "Fallen King's Edge", rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '👑',
-    desc: "+6 attack damage. +25% attack speed. +10% lifesteal (heals only from basic attacks). Basic attacks deal 6% of the enemy's current HP as bonus physical damage. Your physical damage is 30% higher for every 100 max HP the enemy has above yours (up to +50%).", stats: { ad: 6, as: 0.25, lifesteal: 0.1 }, currentHpOnHit: 0.06, giantSlayer: 0.3 },
+    desc: "+6 attack damage. +40% attack speed. +10% lifesteal (heals only from basic attacks). Basic attacks deal 6% of the enemy's current HP as bonus physical damage. Your physical damage is 30% higher for every 100 max HP the enemy has above yours (up to +50%).", stats: { ad: 6, as: 0.4, lifesteal: 0.1 }, currentHpOnHit: 0.06, giantSlayer: 0.3 },
 ];
 
 export const RECIPES: { a: string; b: string; result: string }[] = [
