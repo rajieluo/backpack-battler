@@ -87,8 +87,23 @@ export interface ItemDef {
   growthHp?: number;
   /** At this time (s), adjacent Armor items give 25% of their armor and MR again. */
   rallyAt?: number;
-  /** Every `cooldown` s: gain `armor` armor, then shield equal to `pct` of your armor. */
-  stoneShield?: { cooldown: number; pct: number; armor?: number };
+  /**
+   * Legendary (Lyra): the bolt ultimate (Starfall) starts each battle with `startCharge` of its charge (0 = none), and instead of launching
+   * its bolts lays a trap where the caster stands: `stars` balls (radius starR) spin around it at distance `ring`, `revs` turns per s,
+   * for `duration` s. Each hits the enemy once on touch, for the ultimate's bolt damage.
+   */
+  starTrap?: { stars: number; ring: number; starR: number; revs: number; duration: number; startCharge: number };
+  /** Legendary (Brakka): each taunt ultimate, lose `share` of your armor and MR for `duration` s; meanwhile all your damage is +ampPer per point lost and your attack speed is at the cap. */
+  berserk?: { share: number; ampPer: number; duration: number };
+  /** Legendary (Pebble): the Growth ultimate also drops this many boulders (the Stonewall skill's) around the caster, on top of its usual limit. */
+  ultRocks?: number;
+  /** All the caster's boulders (Stonewall and ultimate) never break from projectiles (they still stop them) and hit an enemy bouncing off them for base + maxHp × caster's max HP. */
+  rockBuff?: { base: number; maxHp: number };
+  /** Legendary (Wren): the volley ultimate drops a trap where the caster stands; the enemy touching it can't move for `root` s,
+   * resets the caster's first skill (Piercing Arrow) and makes it next; that cast has unlimited range and deals `qBonus` more damage. Lasts `duration` s. */
+  snareTrap?: { radius: number; root: number; duration: number; qBonus: number };
+  /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */
+  ultResetSkill?: 0 | 1;
   /** Each basic attack also fires a second arrow for this share of its damage (no further on-hit effects). */
   splitShot?: number;
   /** Every `every`-th basic attack that lands deals base + ad × AD bonus physical damage. */

@@ -1,4 +1,4 @@
-import { BAG_BY_ID, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
+import { BAG_BY_ID, ITEMS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
@@ -41,6 +41,8 @@ export interface RunState {
   history: RoundRecord[];
   /** Id of this run in the ghost pool (async PvP). Older saves get one on load. */
   runId?: string;
+  /** Test run (`?legendary` in the URL): starts with the champion's Legendary in storage and is never recorded as a ghost. */
+  test?: boolean;
 }
 
 /** One fight of a run, kept for the run history on the end screen. Fields after `ghost` are absent in older saves. */
@@ -72,13 +74,24 @@ export interface RoundRecord {
 export type Where = { where: 'board'; x: number; y: number; rot: Rot } | { where: 'bench'; rot?: Rot };
 
 
-export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, championId = 'brakka'): RunState {
+/** The Legendary item locked to a champion, if it has one. */
+export const legendaryFor = (championId: string) => ITEMS.find((i) => i.rarity === 'Legendary' && i.champion === championId);
+
+export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, championId = 'brakka', opts: { legendary?: boolean } = {}): RunState {
   const run: RunState = {
     version: 1, seed, championId, round: 1, gold: START_GOLD, lives: START_LIVES, wins: 0,
     board: { bags: [], items: [] }, bench: [], shop: Array.from({ length: SHOP_SIZE }, () => ({ defId: null, locked: false })),
     rerolls: 0, uidCounter: 1, history: [], runId: newRunId(seed),
   };
   run.board = starterBoard(() => nextUid(run), championId);
+  // Test run (Roger): the champion's Legendary waits in storage from round 1.
+  const leg = opts.legendary ? legendaryFor(championId) : undefined;
+  if (leg) {
+    run.test = true;
+    run.bench.push({ uid: nextUid(run), defId: leg.id, rot: 0 });
+    // A free Satchel too, so the 2x3 fits next to the starting bag.
+    run.bench.push({ uid: nextUid(run), defId: 'satchel', rot: 0 });
+  }
   rollShop(run);
   return run;
 }
@@ -358,7 +371,8 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
     board: structuredClone(setup.playerBoard), enemyBoard: structuredClone(setup.enemyBoard),
   });
   // Record the board this player fought with, so later players at this round can fight it.
-  ghosts.record(run, run.round, setup.playerBoard, won, before);
+  // Test runs (Legendary from round 1) stay out of the pool so they never face real players.
+  if (!run.test) ghosts.record(run, run.round, setup.playerBoard, won, before);
   // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
   run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;

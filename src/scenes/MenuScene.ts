@@ -11,6 +11,8 @@ import { buildSummary, showBuildInfo } from '../ui/buildInfo';
 import { streakColors, winStreak } from '../game/runHistory';
 
 const PICK_KEY = 'backpack-battler:champion';
+/** Test runs (Roger): `?legendary` in the URL starts new runs with the champion's Legendary in storage (never recorded as a ghost). */
+const TEST_LEGENDARY = import.meta.env.VITE_LEGENDARY_TEST === '1' || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('legendary'));
 
 export class MenuScene extends Phaser.Scene {
   private picked = CHAMPION_LIST[0].id;
@@ -61,11 +63,13 @@ export class MenuScene extends Phaser.Scene {
       }, { size: 26, fill: 0x166534 }));
     }
     this.runButtons.push(button(this, W / 2, 0, 500, 76, 'New run', () => {
-      session.run = newRun(undefined, this.picked);
+      // Test run (Roger): open the game with ?legendary to start with your champion's Legendary in storage.
+      session.run = newRun(undefined, this.picked, { legendary: TEST_LEGENDARY });
       saveRun(session.run);
       this.scene.start('shop');
     }, { size: 30, fill: saved ? C.button : 0x166534 }));
     this.pick(this.picked);
+    if (TEST_LEGENDARY) text(this, W / 2, H - 72, '🧪 Test mode: start with your Legendary + a Satchel · not saved as a ghost', 17, '#fbbf24').setOrigin(0.5);
     // Item index: every item's shape, price, effect and recipe (top left, under the streak badge).
     button(this, 110, 120, 190, 54, '📚 Item index', () => this.scene.start('index'), { size: 20 });
 

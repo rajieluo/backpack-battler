@@ -279,13 +279,15 @@ export const ITEM_ART: Record<string, string> = {
     circ(100, 140, 17, '#8e2a4a') + path('M100 124 Q112 140 100 156 Q88 140 100 124Z', '#b93a62', NS) +
     path('M98 156 Q96 176 104 190', 'none', 'stroke="#3d6b2a" stroke-width="5"'),
 
-  heart_of_stone: // Legendary, Brakka
-    circ(100, 160, 92, 'rgba(255,170,60,0.16)', NS) +
-    path('M100 272 C28 214 8 152 20 108 C32 58 80 50 100 96 C120 50 168 58 180 108 C192 152 172 214 100 272Z', '#8f8b84') +
-    path('M44 92 C60 70 84 78 92 102', 'none', `stroke="${HI}" stroke-width="8" stroke-linecap="round"`) +
-    line('M100 100 L88 140 L108 160 L94 200 L104 236 M88 140 L62 150 M108 160 L140 150 L150 128', '#ffb347', 7, 'stroke-linecap="round" stroke-linejoin="round"') +
-    line('M100 100 L88 140 L108 160 L94 200 L104 236 M88 140 L62 150 M108 160 L140 150 L150 128', '#fff1c2', 2.5, 'stroke-linecap="round"') +
-    poly([60, 28, 76, 18, 84, 34, 68, 42], '#8f8b84') + poly([122, 22, 140, 26, 136, 42, 120, 38], '#8f8b84') + spark(100, 30, 10, '#ffd27a'),
+  berserkers_heart: // Legendary, Brakka. ['#.#','###','.#.']: a burning heart, cracked open
+    circ(150, 150, 140, 'rgba(255,80,40,0.16)', NS) +
+    path('M150 286 C60 230 8 160 14 96 C20 30 96 8 150 78 C204 8 280 30 286 96 C292 160 240 230 150 286Z', '#c0262d') +
+    path('M60 70 C76 46 104 50 116 74', 'none', `stroke="${HI}" stroke-width="10" stroke-linecap="round"`) +
+    path('M150 120 C126 150 120 176 134 200 C118 196 108 180 112 164 C96 186 100 222 150 246 C200 222 204 186 188 164 C192 180 182 196 166 200 C180 176 174 150 150 120Z', '#ffb02e') +
+    path('M150 170 C140 186 140 204 150 222 C160 204 160 186 150 170Z', '#fff1a8', NS) +
+    line('M150 78 L140 104 L156 118 M86 120 L104 150 M214 120 L196 150', '#4a0d10', 5) +
+    poly([18, 40, 40, 18, 52, 60], steelD) + poly([282, 40, 260, 18, 248, 60], steelD) +
+    spark(250, 120, 12, '#ffd27a'),
 
   spirit_mantle: // Epic, MR + HP + regen
     path('M52 18 Q100 40 148 18 L182 100 Q170 200 192 282 Q164 262 142 292 Q120 262 100 292 Q80 262 58 292 Q36 262 8 282 Q30 200 18 100Z', 'rgba(127,214,194,0.95)') +
@@ -480,6 +482,50 @@ export const ITEM_ART: Record<string, string> = {
     poly([14, 150, 70, 122, 230, 122, 286, 150, 230, 178, 70, 178], '#2c3e3a') + path('M70 122 L230 122', 'none', 'stroke="#7dffcf" stroke-width="4"') +
     circ(150, 150, 16, '#4dffb8') +
     path('M100 330 Q80 300 104 280 M196 380 Q220 350 198 324', 'none', 'stroke="#a8ffe0" stroke-width="5" stroke-linecap="round" opacity=".8"'),
+
+  // ---- Legendaries (one per champion), 7-cell shapes ----
+  starcallers_galaxy: // Legendary, Lyra. ['#..','###','.#.','.##']: a planet on its arm, star ring, stand with a foot
+    circ(150, 150, 120, 'rgba(255,200,90,0.14)', NS) +
+    rod('M60 60 L150 150', goldD, 8) +
+    ell(150, 150, 138, 34, 'none', `stroke="${O}" stroke-width="16"`) + ell(150, 150, 138, 34, 'none', `stroke="${gold}" stroke-width="8"`) +
+    ell(150, 150, 120, 22, 'none', 'stroke="#9fb6ff" stroke-width="4" stroke-dasharray="10 8"') +
+    circ(150, 150, 34, '#ffd86b') + circ(150, 150, 20, '#fff3b8', NS) +
+    circ(54, 54, 30, '#6d5bd0') + ell(54, 54, 44, 10, 'none', `stroke="${cyan}" stroke-width="5"`) + circ(44, 44, 8, HI, NS) +
+    circ(270, 150, 14, '#7fd6ff') + circ(30, 150, 11, '#ff9ad5') +
+    rect(138, 184, 24, 150, goldD, 6) + rect(132, 240, 36, 16, gold, 5) +
+    path('M110 390 Q120 336 150 330 Q228 326 280 346 Q292 370 286 390Z', '#4a3a7a') + rect(120, 372, 160, 14, gold, 5) +
+    star(236, 356, 12, '#fff6c9') + spark(250, 60, 14, '#fff6c9') + spark(100, 300, 10, '#c9d6ff'),
+
+  worldspine_core: // Legendary, Pebble. ['..#','.##','###','#..']: a jagged crag with a molten heart
+    circ(170, 210, 140, 'rgba(255,120,40,0.14)', NS) +
+    poly([6, 394, 20, 296, 40, 240, 112, 214, 126, 140, 196, 104, 214, 20, 262, 6, 294, 40, 292, 140, 296, 296, 100, 298, 96, 394], '#6f6a64') +
+    poly([214, 20, 262, 6, 294, 40, 250, 70, 236, 46], '#8e8880', NS) + poly([20, 296, 40, 240, 70, 250, 56, 300], '#8e8880', NS) +
+    poly([126, 140, 196, 104, 214, 20, 230, 110, 180, 170], 'rgba(0,0,0,0.14)', NS) +
+    circ(196, 226, 44, '#ff7a1a') + circ(196, 226, 26, '#ffd36b', NS) +
+    line('M196 182 L226 120 L252 78 M196 270 L170 298 M152 226 L96 252 L56 300 L44 372 M240 226 L284 210', '#ff9a3d', 7) +
+    line('M196 182 L226 120 L252 78 M196 270 L170 298 M152 226 L96 252 L56 300 L44 372 M240 226 L284 210', '#fff1c2', 2.5) +
+    path('M228 36 Q246 24 262 30', 'none', `stroke="${HI}" stroke-width="8" stroke-linecap="round"`) +
+    spark(270, 270, 12, '#ffd27a'),
+
+  trappers_snarebow: // Legendary, Wren. ['#.#','###','.#.','.#.']: crossbow pointing up, eagle-feather limbs
+    rod('M150 150 C110 150 50 140 40 20', '#4a5d7a', 16) + rod('M150 150 C190 150 250 140 260 20', '#4a5d7a', 16) +
+    line('M40 20 L150 200 L260 20', '#e8e2cf', 3) +
+    path('M18 40 Q30 6 60 14 Q54 38 40 60Z', '#f3ede0') + path('M282 40 Q270 6 240 14 Q246 38 260 60Z', '#f3ede0') +
+    rect(132, 110, 36, 286, wood, 8) + line('M132 260 L168 272 M132 300 L168 312 M132 340 L168 352', woodD, 4) +
+    rect(126, 150, 48, 40, steelD, 8) + circ(150, 170, 10, gold) +
+    rect(144, 112, 12, 110, '#c9b48a', 3) + poly([134, 120, 150, 104, 166, 120, 158, 124, 142, 124], steel) +
+    path('M138 196 L122 214 L138 218Z M162 196 L178 214 L162 218Z', '#e0393e') +
+    circ(150, 384, 12, gold) +
+    line('M150 100 L150 10', '#ffe14d', 4, 'stroke-dasharray="6 10" opacity=".9"'),
+
+  nightfall_kris: // Legendary, Kesh. ['#..','##.','.#.','.##','..#']: wavy blade from the moon-hilt up to the tip
+    circ(150, 250, 150, 'rgba(160,110,255,0.12)', NS) +
+    path('M40 18 C30 60 80 90 70 130 C60 170 140 180 150 230 C160 280 190 300 210 330 L226 344 L194 352 C170 320 128 300 120 240 C112 190 40 170 38 130 C36 90 16 60 40 18Z', '#3b2a5c') +
+    path('M40 18 C40 70 70 96 62 130 C56 168 128 186 136 232 C144 278 180 304 200 336', 'none', 'stroke="#b58cff" stroke-width="4" stroke-linecap="round"') +
+    poly([176, 330, 236, 318, 248, 340, 190, 360], '#2a1f40') + path('M180 334 L242 324', 'none', 'stroke="#d9c2ff" stroke-width="3"') +
+    rod('M218 352 L262 430', '#5a4630', 14) + line('M226 370 L240 362 M236 388 L250 380 M246 406 L260 398', '#8a6a46', 3) +
+    path('M286 480 A30 30 0 1 1 256 446 A22 22 0 1 0 286 480Z', '#e8dcff') +
+    star(96, 112, 7, '#e8dcff', 0.5) + star(168, 266, 6, '#e8dcff', 0.5) + spark(244, 290, 10, '#d9c2ff'),
 };
 
 /**
@@ -488,6 +534,15 @@ export const ITEM_ART: Record<string, string> = {
  */
 for (const id of ['garnet_shard', 'primer_tome', 'agility_cloak', 'glimmer_mote']) ITEM_ART[id] = g('scale(1 1.9) translate(0 2.6)', ITEM_ART[id]);
 ITEM_ART.wailing_mask = g('translate(50 0)', ITEM_ART.wailing_mask); // 1x2 drawing centred in its 2x2 Rare frame
+
+/**
+ * Legendaries became plain 2x3 rectangles (Roger, Dec 1): their art was drawn for odd shapes, so it is scaled
+ * evenly into the 200x300 box and centred.
+ */
+for (const [id, w, h] of [['berserkers_heart', 300, 300], ['starcallers_galaxy', 300, 400], ['worldspine_core', 300, 400], ['trappers_snarebow', 300, 400], ['nightfall_kris', 300, 500]] as const) {
+  const k = Math.min(200 / w, 300 / h);
+  ITEM_ART[id] = g(`translate(${(200 - w * k) / 2} ${(300 - h * k) / 2}) scale(${k})`, ITEM_ART[id]);
+}
 
 /** Bag art (atlas only; in game bags are drawn as leather slots). Same 100-units-per-cell layout. */
 export const BAG_ART: Record<string, string> = {

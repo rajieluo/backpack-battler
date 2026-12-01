@@ -37,7 +37,10 @@ describe('Lyra Vex (mage)', () => {
   });
 
   it('Starfall charges from mana spent and basic attacks landed, and launches its stars', () => {
-    const r = simulate(lyra(4, 12), brakka(5, 12), 6);
+    const me = lyra(4, 12);
+    // Starcaller's Galaxy changes Starfall into a ring of stars that only hit on contact.
+    me.board.items = me.board.items.filter((p) => p.defId !== 'starcallers_galaxy');
+    const r = simulate(me, brakka(5, 12), 6);
     const ults = r.events.filter((e) => e.kind === 'ult' && e.side === 0);
     const spent = r.events.reduce((s, e) => s + (e.kind === 'cast' && e.side === 0 ? LYRA.skills[e.slot].cost : 0), 0);
     const autos = r.events.filter((e) => e.kind === 'hit' && e.side === 0 && !e.skill).length;

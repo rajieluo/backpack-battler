@@ -60,6 +60,15 @@ export type BattleEvent =
   | { t: number; kind: 'rockBlock'; side: Side; id: number; x: number; y: number; left: number }
   /** `side`'s boulder `id` is gone: crumbled from hits (`broke`) or its time ran out. */
   | { t: number; kind: 'rockGone'; side: Side; id: number; x: number; y: number; broke: boolean }
+  /** Trapper's Snarebow: `side` laid snare trap `id` at x, y (radius r); it went off (`sprung`) or ran out. */
+  | { t: number; kind: 'trap'; side: Side; id: number; x: number; y: number; r: number }
+  | { t: number; kind: 'trapGone'; side: Side; id: number; sprung: boolean }
+  /** `side`'s trap snared the enemy for `duration` s. */
+  | { t: number; kind: 'snare'; side: Side; duration: number }
+  /** Berserker's Heart: `side` went Berserk (+amp damage, 0 = it ended). */
+  | { t: number; kind: 'berserk'; side: Side; amp: number; duration: number }
+  /** Nightfall Kris: `side`'s ultimate reset skill `slot`. */
+  | { t: number; kind: 'reset'; side: Side; slot: 0 | 1 }
   | { t: number; kind: 'fatigue'; amount: number };
 
 export interface Snapshot {
@@ -78,9 +87,13 @@ export interface Snapshot {
   /** Body radius per side (changes when a champion grows). */
   size: [number, number];
   /** Projectiles in flight: x, y, owner side, kind (0 basic attack, 1 skill, 2 ultimate). */
-  proj: [number, number, Side, 0 | 1 | 2][];
+  proj: [number, number, Side, 0 | 1 | 2 | 3][];
   /** Boulders on the field (Stonewall): x, y, radius, owner side, hits left before it crumbles. */
   rocks?: [number, number, number, Side, number][];
+  /** Snare traps (Trapper's Snarebow): x, y, radius, owner. */
+  traps?: [number, number, number, Side][];
+  /** Spinning Galaxy stars (Starcaller's Galaxy): x, y, owner. */
+  stars?: [number, number, Side][];
   /** Orbiting weapon angle per side in radians, ever increasing (null for champions without one). */
   wpn?: [number | null, number | null];
 }
@@ -236,6 +249,27 @@ interface FighterRt extends FighterStats {
   /** Last time the current-HP on-hit bonus applied (it has a short cooldown so fast attackers don't multiply it). */
   hpOnHitAt: number;
   giantSlayer: number;
+  /** Legendaries (Unique, strongest copy applies). Starcaller's Galaxy: the ultimate lays a ring of spinning stars. */
+  starTrap: { stars: number; ring: number; starR: number; revs: number; duration: number; startCharge: number } | null;
+  /** Berserker's Heart: the Berserk effect, how much armor/MR it took away, its damage bonus and when it ends. */
+  berserk: { share: number; ampPer: number; duration: number } | null;
+  berserkLost: [number, number];
+  berserkAmp: number;
+  berserkUntil: number;
+  /** Worldspine Core: boulders the ultimate drops. */
+  ultRocks: number;
+  rockBuff: { base: number; maxHp: number } | null;
+  /** Trapper's Snarebow: trap left by a dash skill. */
+  snareTrap: { radius: number; root: number; duration: number; qBonus: number } | null;
+  /** A trap went off: the next basic attack that lands deals this much more damage. */
+  /** Trapper's Snarebow: the next first-skill cast is empowered (unlimited range, bonus damage). */
+  snareQ: boolean;
+  /** Can't move (snared) until this time; can still attack and cast. */
+  rootUntil: number;
+  /** Nightfall Kris: the ultimate resets both skills; this slot is cast next. */
+  ultResetSkill: 0 | 1 | null;
+  /** Nightfall Kris: the next cast of this skill slot costs no mana. */
+  freeSkill: 0 | 1 | null;
 }
 
 /** Champion stats for a board, before the fight starts. Also used by the shop to show totals. */
@@ -294,7 +328,6 @@ function buildFighter(f: FighterInput): FighterRt {
     st.haste += s.haste ?? 0;
     if (it.def.critMult) st.critMult = Math.max(st.critMult, it.def.critMult);
     if (it.def.skillCrit) st.skillCrit = true;
-    it.cd = it.def.stoneShield?.cooldown ?? 0;
   }
   st.ap = Math.round(st.ap);
   // League-style caps: crit chance tops out at 100%.
@@ -362,7 +395,8 @@ function buildFighter(f: FighterInput): FighterRt {
     knockDur: 1,
     ultBoltsLeft: 0,
     nextUltBolt: 0,
-    ultCharge: 0,
+    // Starcaller's Galaxy: the ultimate starts part charged.
+    ultCharge: champ.ult.charge * Math.max(0, ...items.map((i) => i.def.starTrap?.startCharge ?? 0)),
     items,
     autosFired: 0,
     autosLanded: 0,
@@ -375,8 +409,24 @@ function buildFighter(f: FighterInput): FighterRt {
     crushingAt: -Infinity,
     hpOnHitAt: -Infinity,
     giantSlayer: Math.max(0, ...items.map((i) => i.def.giantSlayer ?? 0)),
+    // Legendaries are Unique: the strongest copy applies.
+    starTrap: items.map((i) => i.def.starTrap).find((x) => !!x) ?? null,
+    berserk: items.map((i) => i.def.berserk).filter((b) => !!b).sort((a, b) => b!.ampPer - a!.ampPer)[0] ?? null,
+    berserkLost: [0, 0],
+    berserkAmp: 0,
+    berserkUntil: -1,
+    ultRocks: Math.max(0, ...items.map((i) => i.def.ultRocks ?? 0)),
+    rockBuff: items.map((i) => i.def.rockBuff).find((b) => !!b) ?? null,
+    snareTrap: items.map((i) => i.def.snareTrap).filter((b) => !!b).sort((a, b) => b!.root - a!.root)[0] ?? null,
+    rootUntil: -1,
+    snareQ: false,
+    ultResetSkill: items.find((i) => i.def.ultResetSkill !== undefined)?.def.ultResetSkill ?? null,
+    freeSkill: null,
   };
 }
+
+/** Starcaller's Galaxy: inner corners of the star sit at this share of the outer points' distance. */
+const GALAXY_INNER = 0.45;
 
 const round1 = (n: number) => Math.round(n * 100) / 100;
 
@@ -402,9 +452,84 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   const gap = () => Math.hypot(F[0].x - F[1].x, F[0].y - F[1].y) - F[0].radius - F[1].radius;
 
   /** Stonewall boulders: static obstacles. Champions bounce off them; they stop the other side's projectiles. */
-  interface Rock { id: number; side: Side; x: number; y: number; r: number; until: number; hits: number }
+  /** `sturdy` boulders (Worldspine Core) never break from projectiles; `bounce` overrides the skill's bounce damage. */
+  interface Rock { id: number; side: Side; x: number; y: number; r: number; until: number; hits: number; sturdy?: boolean; bounce?: { base: number; maxHp: number } }
   let rocks: Rock[] = [];
   let rockIds = 0;
+  /** Trapper's Snarebow traps: the enemy touching one is snared (can't move) and the trap is used up. */
+  interface Trap { id: number; side: Side; x: number; y: number; r: number; until: number }
+  let traps: Trap[] = [];
+  let trapIds = 0;
+  /** Trapper's Snarebow: Volley drops a snare trap where Wren stands (Roger). */
+  const dropTrap = (side: Side, t: number) => {
+    const f = F[side];
+    if (!f.snareTrap) return;
+    const k: Trap = { id: trapIds++, side, x: f.x, y: f.y, r: f.snareTrap.radius, until: t + f.snareTrap.duration };
+    traps.push(k);
+    events.push({ t, kind: 'trap', side, id: k.id, x: Math.round(k.x), y: Math.round(k.y), r: k.r });
+  };
+  const checkTraps = (t: number) => {
+    for (const k of [...traps]) {
+      if (t >= k.until - 1e-9) {
+        traps = traps.filter((q) => q !== k);
+        events.push({ t, kind: 'trapGone', side: k.side, id: k.id, sprung: false });
+        continue;
+      }
+      const foe = F[1 - k.side];
+      if (foe.hp <= 0 || t <= foe.stasisUntil) continue;
+      if (Math.hypot(foe.x - k.x, foe.y - k.y) > foe.radius + k.r) continue;
+      const root = F[k.side].snareTrap?.root ?? 0;
+      // Snaring resets Piercing Arrow and lines it up next, empowered (Roger).
+      const own = F[k.side];
+      own.skillCd[0] = 0;
+      own.nextSkill = 0;
+      own.snareQ = true;
+      own.freeSkill = 0; // and costs no mana, so it is never stuck waiting
+      events.push({ t, kind: 'reset', side: k.side, slot: 0 });
+      foe.rootUntil = Math.max(foe.rootUntil, t + root);
+      foe.vx *= 0.001;
+      foe.vy *= 0.001;
+      traps = traps.filter((q) => q !== k);
+      events.push({ t, kind: 'trapGone', side: k.side, id: k.id, sprung: true });
+      events.push({ t, kind: 'snare', side: k.side, duration: root });
+    }
+  };
+
+  /** Starcaller's Galaxy: stars spinning around a fixed point; each hits the enemy once on touch. */
+  interface Galaxy {
+    id: number; side: Side; x: number; y: number; ring: number; starR: number; spin: number; start: number; until: number;
+    alive: boolean[]; dmg: { base: number; ap: number }; name: string;
+  }
+  let galaxies: Galaxy[] = [];
+  let galaxyIds = 0;
+  /** The balls sit on a spinning 5-point star (Roger): even ones on the points (`ring`), odd ones in the inner corners. */
+  const starPos = (o: Galaxy, i: number, t: number): [number, number] => {
+    const a = (i / o.alive.length) * 2 * Math.PI + o.spin * (t - o.start);
+    const rr = i % 2 ? o.ring * GALAXY_INNER : o.ring;
+    return [o.x + Math.cos(a) * rr, o.y + Math.sin(a) * rr];
+  };
+  const stepOrreries = (t: number) => {
+    for (const o of [...galaxies]) {
+      if (t >= o.until - 1e-9 || !o.alive.some((a) => a)) {
+        galaxies = galaxies.filter((q) => q !== o);
+        continue;
+      }
+      const f = F[o.side], foe = F[1 - o.side];
+      if (foe.hp <= 0 || f.hp <= 0) continue;
+      o.alive.forEach((alive, i) => {
+        if (!alive) return;
+        const [x, y] = starPos(o, i, t);
+        if (Math.hypot(foe.x - x, foe.y - y) > foe.radius + o.starR) return;
+        o.alive[i] = false;
+        const crit = ultCrit(f);
+        const dmg = Math.round((o.dmg.base + o.dmg.ap * f.ap) * magicMult(f, foe) * (crit ? f.critMult : 1));
+        const { blocked } = takeDamage(foe, dmg, t, true, 'ult');
+        events.push({ t, kind: 'hit', side: o.side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: o.name });
+        checkSaves((1 - o.side) as Side, t);
+      });
+    }
+  };
+
   /** Push a ball out of every boulder it overlaps and reflect its velocity, like a wall bounce. */
   const bounceOffRocks = (f: FighterRt, t: number) => {
     const side = F.indexOf(f) as Side;
@@ -430,7 +555,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.y = Math.min(ARENA.h - f.radius, Math.max(f.radius, f.y));
       // An enemy bouncing off the boulder takes a knock and the boulder is used up.
       if (k.side !== side && f.hp > 0) {
-        const bd = F[k.side].champ.skills.find((sk) => sk.rock)?.rock?.bounceDamage;
+        const bd = k.bounce ?? F[k.side].champ.skills.find((sk) => sk.rock)?.rock?.bounceDamage;
         if (bd) {
           const dmg = Math.round(bd.base + bd.maxHp * F[k.side].maxHp);
           const { blocked } = takeDamage(f, dmg, t, false, 'skill');
@@ -448,7 +573,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const f = F[side];
       const foe = F[1 - side];
       const knocked = t <= f.knockUntil;
-      const frozen = !knocked && t <= f.stunUntil;
+      // Stunned or snared (Trapper's Snarebow's trap): can't move.
+      const frozen = !knocked && (t <= f.stunUntil || t <= f.rootUntil);
       // Knockback starts fast and eases off, so the shove reads as a push rather than a launch.
       const sp = knocked ? f.knockSpeed * Math.max(0.2, (f.knockUntil - t) / f.knockDur) : f.speed * (frozen ? 0 : 1);
       if (sp > 0) {
@@ -502,9 +628,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
   };
   /** Homing projectiles: they always reach their target, and their effects apply on impact. */
-  interface Projectile { side: Side; x: number; y: number; speed: number; kind: 0 | 1 | 2; land: (t: number) => void }
+  interface Projectile { side: Side; x: number; y: number; speed: number; kind: 0 | 1 | 2 | 3; land: (t: number) => void }
   let projs: Projectile[] = [];
-  const launch = (side: Side, speed: number, kind: 0 | 1 | 2, land: (t: number) => void) => {
+  const launch = (side: Side, speed: number, kind: 0 | 1 | 2 | 3, land: (t: number) => void) => {
     const f = F[side];
     projs.push({ side, x: f.x, y: f.y, speed, kind, land });
   };
@@ -521,7 +647,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const wall = rocks.find((k) => k.side !== q.side && segmentHitsCircle(q.x, q.y, ex, ey, k.x, k.y, k.r));
       if (wall) {
         // Any enemy projectile (basic attack, skill shot or ultimate bolt) is stopped, and chips the boulder.
-        wall.hits--;
+        if (!wall.sturdy) wall.hits--;
         events.push({ t, kind: 'rockBlock', side: wall.side, id: wall.id, x: Math.round(q.x), y: Math.round(q.y), left: wall.hits });
         if (wall.hits <= 0) removeRock(wall, t, true);
         continue;
@@ -543,7 +669,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     events.push({ t, kind: 'rockGone', side: k.side, id: k.id, x: Math.round(k.x), y: Math.round(k.y), broke });
   };
   /** Stonewall: drop a boulder just in front of the caster, toward the enemy. */
-  const dropRock = (side: Side, sk: SkillDef, t: number) => {
+  const dropRock = (side: Side, sk: SkillDef, t: number, scatter = false) => {
     const rk = sk.rock!;
     const f = F[side], foe = F[1 - side];
     const r = rk.radius * (1 + rk.growthSize * f.growth);
@@ -553,12 +679,29 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     const off = f.radius + r + 6;
     // Always leave a lane wide enough for either ball between the boulder and every wall, so nobody gets wedged
     // in behind it (a ball under the boulder is pushed out into open space).
-    const lane = 2 * Math.max(F[0].radius, F[1].radius) * 1.3 + 8;
-    const x = Math.min(ARENA.w - r - lane, Math.max(r + lane, f.x + dx * off));
-    const y = Math.min(ARENA.h - r - lane, Math.max(r + lane, f.y + dy * off));
+    const ball = Math.max(F[0].radius, F[1].radius);
+    const lane = 2 * ball * 1.3 + 8;
+    let x = Math.min(ARENA.w - r - lane, Math.max(r + lane, f.x + dx * off));
+    let y = Math.min(ARENA.h - r - lane, Math.max(r + lane, f.y + dy * off));
+    // Worldspine Core (Roger): the ultimate's boulders land at random open spots, clear of both champions and of
+    // other boulders by a ball's width, so nobody gets boxed in. No open spot found: no boulder.
+    if (scatter) {
+      let found = false;
+      for (let tries = 0; tries < 80 && !found; tries++) {
+        // Anywhere in the arena; a boulder too close to a wall for a ball to slip past is pushed flush against it.
+        const snap = (v: number, max: number) => (v - r < 2 * ball + 4 ? r : max - v - r < 2 * ball + 4 ? max - r : v);
+        const cx = snap(r + rng.next() * (ARENA.w - 2 * r), ARENA.w), cy = snap(r + rng.next() * (ARENA.h - 2 * r), ARENA.h);
+        const clearOfBalls = F.every((b) => Math.hypot(b.x - cx, b.y - cy) >= b.radius + r + ball * 1.2);
+        const clearOfRocks = rocks.every((k) => Math.hypot(k.x - cx, k.y - cy) >= k.r + r + 2 * ball + 4);
+        if (clearOfBalls && clearOfRocks) { x = cx; y = cy; found = true; }
+      }
+      if (!found) return false;
+    }
+    // Worldspine Core raises the limit by the boulders its ultimate drops.
     const mine = rocks.filter((k) => k.side === side);
-    if (mine.length >= rk.max) removeRock(mine[0], t, true);
-    const k: Rock = { id: rockIds++, side, x, y, r, until: t + rk.duration, hits: rk.hits };
+    for (let n = mine.length; n >= rk.max + f.ultRocks; n--) removeRock(mine[mine.length - n], t, true);
+    // Worldspine Core: every boulder is sturdy (projectiles never break it) and hits harder on a bounce.
+    const k: Rock = { id: rockIds++, side, x, y, r, until: t + rk.duration, hits: rk.hits, ...(f.rockBuff ? { sturdy: true, bounce: f.rockBuff } : {}) };
     rocks.push(k);
     events.push({ t, kind: 'rock', side, id: k.id, x: Math.round(x), y: Math.round(y), r: round1(r) });
     // Did it land on (or right next to) the enemy?
@@ -587,6 +730,10 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       ...(F[0].champ.auto?.orbit || F[1].champ.auto?.orbit
         ? { wpn: F.map((f) => (f.champ.auto?.orbit ? round1(f.wpnAngle) : null)) as [number | null, number | null] }
         : {}),
+      ...(galaxies.length
+        ? { stars: galaxies.flatMap((o) => o.alive.flatMap((a, i) => (a ? [[...starPos(o, i, t).map(Math.round), o.side] as [number, number, Side]] : []))) }
+        : {}),
+      ...(traps.length ? { traps: traps.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side] as [number, number, number, Side]) } : {}),
       ...(rocks.length ? { rocks: rocks.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side, k.hits] as [number, number, number, Side, number]) } : {}),
     });
 
@@ -607,6 +754,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Fallen King's Edge: physical damage grows against enemies with more max HP than you (answers Pebble's HP stacking).
     if (src !== 'thorns' && !magic && attacker.giantSlayer > 0 && f.maxHp > attacker.maxHp)
       amount *= 1 + Math.min(GIANT_SLAYER_CAP, (attacker.giantSlayer * (f.maxHp - attacker.maxHp)) / 100);
+    // Berserker's Heart: Berserk raises all damage the attacker deals.
+    if (t <= attacker.berserkUntil) amount *= 1 + attacker.berserkAmp;
     const pen = magic ? attacker.magicPen : 0;
     const stat = Math.max(0, magic ? f.mr * (1 - pen) : f.armor);
     const landed = (amount * 100) / (100 + stat);
@@ -741,6 +890,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Skills crit only with a skillCrit item (Boundless Edge, Boundless Orb).
     const skillCrit = !!sk.damage && f.skillCrit && rng.next() < f.crit;
     if (skillCrit) dmg = Math.round(dmg * f.critMult);
+    // Trapper's Snarebow: the arrow after a snare hits harder (and flew from any range).
+    const empowered = slot === 0 && f.snareQ && !!f.snareTrap;
+    if (empowered) {
+      dmg = Math.round(dmg * (1 + f.snareTrap!.qBonus));
+      f.snareQ = false;
+    }
     // Quickdraw: attack faster for a while, and the next basic attack is ready now.
     if (sk.selfHaste) {
       f.skillHasteAs = sk.selfHaste.as;
@@ -812,7 +967,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Stonewall: the boulder always drops; its crush (damage and on-land effects) only if the enemy is close to it.
     if (sk.rock) {
       if (dropRock(side, sk, t)) land(t);
-    } else if (sk.projectile) launch(side, sk.projectile.speed, 1, land);
+    } else if (sk.projectile) launch(side, sk.projectile.speed, empowered ? 3 : 1, land);
     else land(t);
   };
 
@@ -870,6 +1025,17 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     events.push({ t, kind: 'grow', side, stacks: f.growth, radius: round1(f.radius), hp: hpGain });
   };
 
+  /** Berserker's Heart: give back the armor and magic resist Berserk took. */
+  const endBerserk = (side: Side, t: number) => {
+    const f = F[side];
+    f.armor += f.berserkLost[0];
+    f.mr += f.berserkLost[1];
+    f.berserkLost = [0, 0];
+    f.berserkAmp = 0;
+    f.berserkUntil = -1;
+    events.push({ t, kind: 'berserk', side, amp: 0, duration: 0 });
+  };
+
   /** Adds an item's armor and magic resist again (scaled by champion and neighbour bonuses). */
   const grantArmor = (side: Side, it: ItemRt, t: number, share: number) => {
     const amt = Math.round((it.def.stats?.armor ?? 0) * it.armorMult * share);
@@ -894,6 +1060,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     t = round1(t + TICK);
     for (const k of rocks.filter((r) => t >= r.until - 1e-9)) removeRock(k, t, false);
     physics(t);
+    if (traps.length) checkTraps(t);
+    if (galaxies.length) stepOrreries(t);
     stepProjectiles(t);
     const g = gap();
     for (const side of [0, 1] as Side[]) {
@@ -918,6 +1086,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         let as = 1 + f.as * (f.champ.asRatio ?? 1) + f.rampStacks * (f.rampAs?.perAttack ?? 0);
         if (t <= f.hasteUntil) as += f.hasteAs;
         if (t <= f.skillHasteUntil) as += f.skillHasteAs;
+        // Berserker's Heart: attack speed maxed out while Berserk (the cap below applies), back to normal after.
+        if (t <= f.berserkUntil) as = Infinity;
         // League-style cap: at most MAX_ATTACKS_PER_SEC basic attacks per second.
         as = Math.min(as, MAX_ATTACKS_PER_SEC / f.champ.attackSpeed);
         if (t <= f.slowUntil) as *= 1 - f.slowPct;
@@ -945,9 +1115,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         // Skills, cast in turn
         const slot = f.nextSkill;
         const sk = f.champ.skills[slot];
-        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= sk.cost && g <= sk.range) {
-          f.mana -= sk.cost;
-          f.ultCharge += sk.cost;
+        // Nightfall Kris: the next cast of the reset skill is free.
+        const cost = f.freeSkill === slot ? 0 : sk.cost;
+        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && (g <= sk.range || (slot === 0 && f.snareQ))) {
+          if (f.freeSkill === slot) f.freeSkill = null;
+          f.mana -= cost;
+          f.ultCharge += cost;
           f.skillCd[slot] = sk.cooldown * hasteMult(f.haste);
           f.nextSkill = (1 - slot) as 0 | 1;
           castSkill(side, slot, sk, t);
@@ -956,24 +1129,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         }
       }
 
+      // Berserker's Heart: Berserk ends, the armor and magic resist come back.
+      if (f.berserkUntil >= 0 && t >= f.berserkUntil - 1e-9) endBerserk(side, t);
+
       // Item passives
       for (const it of f.items) {
         const def = it.def;
-        if (def.stoneShield) {
-          it.cd -= TICK;
-          if (it.cd <= 1e-9) {
-            it.cd += def.stoneShield.cooldown;
-            if (def.stoneShield.armor) {
-              f.armor += def.stoneShield.armor;
-              events.push({ t, kind: 'armor', side, uid: it.p.uid, amount: def.stoneShield.armor, stat: 'armor' });
-            }
-            const amt = Math.round(f.armor * def.stoneShield.pct);
-            if (amt > 0) {
-              addShield(f, amt);
-              events.push({ t, kind: 'shield', side, uid: it.p.uid, amount: amt });
-            }
-          }
-        }
         if (def.lowHpHeal && !it.used && f.hp > 0 && f.hp <= f.maxHp * def.lowHpHeal.threshold) {
           it.used = true;
           const amt = heal(f, def.lowHpHeal.amount);
@@ -1026,12 +1187,27 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           const amt = Math.round(f.maxHp * ult.shieldMaxHp);
           addShield(f, amt);
           events.push({ t, kind: 'ult', side, amount: amt });
+          // Berserker's Heart: trade armor and magic resist for damage while the ultimate lasts.
+          if (f.berserk) {
+            if (f.berserkUntil >= 0) endBerserk(side, t);
+            const lostA = Math.round(Math.max(0, f.armor) * f.berserk.share);
+            const lostM = Math.round(Math.max(0, f.mr) * f.berserk.share);
+            f.armor -= lostA;
+            f.mr -= lostM;
+            f.berserkLost = [lostA, lostM];
+            f.berserkAmp = (lostA + lostM) * f.berserk.ampPer;
+            f.berserkUntil = t + f.berserk.duration;
+            events.push({ t, kind: 'berserk', side, amp: round1(f.berserkAmp), duration: f.berserk.duration });
+          }
         }
       } else if (ult.kind === 'grow') {
         if (ultReady) {
           grow(side, ult.stacks, t, ult.extraSize ?? 0);
           const healed = heal(f, f.maxHp * ult.healPct);
           events.push({ t, kind: 'ult', side, amount: Math.round(healed) });
+          // Worldspine Core: boulders at random open spots.
+          const rockSkill = f.champ.skills.find((k) => k.rock);
+          if (rockSkill) for (let n = 0; n < f.ultRocks; n++) dropRock(side, rockSkill, t, true);
           if (g <= ult.range) {
             const crit = ultCrit(f);
             const dmg = Math.round((ult.damage.base + ult.damage.maxHp * f.maxHp) * (crit ? f.critMult : 1));
@@ -1046,6 +1222,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           if (f.ultBoltsLeft === 0) f.nextUltBolt = t;
           f.ultBoltsLeft += ult.arrows;
           events.push({ t, kind: 'ult', side, amount: ult.arrows });
+          dropTrap(side, t);
         }
         if (f.ultBoltsLeft > 0 && f.hp > 0 && t >= f.nextUltBolt - 1e-9) {
           f.ultBoltsLeft--;
@@ -1058,6 +1235,13 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         // Flurry (Kesh): blink past the enemy, then a quick run of magic strikes that crit with a skillCrit item.
         if (ultReady) {
           if (t > F[foeSide].stasisUntil) blinkBehind(side, t);
+          // Nightfall Kris: the ultimate resets both skills (so the rotation never sticks on the second one), Shadowstep first.
+          if (f.ultResetSkill !== null) {
+            f.skillCd = [0, 0];
+            f.nextSkill = f.ultResetSkill;
+            f.freeSkill = f.ultResetSkill;
+            events.push({ t, kind: 'reset', side, slot: f.ultResetSkill });
+          }
           if (f.ultBoltsLeft === 0) f.nextUltBolt = t;
           f.ultBoltsLeft += ult.strikes;
           events.push({ t, kind: 'ult', side, amount: ult.strikes });
@@ -1072,7 +1256,17 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           checkSaves(foeSide, t);
         }
       } else {
-        if (ultReady) {
+        if (ultReady && f.starTrap) {
+          // Starcaller's Galaxy: a ring of spinning stars around where Lyra stands, instead of the homing bolts.
+          const st = f.starTrap;
+          galaxies.push({
+            // Centred where Lyra stands, snapped into the middle 4 of the arena's 4x4 squares (Roger).
+            id: galaxyIds++, side, x: Math.min(ARENA.w * 0.75, Math.max(ARENA.w * 0.25, f.x)), y: Math.min(ARENA.h * 0.75, Math.max(ARENA.h * 0.25, f.y)), ring: st.ring, starR: st.starR, spin: 2 * Math.PI * st.revs,
+            start: t, until: t + st.duration, alive: Array.from({ length: st.stars }, () => true),
+            dmg: { base: ult.damage.base, ap: ult.damage.ap }, name: ult.name,
+          });
+          events.push({ t, kind: 'ult', side, amount: st.stars });
+        } else if (ultReady) {
           if (f.ultBoltsLeft === 0) f.nextUltBolt = t;
           f.ultBoltsLeft += ult.bolts;
           events.push({ t, kind: 'ult', side, amount: ult.bolts });
