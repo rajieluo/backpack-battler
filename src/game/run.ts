@@ -100,6 +100,13 @@ export function nextUid(run: RunState): number {
   return run.uidCounter++;
 }
 
+/** Fights won in a row this run, counting back from the latest fight (Roger: the streak is per run). 0 after a loss. */
+export function winStreak(run: RunState): number {
+  let n = 0;
+  for (let i = run.history.length - 1; i >= 0 && run.history[i].won; i--) n++;
+  return n;
+}
+
 export const isOver = (run: RunState) => run.wins >= WINS_TO_WIN || run.lives <= 0;
 
 /**

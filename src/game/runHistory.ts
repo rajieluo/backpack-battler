@@ -4,11 +4,10 @@
  */
 import { BAG_BY_ID, ITEM_BY_ID, migrateId } from '../data';
 import type { Board } from './grid';
-import { WINS_TO_WIN, type RoundRecord, type RunState } from './run';
+import { type RoundRecord, type RunState } from './run';
 
 export const MAX_PAST = 10;
 const KEY = 'backpack-battler:past-runs:v1';
-const STREAK_KEY = 'backpack-battler:win-streak:v1';
 
 export interface PastRun {
   runId: string;
@@ -34,54 +33,8 @@ export function loadPastRuns(): PastRun[] {
   }
 }
 
-interface StreakState {
-  streak: number;
-  /** Run ids already counted, newest first, so a run is only counted once. */
-  counted: string[];
-}
-
-/** Streak from the saved runs alone (used the first time, before a counter exists). */
-function streakFromHistory(list: PastRun[]): number {
-  let n = 0;
-  for (const r of list) {
-    if (r.wins < WINS_TO_WIN) break;
-    n++;
-  }
-  return n;
-}
-
-function loadStreak(): StreakState {
-  try {
-    const raw = localStorage.getItem(STREAK_KEY);
-    if (raw) {
-      const s = JSON.parse(raw) as StreakState;
-      if (s && Number.isFinite(s.streak) && Array.isArray(s.counted)) return s;
-    }
-  } catch { /* fall back to history */ }
-  const list = loadPastRuns();
-  return { streak: streakFromHistory(list), counted: list.map((r) => r.runId) };
-}
-
-/**
- * Current win streak on this device: finished runs in a row that reached 10 wins, counting back from the latest.
- * Kept as its own counter so it can grow past the 10 runs the history keeps.
- */
-export function winStreak(): number {
-  return loadStreak().streak;
-}
-
-/** Counts a finished run toward the streak (once per run id). Returns the new streak. */
-export function recordStreak(run: PastRun): number {
-  const s = loadStreak();
-  if (s.counted.includes(run.runId)) return s.streak;
-  const next: StreakState = { streak: run.wins >= WINS_TO_WIN ? s.streak + 1 : 0, counted: [run.runId, ...s.counted].slice(0, MAX_PAST * 2) };
-  try { localStorage.setItem(STREAK_KEY, JSON.stringify(next)); } catch { /* no storage */ }
-  return next.streak;
-}
-
 /** Adds a finished run (once per run id) and trims the list. Returns the new list. */
 export function rememberRun(run: PastRun): PastRun[] {
-  recordStreak(run);
   const list = [run, ...loadPastRuns().filter((r) => r.runId !== run.runId)].slice(0, MAX_PAST);
   try {
     localStorage.setItem(KEY, JSON.stringify(list));

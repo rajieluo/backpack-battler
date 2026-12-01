@@ -3,7 +3,8 @@ import { CHAMPIONS, ITEM_BY_ID, getDef, isConsumable, type ChampionDef } from '.
 import { BOARD_H, BOARD_W, size, type Board } from '../game/grid';
 import { drawItem } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
-import { applyResult, isOver, saveRun, type BattleSetup } from '../game/run';
+import { applyResult, isOver, saveRun, winStreak, type BattleSetup } from '../game/run';
+import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
 import { ARENA, TICK, computeStats, hasteMult, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
 import { C, H, W, button, floatText, hex, text } from '../ui/theme';
@@ -106,7 +107,9 @@ export class BattleScene extends Phaser.Scene {
     this.champs = [CHAMPIONS[ids[0]] ?? CHAMPIONS.brakka, CHAMPIONS[ids[1]] ?? CHAMPIONS.brakka];
     voice.preload(this.champs.flatMap((c) => ULT_VOICE[c.id]?.lines ?? []));
 
-    text(this, W / 2, 26, `Round ${run.round}`, 24, '#a59fc0', { fontStyle: 'bold' }).setOrigin(0.5);
+    const roundT = text(this, W / 2, 26, `Round ${run.round}`, 24, '#a59fc0', { fontStyle: 'bold' }).setOrigin(0.5);
+    // Win streak going into this fight (Roger: fights won in a row this run).
+    streakBadge(this, W / 2 + roundT.width / 2 + 12, 26, winStreak(run), { size: 18 });
     // Who the opponent is: another player's recorded board (async PvP) or a generated bot.
     text(this, 30, 26, opponentTag(battle), 18, battle.enemySource === 'ghost' ? '#c4b5fd' : '#6b6585', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.clock = text(this, W - 30, 26, '0.0s', 22, '#a59fc0').setOrigin(1, 0.5);
@@ -1434,7 +1437,10 @@ export class BattleScene extends Phaser.Scene {
     g.lineStyle(4, won ? C.good : C.bad, 1).strokeRoundedRect(-330, top, 660, BH, 24);
     box.add(g);
     box.add(text(this, 0, top + 56, won ? 'Victory' : 'Defeat', 52, won ? hex(C.good) : hex(C.bad), { fontStyle: 'bold' }).setOrigin(0.5));
-    box.add(text(this, 0, top + 112, `${won ? '+1 trophy' : '-1 life'}    🏆 ${run.wins}/10    ❤️ ${run.lives}`, 24, '#e7e2f7').setOrigin(0.5));
+    const rec = text(this, 0, top + 112, `${won ? '+1 trophy' : '-1 life'}    🏆 ${run.wins}/10    ❤️ ${run.lives}`, 24, '#e7e2f7').setOrigin(0.5);
+    box.add(rec);
+    // Streak after this fight; a loss ends it, so the badge only shows on a win.
+    box.add(streakBadge(this, rec.width / 2 + 16, top + 112, winStreak(run), { size: 20 }));
     let y = top + 150;
     {
       const g0 = battle.ghost;
