@@ -21,7 +21,9 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: W, height: H },
   resolution: Math.min(window.devicePixelRatio || 1, 2),
   scene: [MenuScene, ShopScene, RecipesScene, IndexScene, BattleScene, EndScene],
-  input: { activePointers: 2 },
+  // One touch at a time (Roger, Dec 1): a second finger is ignored entirely, so it can't
+  // start another drag or tap anything while an item is being dragged.
+  input: { activePointers: 1 },
   // Capped (and paused on still screens) to keep phones cool; see ui/frameRate.ts.
   fps: { limit: 30 },
 } as Phaser.Types.Core.GameConfig);
