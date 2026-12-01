@@ -849,7 +849,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     dmg = Math.round(dmg + bonus);
     const { blocked, dealt } = takeDamage(foe, dmg, t, magic, src);
     events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic, ...(skill ? { skill } : {}) });
-    if (src === 'auto') f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
+    // Berserker's Heart: hits while Berserk don't charge the ultimate, else max attack speed refills it and Berserk never ends (Roger).
+    if (src === 'auto' && t > f.berserkUntil) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
     if (f.rampAs && f.rampStacks < f.rampAs.max) f.rampStacks++;
     if (f.lifesteal > 0 && dealt > 0) {
       const want = dealt * f.lifesteal;
