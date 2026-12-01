@@ -133,7 +133,7 @@ export interface SkillDef {
   /** Casts only when the enemy is within this gap (edge to edge, arena units). */
   range: number;
   /** How the battle screen draws it. */
-  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock';
+  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist';
   /** maxHp is a share of the caster's current max HP (grows with Pebble's Growth). */
   damage?: { base: number; ad?: number; ap?: number; armor?: number; mr?: number; maxHp?: number; magic?: boolean };
   stun?: number;
@@ -296,8 +296,9 @@ export interface ChampionDef {
   /** Cast in turn: skills[0], skills[1], skills[0], ... */
   skills: [SkillDef, SkillDef];
   ult: UltDef;
-  /** Basic attacks: melee swing by default, or a homing projectile. Damage is AD (+ apRatio × AP), physical unless magic. */
-  auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number; orbit?: OrbitDef };
+  /** Basic attacks: melee swing by default, or a homing projectile. Damage is AD (+ apRatio × AP), physical unless magic.
+   *  `look: 'dagger'` draws a melee hit as a quick dagger jab (Kesh); visual only. */
+  auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number; orbit?: OrbitDef; look?: 'dagger' };
   /** Multiplier on ability power granted by items. */
   apMult?: number;
   /** Grows during the fight (see GrowthDef). */
