@@ -8,7 +8,6 @@ import { volumeSlider } from '../ui/soundButton';
 import { sfx } from '../audio/sfx';
 import { champIcon } from '../ui/championView';
 import { buildSummary, showBuildInfo } from '../ui/buildInfo';
-import { streakColors, winStreak } from '../game/runHistory';
 
 const PICK_KEY = 'backpack-battler:champion';
 /** Test runs (Roger): `?legendary` in the URL starts new runs with the champion's Legendary in storage (never recorded as a ghost). */
@@ -34,7 +33,6 @@ export class MenuScene extends Phaser.Scene {
     } catch { /* storage blocked: keep the default */ }
     text(this, W / 2, 120, '🎒', 90).setOrigin(0.5);
     volumeSlider(this, W - 250, 44, 180);
-    this.streakBadge(winStreak());
     // Past runs on this device (same screen as the end of a run, opened on the list).
     button(this, W - 100, 120, 170, 54, '📜 Past runs', () => this.scene.start('end', { browse: true }), { size: 20 });
     text(this, W / 2, 222, 'Backpack Battler', 56, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
@@ -70,7 +68,7 @@ export class MenuScene extends Phaser.Scene {
     }, { size: 30, fill: saved ? C.button : 0x166534 }));
     this.pick(this.picked);
     if (TEST_LEGENDARY) text(this, W / 2, H - 72, '🧪 Test mode: start with your Legendary + a Satchel · not saved as a ghost', 17, '#fbbf24').setOrigin(0.5);
-    // Item index: every item's shape, price, effect and recipe (top left, under the streak badge).
+    // Item index: every item's shape, price, effect and recipe (top left).
     button(this, 110, 120, 190, 54, '📚 Item index', () => this.scene.start('index'), { size: 20 });
 
     // Async PvP pool: other players' recorded runs you can be matched against.
@@ -83,21 +81,6 @@ export class MenuScene extends Phaser.Scene {
     };
     showPool();
     this.time.addEvent({ delay: 1000, repeat: 9, callback: showPool });
-  }
-
-  /** 🔥 + streak in a small rounded box, top left; hotter colors for longer streaks. Hidden at 0. */
-  private streakBadge(streak: number) {
-    if (streak <= 0) return;
-    const [fill, line] = streakColors(streak);
-    const x = 24, y = 22, h = 48;
-    const label = text(this, 0, 0, String(streak), 26, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    const fire = text(this, 0, 0, '🔥', 24).setOrigin(0, 0.5);
-    const w = 16 + fire.width + 6 + label.width + 16;
-    const g = this.add.graphics();
-    g.fillStyle(fill, 1).fillRoundedRect(x, y, w, h, 12);
-    g.lineStyle(2, line, 1).strokeRoundedRect(x, y, w, h, 12);
-    fire.setPosition(x + 16, y + h / 2).setDepth(1);
-    label.setPosition(x + 16 + fire.width + 6, y + h / 2).setDepth(1);
   }
 
   private pick(id: string) {

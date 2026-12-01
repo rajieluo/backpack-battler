@@ -3,8 +3,9 @@ import { getDef, priceOf, craftCost, sellValue, CHAMPIONS, ITEM_BY_ID, RECIPES, 
 import { BOARD_H, BOARD_W, canPlaceBag, canPlaceItem, cellsOf, recipeFor, neighbours, pendingMerges, size, shapeCells, cellCount, type Placed, type Rot } from '../game/grid';
 import { computeStats } from '../sim/combat';
 import {
-  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, opponentPool, type PoolSlot, canMove, buyTo, canSell, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
+  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, opponentPool, type PoolSlot, canMove, buyTo, canSell, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, winStreak, type Where,
 } from '../game/run';
+import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
 import { drawItem, inlineItems, itemIcon, outlineCells } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo } from '../ui/skillInfo';
@@ -97,10 +98,15 @@ export class ShopScene extends Phaser.Scene {
     const hg = this.add.graphics();
     hg.fillStyle(C.panel, 1).fillRect(0, 0, W, 80);
     L(hg);
-    L(text(this, 24, 40, `Round ${run.round}`, 30, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    L(text(this, 200, 40, `🪙 ${run.gold}`, 28, hex(C.gold), { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    L(text(this, 310, 40, `❤️ ${run.lives}`, 28).setOrigin(0, 0.5));
-    L(text(this, 405, 40, `🏆 ${run.wins}/${WINS_TO_WIN}`, 28).setOrigin(0, 0.5));
+    // Laid out left to right so the 🔥 streak badge fits before the sound button.
+    let hx = 20;
+    const stat = (t: Phaser.GameObjects.Text, gap = 20) => { L(t.setPosition(hx, 40).setOrigin(0, 0.5)); hx += t.width + gap; };
+    stat(text(this, 0, 0, `Round ${run.round}`, 28, '#f3efe0', { fontStyle: 'bold' }), 24);
+    stat(text(this, 0, 0, `🪙 ${run.gold}`, 26, hex(C.gold), { fontStyle: 'bold' }));
+    stat(text(this, 0, 0, `❤️ ${run.lives}`, 26));
+    stat(text(this, 0, 0, `🏆 ${run.wins}/${WINS_TO_WIN}`, 26), 14);
+    // Win streak this run (Roger): fights won in a row, hidden until the first win and after a loss.
+    streakBadge(this, hx, 40, winStreak(run)).forEach(L);
     L(soundButton(this, 544, 40, 46, 50));
     L(button(this, W - 120, 40, 64, 50, '📖', () => this.scene.start('recipes'), { size: 26 }));
     L(button(this, W - 46, 40, 64, 50, '☰', () => this.scene.start('menu'), { size: 28 }));

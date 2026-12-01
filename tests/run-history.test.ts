@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyResult, fight, isOver, newRun } from '../src/game/run';
-import { MAX_PAST, drawableBoard, loadPastRuns, rememberRun, summarize, winStreak, streakColors, type PastRun } from '../src/game/runHistory';
+import { applyResult, fight, isOver, newRun, winStreak } from '../src/game/run';
+import { MAX_PAST, drawableBoard, loadPastRuns, rememberRun, summarize, streakColors } from '../src/game/runHistory';
 
 // Minimal localStorage for the node test environment.
 const store = new Map<string, string>();
@@ -57,37 +57,26 @@ describe('run history', () => {
   });
 });
 
-describe('win streak', () => {
-  beforeEach(() => store.clear());
-  const finished = (id: string, wins: number): PastRun => ({ runId: id, championId: 'brakka', wins, lives: wins >= 10 ? 2 : 0, endedAt: 0, history: [] });
-
-  it('counts won runs in a row, resets on a loss, and counts each run once', () => {
-    expect(winStreak()).toBe(0);
-    rememberRun(finished('a', 10));
-    rememberRun(finished('b', 10));
-    rememberRun(finished('b', 10));
-    expect(winStreak()).toBe(2);
-    rememberRun(finished('c', 7));
-    expect(winStreak()).toBe(0);
-    rememberRun(finished('d', 10));
-    expect(winStreak()).toBe(1);
-  });
-
-  it('keeps counting past the runs history keeps', () => {
-    for (let i = 0; i < MAX_PAST + 5; i++) rememberRun(finished(`r${i}`, 10));
-    expect(loadPastRuns().length).toBe(MAX_PAST);
-    expect(winStreak()).toBe(MAX_PAST + 5);
-  });
-
-  it('starts from existing history on devices that had runs before the counter', () => {
-    store.set('backpack-battler:past-runs:v1', JSON.stringify([finished('x', 10), finished('y', 10), finished('z', 3)]));
-    expect(winStreak()).toBe(2);
-    rememberRun(finished('w', 10));
-    expect(winStreak()).toBe(3);
-  });
-
+describe('win streak badge', () => {
   it('badge colors get hotter as the streak grows', () => {
     const fills = [1, 2, 3, 5, 10].map((n) => streakColors(n)[0]);
     expect(new Set(fills).size).toBe(5);
+  });
+});
+
+describe('win streak this run', () => {
+  const rec = (won: boolean) => ({ round: 1, won, enemy: 'x' });
+  it('counts fights won in a row, back from the latest, and resets on a loss', () => {
+    const run = newRun(1, 'brakka');
+    expect(winStreak(run)).toBe(0);
+    run.history.push(rec(true), rec(true));
+    expect(winStreak(run)).toBe(2);
+    run.history.push(rec(false));
+    expect(winStreak(run)).toBe(0);
+    run.history.push(rec(true), rec(true), rec(true));
+    expect(winStreak(run)).toBe(3);
+  });
+  it('starts fresh every run', () => {
+    expect(winStreak(newRun(2, 'lyra'))).toBe(0);
   });
 });
