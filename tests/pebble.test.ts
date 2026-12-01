@@ -143,7 +143,7 @@ describe('Pebble: swinging boulder basic attack', () => {
     let late = 0;
     for (const r of fights) {
       const autos = r.events.filter((e) => e.kind === 'hit' && e.side === 0 && !e.skill);
-      for (let i = 1; i < autos.length; i++) expect(autos[i].t - autos[i - 1].t).toBeGreaterThan(0.5 / (orbit.revs * 4.2) - 1e-9);
+      for (let i = 1; i < autos.length; i++) expect(autos[i].t - autos[i - 1].t).toBeGreaterThan(0.5 / (PEBBLE.attackSpeed * 4.2) - 1e-9);
       const grown = r.events.find((e) => e.kind === 'grow' && e.side === 0 && e.stacks >= 3);
       if (grown && autos.some((e) => e.t > grown.t)) late++;
     }

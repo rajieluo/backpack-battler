@@ -922,7 +922,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         if (orbit) {
           // Orbiting weapon: spins faster with attack speed and hits whenever it sweeps over the enemy.
           const a0 = f.wpnAngle;
-          f.wpnAngle += 2 * Math.PI * orbit.revs * as * TICK;
+          f.wpnAngle += 2 * Math.PI * f.champ.attackSpeed * as * TICK;
           if (canTarget && orbitSweepHits(f, F[foeSide], a0, f.wpnAngle, orbit.length) && a0 - f.wpnHitAt >= Math.PI) {
             f.wpnHitAt = f.wpnAngle;
             basicAttack(side, t);

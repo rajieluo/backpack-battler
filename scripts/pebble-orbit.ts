@@ -8,7 +8,7 @@ const N = +(e.N ?? 100);
 const o = PEBBLE.auto?.orbit;
 if (e.OFF) PEBBLE.auto = undefined;
 if (o && e.LEN) o.length = +e.LEN;
-if (o && e.REVS) o.revs = +e.REVS;
+if (e.REVS) PEBBLE.attackSpeed = +e.REVS;
 if (e.ADR) PEBBLE.auto = { ...PEBBLE.auto, adRatio: +e.ADR };
 if (e.CPA) PEBBLE.ult.chargePerAuto = +e.CPA;
 if (e.US && PEBBLE.ult.kind === 'grow') PEBBLE.ult.stacks = +e.US;
