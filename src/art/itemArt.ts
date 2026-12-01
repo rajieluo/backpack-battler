@@ -157,12 +157,12 @@ export const ITEM_ART: Record<string, string> = {
     line('M32 86 Q30 110 34 128 M68 86 Q70 110 66 128', '#9b5de5', 5, 'stroke-linecap="round"') +
     path('M30 26 Q40 18 52 18', 'none', `stroke="${HI}" stroke-width="6" stroke-linecap="round"`),
 
-  runic_codex: // Rare 3x1, AP + mana (Sparkcaster Wand + Primer Tome)
+  runic_codex: // Rare 4x1 (drawn 3x1, stretched below), AP + mana (Sparkcaster Wand + Primer Tome)
     rect(14, 12, 272, 76, '#3b2a6e', 10) + rect(22, 18, 256, 64, '#5a3fa6', 8) + rect(140, 12, 20, 76, '#2a1d52') +
     [60, 100, 200, 240].map((x) => star(x, 50, 14, '#9fd0ff')).join('') +
     circ(150, 50, 16, gold) + circ(150, 50, 8, '#7a4cff', NS) + line('M30 22 H130', HI, 5, 'stroke-linecap="round"'),
 
-  leech_blade: // Rare 3x1, AD + lifesteal (Wooden Sword + Leech Fang)
+  leech_blade: // Rare 4x1 (drawn 3x1, stretched below), AD + lifesteal (Wooden Sword + Leech Fang)
     rect(16, 40, 60, 20, leatherD, 8) + rect(70, 26, 16, 48, gold, 5) +
     poly([86, 36, 270, 42, 292, 50, 270, 58, 86, 64], steel) + poly([90, 42, 266, 46, 266, 50, 90, 50], HI, NS) +
     path('M150 56 Q156 74 150 86 Q144 74 150 56Z', red) + path('M210 56 Q215 70 210 80 Q205 70 210 56Z', red) + line('M100 50 H260', '#b3202b', 4),
@@ -487,7 +487,8 @@ export const ITEM_ART: Record<string, string> = {
  * until these get redrawn for their new size.
  */
 for (const id of ['garnet_shard', 'primer_tome', 'agility_cloak', 'glimmer_mote']) ITEM_ART[id] = g('scale(1 1.9) translate(0 2.6)', ITEM_ART[id]);
-ITEM_ART.wailing_mask = g('translate(50 0)', ITEM_ART.wailing_mask); // 1x2 drawing centred in its 2x2 Rare frame
+ITEM_ART.wailing_mask = g('translate(50 0)', ITEM_ART.wailing_mask);
+for (const id of ['runic_codex', 'leech_blade']) ITEM_ART[id] = g('scale(1.3333 1)', ITEM_ART[id]); // drawn 3x1, stretched to 4x1 (Roger) // 1x2 drawing centred in its 2x2 Rare frame
 
 /** Bag art (atlas only; in game bags are drawn as leather slots). Same 100-units-per-cell layout. */
 export const BAG_ART: Record<string, string> = {
