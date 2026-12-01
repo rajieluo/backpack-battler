@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { getDef, priceOf, craftCost, sellValue, CHAMPIONS, ITEM_BY_ID, RECIPES, SHAPES } from '../data';
-import { BOARD_H, BOARD_W, canPlaceBag, canPlaceItem, cellsOf, recipeFor, neighbours, pendingMerges, size, shapeCells, cellCount, type Rot } from '../game/grid';
+import { BOARD_H, BOARD_W, canPlaceBag, canPlaceItem, cellsOf, recipeFor, neighbours, pendingMerges, size, shapeCells, cellCount, type Placed, type Rot } from '../game/grid';
 import { computeStats } from '../sim/combat';
 import {
-  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, canMove, buyTo, canSell, combine, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
+  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, canMove, buyTo, canSell, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
 } from '../game/run';
 import { session } from '../game/session';
 import { drawItem, inlineItems, itemIcon, outlineCells } from '../ui/itemView';
@@ -207,10 +207,12 @@ export class ShopScene extends Phaser.Scene {
       sg.lineStyle(2, C.slotLine, 1).strokeRoundedRect(BENCH_X + i * (SLOT + SLOT_GAP), BENCH_Y, SLOT, SLOT, 10);
     }
     L(sg);
+    // ✨ on storage items whose recipe partner is also in storage.
+    const benchPairs = new Set(run.bench.filter((a) => run.bench.some((b) => b.uid !== a.uid && recipeFor(a.defId, b.defId))).map((a) => a.uid));
     run.bench.forEach((it, i) => {
       const { w, h } = size(it.defId, it.rot);
       const cell = Math.min((SLOT - 6) / w, (SLOT - 6) / h);
-      const v = drawItem(this, it.defId, it.rot, cell);
+      const v = drawItem(this, it.defId, it.rot, cell, { badge: benchPairs.has(it.uid) ? '✨' : undefined });
       const sx = BENCH_X + i * (SLOT + SLOT_GAP);
       v.setPosition(sx + (SLOT - w * cell) / 2, BENCH_Y + (SLOT - h * cell) / 2);
       L(v);
@@ -323,33 +325,14 @@ export class ShopScene extends Phaser.Scene {
     let footerTop = bottom;
     if (owned && uid !== null) {
       const sellable = canSell(run, uid);
-      const pair = pendingMerges(run.board).find((m) => m.a.uid === uid || m.b.uid === uid);
-      // Sell sits in the corner on its own, and moves left to make room for Combine.
-      const b = button(this, pair ? btnL : btnR, BTN_Y, BTN_W, BTN_H, `Sell  🪙 ${sellValue(defId)}`, () => {
+      // Combining is drag-only (Roger): drop a part onto its partner. No Combine button.
+      L(button(this, btnR, BTN_Y, BTN_W, BTN_H, `Sell  🪙 ${sellValue(defId)}`, () => {
         if (sell(run, uid!)) sfx.play('sell');
         this.selected = null;
         this.commit();
-      }, { size: 18, fill: 0x7f1d1d }).setEnabled(sellable);
-      L(b);
-      if (pair) {
-        const cb = button(this, btnR, BTN_Y, BTN_W, BTN_H, '✨ Combine', () => {
-          this.hideCombine();
-          const r = combine(run, uid!);
-          sfx.play(r.ok ? 'combine' : 'deny');
-          this.selected = null;
-          this.commit();
-          if (r.ok) floatText(this, W / 2, INFO_Y - 20, `✨ ${getDef(r.result!).name}!`, '#fde68a', 30);
-        }, { size: 18, fill: 0x6b4f12 });
-        // Hovering Combine shows the finished item's shape and effect over the shop.
-        cb.on('pointerover', () => this.showResult(pair.result));
-        cb.on('pointerout', () => this.hideCombine());
-        L(cb);
-        // Touch has no hover, so the result's shape is also drawn right here.
-        const mini = drawShapeFit(this, pair.result, 110, 46, 24);
-        mini.setPosition(W - 36 - mini.getData('pw'), bottom + 2 - mini.getData('ph'));
-        L(mini);
-        footerTop = Math.min(mini.y, footerLine(`✨ Drag onto its partner (or press Combine) to make ${getDef(pair.result).name}:`, W - 180));
-      } else if (recipesUsing(defId).length) footerTop = footerStrip();
+      }, { size: 18, fill: 0x7f1d1d }).setEnabled(sellable));
+      // Always the item's full list of combines, even with a partner next to it (Roger).
+      if (recipesUsing(defId).length) footerTop = footerStrip();
       else if (recipeLine) footerTop = footerLine(recipeLine);
     } else if (this.selectedOffer !== null) {
       const price = priceOf(defId);
@@ -457,14 +440,40 @@ export class ShopScene extends Phaser.Scene {
     return this.combineTargetFor(f.p.defId, p, uid);
   }
 
-  private combineTargetFor(defId: string, p: Phaser.Input.Pointer, exclude = -1) {
-    if (p.y >= BENCH_Y - 30 || p.y <= SHOP_BOTTOM + 20) return null;
+  private combineTargetFor(defId: string, p: Phaser.Input.Pointer, exclude = -1): { item: { uid: number; defId: string }; result: string; slot?: number } | null {
+    if (p.y <= SHOP_BOTTOM + 20) return null;
+    if (p.y >= BENCH_Y - 30) {
+      // A storage item under the pointer (Roger: storage items combine too).
+      const slot = this.benchSlotAt(p);
+      const item = slot === null ? undefined : this.run.bench[slot];
+      if (!item || item.uid === exclude) return null;
+      const result = recipeFor(defId, item.defId);
+      return result ? { item, result, slot: slot! } : null;
+    }
     const cx = Math.floor((p.x - BX) / CELL);
     const cy = Math.floor((p.y - BY) / CELL);
     const item = this.run.board.items.find((i) => i.uid !== exclude && cellsOf(i).some(([x, y]) => x === cx && y === cy));
     if (!item) return null;
     const result = recipeFor(defId, item.defId);
     return result ? { item, result } : null;
+  }
+
+  /** Storage slot index under the pointer, if any. */
+  private benchSlotAt(p: Phaser.Input.Pointer): number | null {
+    if (p.y < BENCH_Y - 10 || p.y > BENCH_Y + SLOT + 20) return null;
+    const i = Math.floor((p.x - BENCH_X) / (SLOT + SLOT_GAP));
+    if (i < 0 || i >= BENCH_SIZE || p.x > BENCH_X + i * (SLOT + SLOT_GAP) + SLOT + SLOT_GAP / 2) return null;
+    return i;
+  }
+
+  /** Gold glow on the combine target: its backpack cells, or its storage slot. */
+  private glowTarget(tgt: { item: { uid: number; defId: string }; slot?: number }, hint: string, result: string) {
+    if (tgt.slot === undefined) return this.drawCombineGlow(tgt.item as Placed, hint, result);
+    this.showResult(result);
+    const x = BENCH_X + tgt.slot * (SLOT + SLOT_GAP);
+    this.preview.fillStyle(C.gold, 0.45).fillRoundedRect(x + 3, BENCH_Y + 3, SLOT - 6, SLOT - 6, 10);
+    this.preview.lineStyle(4, C.gold, 1).strokeRoundedRect(x + 3, BENCH_Y + 3, SLOT - 6, SLOT - 6, 10);
+    this.combineHint.setText(hint).setVisible(true);
   }
 
   /** Drag a shop card into the backpack, storage, or onto a recipe partner to buy it there. */
@@ -491,7 +500,7 @@ export class ShopScene extends Phaser.Scene {
       this.hideCombine();
       const tgt = this.combineTargetFor(defId, p);
       if (tgt && run().gold >= priceOf(defId)) {
-        this.drawCombineGlow(tgt.item, `✨ Drop to buy and combine into ${getDef(tgt.result).name}`, tgt.result);
+        this.glowTarget(tgt, `✨ Drop to buy and combine into ${getDef(tgt.result).name}`, tgt.result);
         return;
       }
       if (p.y >= BENCH_Y - 30 || p.y <= SHOP_BOTTOM + 20) return;
@@ -613,13 +622,13 @@ export class ShopScene extends Phaser.Scene {
       t.setText(canSell(this.run, uid) ? `Drop to sell for 🪙 ${sellValue(f.p.defId)}` : "Can't sell a bag with items in it");
       return;
     }
-    if (p.y >= BENCH_Y - 30) return;
     const tgt = this.combineTarget(uid, p);
     if (tgt) {
-      // Dropping on a recipe partner combines them.
-      this.drawCombineGlow(tgt.item, `✨ Drop to combine into ${getDef(tgt.result).name}`, tgt.result);
+      // Dropping on a recipe partner (backpack or storage) combines them.
+      this.glowTarget(tgt, `✨ Drop to combine into ${getDef(tgt.result).name}`, tgt.result);
       return;
     }
+    if (p.y >= BENCH_Y - 30) return;
     const g = this.gridPos(v);
     const ok = canMove(this.run, uid, { where: 'board', x: g.x, y: g.y, rot: f.p.rot });
     this.preview.fillStyle(ok ? C.good : C.bad, 0.35);
