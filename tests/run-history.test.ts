@@ -27,6 +27,10 @@ describe('run history', () => {
       expect(h.board?.items.length).toBeGreaterThan(0);
       expect(h.enemyBoard?.items.length).toBeGreaterThan(0);
       expect(h.duration).toBeGreaterThan(0);
+      // Fight recap: the loser ends on 0 HP.
+      expect(h.hp?.[h.won ? 1 : 0]).toBe(0);
+      expect(h.maxHp?.[0]).toBeGreaterThan(0);
+      expect(h.taken?.[0]).toBeGreaterThanOrEqual(0);
     }
     // Snapshots, not live references: later rounds don't rewrite earlier boards.
     expect(run.history[0].board).not.toBe(run.board);

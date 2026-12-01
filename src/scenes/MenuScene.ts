@@ -33,6 +33,8 @@ export class MenuScene extends Phaser.Scene {
     text(this, W / 2, 120, '🎒', 90).setOrigin(0.5);
     volumeSlider(this, W - 250, 44, 180);
     this.streakBadge(winStreak());
+    // Past runs on this device (same screen as the end of a run, opened on the list).
+    button(this, W - 100, 120, 170, 54, '📜 Past runs', () => this.scene.start('end', { browse: true }), { size: 20 });
     text(this, W / 2, 222, 'Backpack Battler', 56, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
     text(this, W / 2, 278, 'Win 10 battles before you lose 5 lives · pick your champion', 22, '#a59fc0').setOrigin(0.5);
 

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CHAMPIONS } from '../data';
-import { WINS_TO_WIN, saveRun, type RoundRecord } from '../game/run';
+import { WINS_TO_WIN, isOver, saveRun, type RoundRecord } from '../game/run';
 import { drawableBoard, loadPastRuns, rememberRun, summarize, type PastRun } from '../game/runHistory';
 import { size, type Board } from '../game/grid';
 import { session } from '../game/session';
@@ -8,6 +8,8 @@ import { champIcon } from '../ui/championView';
 import { drawItem } from '../ui/itemView';
 import { C, H, W, button, hex, text } from '../ui/theme';
 import { sfx } from '../audio/sfx';
+
+export type EndData = { finished?: boolean; browse?: boolean; past?: PastRun; current?: boolean };
 
 const ROW_H = 54;
 /** The run that just ended, so "Back" from an older run returns to it. */
@@ -27,29 +29,52 @@ export class EndScene extends Phaser.Scene {
   /** True when showing an earlier run rather than the one just finished. */
   private past = false;
   private overlay: Phaser.GameObjects.Container | null = null;
+  /** Opened from the menu: shows the past runs list first, and Back returns to the menu. */
+  private browse = false;
 
   constructor() {
     super('end');
   }
 
-  init(data: { past?: PastRun; current?: boolean }) {
+  /**
+   * Phaser keeps the last data a scene was started with when it is started again without data,
+   * so every caller says which mode it wants: `finished` (the run that just ended, from the fight),
+   * `browse` (past runs, from the menu) or `past` (one earlier run).
+   */
+  init(data: EndData) {
     this.overlay = null;
+    this.browse = false;
+    const run = session.run;
+    if (data?.finished && run && isOver(run)) {
+      this.past = false;
+      saveRun(null);
+      this.viewing = justFinished = summarize(run);
+      rememberRun(this.viewing);
+      sfx.play(run.wins >= WINS_TO_WIN ? 'runWon' : 'runLost');
+      return;
+    }
     if (data?.past) {
       this.viewing = data.past;
       this.past = !data.current;
       return;
     }
-    const run = session.run!;
-    this.past = false;
-    saveRun(null);
-    this.viewing = justFinished = summarize(run);
-    rememberRun(this.viewing);
-    sfx.play(run.wins >= WINS_TO_WIN ? 'runWon' : 'runLost');
+    // From the menu (or anything unexpected): browse past runs, never a stale one as if it just ended.
+    justFinished = null;
+    this.browse = true;
+    this.past = true;
+    this.viewing = loadPastRuns()[0] ?? null!;
   }
 
   create() {
     this.cameras.main.setBackgroundColor(C.bg);
     const r = this.viewing;
+    if (!r) {
+      text(this, W / 2, 400, '📜', 90).setOrigin(0.5);
+      text(this, W / 2, 520, 'No finished runs yet', 36, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
+      text(this, W / 2, 576, 'Finish a run and it will show up here.', 22, '#a59fc0').setOrigin(0.5);
+      button(this, W / 2, H - 110, 440, 90, '← Back to menu', () => this.scene.start('menu'), { size: 28 });
+      return;
+    }
     const won = r.wins >= WINS_TO_WIN;
 
     champIcon(this, 110, 120, r.championId, 110);
@@ -58,13 +83,17 @@ export class EndScene extends Phaser.Scene {
     text(this, 190, 168, this.past ? new Date(r.endedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : `❤️ ${r.lives} ${r.lives === 1 ? 'life' : 'lives'} left`, 22, '#a59fc0');
 
     text(this, 60, 260, 'Run history', 30, '#f3efe0', { fontStyle: 'bold' });
-    text(this, W - 60, 268, 'Tap a round to see both boards', 18, '#a59fc0').setOrigin(1, 0);
+    if (r.history.length) {
+      const last = r.history.length - 1;
+      button(this, W - 160, 278, 240, 56, this.past ? '🔎 Last fight' : '🔎 Final fight', () => this.showRound(last), { size: 22, fill: C.buttonHi });
+    }
     this.drawRounds(r.history);
+    if (this.browse) this.showPastRuns();
 
     const by = H - 110;
     if (this.past) {
-      button(this, W / 2 - 165, by, 300, 90, '← Back', () => {
-        if (justFinished) this.scene.start('end', { past: justFinished, current: true });
+      button(this, W / 2 - 165, by, 300, 90, justFinished ? '← Back' : '← Menu', () => {
+        if (justFinished) this.scene.start('end', { past: justFinished, current: true } satisfies EndData);
         else this.scene.start('menu');
       }, { size: 28 });
       button(this, W / 2 + 165, by, 300, 90, '📜 Past runs', () => this.showPastRuns(), { size: 28 });
@@ -72,6 +101,7 @@ export class EndScene extends Phaser.Scene {
       button(this, W / 2 - 165, by, 300, 90, '📜 Past runs', () => this.showPastRuns(), { size: 28 });
       button(this, W / 2 + 165, by, 300, 90, 'Back to menu', () => {
         session.run = null;
+        justFinished = null;
         this.scene.start('menu');
       }, { size: 28, fill: 0x166534 });
     }
@@ -132,18 +162,27 @@ export class EndScene extends Phaser.Scene {
     o.add(text(this, W / 2, 128, sub.join('   '), 20, '#a59fc0').setOrigin(0.5, 0));
 
     const boxW = W - 96;
-    const boxH = 380;
-    const side = (y: number, who: string, champ: string | undefined, board: Board | undefined, dealt: number | undefined) => {
-      o.add(this.add.graphics().fillStyle(0x12101b, 1).fillRoundedRect(48, y, boxW, boxH + 64, 16));
+    const boxH = 466;
+    const side = (y: number, k: 0 | 1, who: string, champ: string | undefined, board: Board | undefined) => {
+      o.add(this.add.graphics().fillStyle(0x12101b, 1).fillRoundedRect(48, y, boxW, boxH, 16));
       if (champ) o.add(champIcon(this, 84, y + 32, champ, 46).root);
-      o.add(text(this, champ ? 118 : 64, y + 32, `${who}${champ ? ` · ${champName(champ)}` : ''}`, 24, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-      if (dealt !== undefined) o.add(text(this, W - 68, y + 32, `⚔️ ${dealt} dmg`, 20, '#e7e2f7').setOrigin(1, 0.5));
+      const label = `${who}${champ ? ` · ${champName(champ)}` : ''}`;
+      o.add(text(this, champ ? 118 : 64, y + 32, label.length > 30 ? label.slice(0, 29) + '…' : label, 24, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      if (rec.hp && rec.maxHp) o.add(text(this, W - 68, y + 32, `❤️ ${rec.hp[k]}/${rec.maxHp[k]}`, 20, rec.hp[k] > 0 ? '#86efac' : '#fca5a5').setOrigin(1, 0.5));
+      // Fight recap line: what this side did in the fight.
+      const parts: string[] = [];
+      if (rec.dealt) parts.push(`⚔️ ${rec.dealt[k]} dealt`);
+      if (rec.taken) parts.push(`💢 ${rec.taken[k]} taken`);
+      if (rec.healed?.[k]) parts.push(`💚 ${rec.healed[k]} healed`);
+      if (rec.shields?.[k]) parts.push(`🛡️ ${rec.shields[k]} shield`);
+      if (parts.length) o.add(text(this, 64, y + 64, parts.join('   '), 18, '#c9c3e0'));
+      const top = y + (parts.length ? 92 : 62);
       const b = drawableBoard(board);
-      if (b && (b.bags.length || b.items.length)) o.add(miniBoard(this, b, 60, y + 60, boxW - 24, boxH - 8));
-      else o.add(text(this, W / 2, y + 60 + boxH / 2, 'Board not recorded for this round.', 20, '#a59fc0').setOrigin(0.5));
+      if (b && (b.bags.length || b.items.length)) o.add(miniBoard(this, b, 60, top, boxW - 24, y + boxH - 10 - top));
+      else o.add(text(this, W / 2, (top + y + boxH) / 2, 'Board not recorded for this round.', 20, '#a59fc0').setOrigin(0.5));
     };
-    side(170, 'You', me, rec.board, rec.dealt?.[0]);
-    side(170 + boxH + 84, rec.enemy, them, rec.enemyBoard, rec.dealt?.[1]);
+    side(166, 0, 'You', me, rec.board);
+    side(166 + boxH + 14, 1, rec.enemy, them, rec.enemyBoard);
 
     const by = H - 100;
     const prev = button(this, 130, by, 170, 76, '‹ Prev', () => this.showRound(i - 1), { size: 24 });
@@ -186,7 +225,7 @@ export class EndScene extends Phaser.Scene {
         sfx.play('click');
         // The just-finished run stays reachable through the session, so "Back" returns to it.
         if (current) return this.closeOverlay();
-        this.scene.start('end', { past: r, current: r.runId === justFinished?.runId });
+        this.scene.start('end', { past: r, current: r.runId === justFinished?.runId } satisfies EndData);
       });
       o.add(zone);
     });

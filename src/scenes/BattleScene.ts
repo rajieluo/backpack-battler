@@ -1052,7 +1052,8 @@ export class BattleScene extends Phaser.Scene {
     const over = isOver(run);
     box.add(button(this, 0, BH / 2 - 52, 440, 72, over ? 'See results' : 'Next round', () => {
       session.battle = null;
-      this.scene.start(over ? 'end' : 'shop');
+      // Always pass data: Phaser reuses a scene's last start data otherwise (an old run's history).
+      this.scene.start(over ? 'end' : 'shop', over ? { finished: true } : undefined);
     }, { size: 30, fill: 0x166534 }));
     box.setScale(0.8).setAlpha(0);
     this.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 220, ease: 'Back.easeOut' });
