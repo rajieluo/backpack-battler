@@ -3,7 +3,7 @@ import { getDef, priceOf, craftCost, sellValue, CHAMPIONS, ITEM_BY_ID, RECIPES, 
 import { BOARD_H, BOARD_W, canPlaceBag, canPlaceItem, cellsOf, recipeFor, neighbours, pendingMerges, size, shapeCells, cellCount, type Rot } from '../game/grid';
 import { computeStats } from '../sim/combat';
 import {
-  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, canMove, buyTo, canSell, combine, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
+  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, opponentPool, type PoolSlot, canMove, buyTo, canSell, combine, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
 } from '../game/run';
 import { session } from '../game/session';
 import { drawItem, inlineItems, itemIcon, outlineCells } from '../ui/itemView';
@@ -13,6 +13,7 @@ import { drawShapeFit, recipesUsing, resultCard, showRecipesFor } from '../ui/re
 import { C, H, RARITY_COLOR, RARITY_FILL, W, button, floatText, hex, text } from '../ui/theme';
 import { sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
+import { champIcon } from '../ui/championView';
 
 const CELL = 72;
 const BX = (W - BOARD_W * CELL) / 2; // board left
@@ -226,7 +227,34 @@ export class ShopScene extends Phaser.Scene {
     this.renderInfo(merges.map((m) => getDef(m.result).name));
 
     // ---- fight ----
-    L(button(this, W / 2, H - 14 - FIGHT_H / 2, W - 48, FIGHT_H, '⚔️  Fight!', () => this.startFight(), { fill: 0x9a3412, size: 34 }));
+    // Fight sits beside this round's opponent pool (Roger, Dec 1: see which champions you might face).
+    const POOL_W = 300;
+    this.renderPool(24, H - 14 - FIGHT_H, POOL_W, FIGHT_H);
+    const fx = 24 + POOL_W + 12;
+    L(button(this, (fx + W - 24) / 2, H - 14 - FIGHT_H / 2, W - 24 - fx, FIGHT_H, '⚔️  Fight!', () => this.startFight(), { fill: 0x9a3412, size: 34 }));
+  }
+
+  /** Small portraits of the champions in this round's opponent pool; tap for details. */
+  private renderPool(x: number, y: number, w: number, h: number) {
+    const slots = opponentPool(this.run);
+    const box = this.add.container(x, y);
+    const g = this.add.graphics();
+    g.fillStyle(C.panel, 1).fillRoundedRect(0, 0, w, h, 14);
+    box.add(g);
+    box.add(text(this, w / 2, 11, 'Possible opponents', 13, '#a59fc0').setOrigin(0.5));
+    const d = 38, gap = (w - 12 - slots.length * d) / (slots.length - 1);
+    slots.forEach((s, i) => {
+      const cx = 6 + d / 2 + i * (d + gap), cy = h - 6 - d / 2;
+      const ring = this.add.graphics();
+      ring.fillStyle(s.kind === 'ghost' ? 0x3b2f63 : 0x26233a, 1).fillCircle(cx, cy, d / 2 + 2);
+      ring.lineStyle(2, s.kind === 'ghost' ? 0xc4b5fd : 0x6b6585, 1).strokeCircle(cx, cy, d / 2 + 2);
+      box.add(ring);
+      box.add(champIcon(this, cx, cy, s.championId, d - 4).root);
+      box.add(text(this, cx + d / 2 - 2, cy + d / 2 - 4, s.kind === 'ghost' ? '👻' : '🤖', 13).setOrigin(0.5));
+    });
+    box.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
+    box.on('pointerup', () => { if (!this.dragging) showPoolInfo(this, slots, this.run.round); });
+    this.layer.add(box);
   }
 
   private renderInfo(mergeNames: string[]) {
@@ -648,4 +676,37 @@ function recipeInfo(id: string): string | null {
   const uses = RECIPES.filter((r) => r.a === id || r.b === id).map((r) => `+ ${name(r.a === id ? r.b : r.a)} → ${name(r.result)}`);
   if (!uses.length) return null;
   return uses.length > 2 ? `✨ Builds into ${uses.map((u) => u.split('→ ')[1]).join(', ')} (📖 for parts)` : `✨ ${uses.join('  ·  ')}`;
+}
+
+/** Popup listing this round's opponent pool. Tap anywhere to close. */
+function showPoolInfo(scene: Phaser.Scene, slots: PoolSlot[], round: number) {
+  const root = scene.add.container(0, 0).setDepth(70);
+  root.add(scene.add.rectangle(0, 0, W, H, 0x000000, 0.6).setOrigin(0).setInteractive().on('pointerup', () => root.destroy()));
+  const PX = 40, PW = W - 80, ROW = 74;
+  const nGhost = slots.filter((s) => s.kind === 'ghost').length;
+  const PH = 130 + slots.length * ROW + 50;
+  const PY = Math.max(24, (H - PH) / 2);
+  const g = scene.add.graphics();
+  g.fillStyle(0x1b1828, 1).fillRoundedRect(PX, PY, PW, PH, 18);
+  g.lineStyle(3, C.gold, 1).strokeRoundedRect(PX, PY, PW, PH, 18);
+  root.add(g);
+  root.add(text(scene, PX + 28, PY + 24, `⚔️ Round ${round} opponents`, 26, '#f3efe0', { fontStyle: 'bold' }));
+  root.add(text(scene, PX + 28, PY + 66,
+    nGhost
+      ? `${nGhost} recorded player ${nGhost === 1 ? 'run' : 'runs'} with the closest record, ${slots.length - nGhost ? `${slots.length - nGhost} ${slots.length - nGhost === 1 ? 'bot' : 'bots'} fill the rest` : 'no bots'}. You fight one of them at random.`
+      : `No recorded players at this round yet, so ${slots.length} bots. You fight one of them at random.`,
+    16, '#a59fc0', { wordWrap: { width: PW - 56 } }));
+  slots.forEach((s, i) => {
+    const y = PY + 130 + i * ROW;
+    const rg = scene.add.graphics();
+    rg.fillStyle(s.kind === 'ghost' ? 0x2a2440 : 0x22202f, 1).fillRoundedRect(PX + 24, y, PW - 48, ROW - 8, 12);
+    root.add(rg);
+    root.add(champIcon(scene, PX + 24 + 36, y + (ROW - 8) / 2, s.championId, 52).root);
+    const c = CHAMPIONS[s.championId];
+    root.add(text(scene, PX + 104, y + 10, `${c?.name ?? s.championId}`, 20, '#f3efe0', { fontStyle: 'bold' }));
+    root.add(text(scene, PX + 104, y + 38,
+      s.kind === 'ghost' ? `👻 ${s.name} · 🏆 ${s.wins} ❤️ ${s.lives}` : '🤖 Bot', 15, s.kind === 'ghost' ? '#c4b5fd' : '#8f89aa'));
+    root.add(text(scene, PX + PW - 40, y + (ROW - 8) / 2, c?.role ?? '', 14, '#6b6585').setOrigin(1, 0.5));
+  });
+  root.add(text(scene, W / 2, PY + PH - 26, 'Tap anywhere to close', 15, '#6b6585').setOrigin(0.5));
 }

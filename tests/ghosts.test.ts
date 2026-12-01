@@ -109,3 +109,23 @@ describe('ghosts (async PvP)', () => {
     for (const it of board.items) expect(canPlaceItem(board, it, it.uid)).toBe(true);
   });
 });
+
+describe('opponent pool shown in the shop', () => {
+  it('lists 6 slots, ghosts first, and the fight draws its opponent from that list', async () => {
+    const { ghosts } = await import('../src/game/ghosts');
+    const { opponentPool } = await import('../src/game/run');
+    for (let seed = 0; seed < 40; seed++) {
+      const run = newRun(1000 + seed, 'kesh');
+      const pool = opponentPool(run);
+      expect(pool).toHaveLength(6);
+      const firstBot = pool.findIndex((s) => s.kind === 'bot');
+      if (firstBot >= 0) expect(pool.slice(firstBot).every((s) => s.kind === 'bot')).toBe(true);
+      // Same run state, same pool.
+      expect(opponentPool(run)).toEqual(pool);
+      const { slot } = ghosts.matchup(run);
+      const setup = fight(run);
+      expect(setup.champions[1]).toBe(pool[slot].championId);
+      expect(setup.enemySource).toBe(pool[slot].kind);
+    }
+  });
+});
