@@ -93,8 +93,8 @@ export interface ItemDef {
    * for `duration` s. Each hits the enemy once on touch, for the ultimate's bolt damage.
    */
   starTrap?: { stars: number; ring: number; starR: number; revs: number; duration: number; startCharge: number };
-  /** Legendary (Brakka): each taunt ultimate, lose `share` of your armor and MR for `duration` s; all your damage is +ampPer per point lost meanwhile. */
-  berserk?: { share: number; ampPer: number; duration: number };
+  /** Legendary (Brakka): each taunt ultimate, lose `share` of your armor and MR for `duration` s; meanwhile all your damage is +ampPer and your attack speed +asPer per point lost. */
+  berserk?: { share: number; ampPer: number; duration: number; asPer: number };
   /** Legendary (Pebble): the Growth ultimate also drops this many boulders (the Stonewall skill's) around the caster, on top of its usual limit. */
   ultRocks?: number;
   /** All the caster's boulders (Stonewall and ultimate) never break from projectiles (they still stop them) and hit an enemy bouncing off them for base + maxHp × caster's max HP. */
