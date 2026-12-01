@@ -1141,6 +1141,11 @@ export class BattleScene extends Phaser.Scene {
     this.bounceSnap = Math.max(this.bounceSnap, upto);
   }
 
+  /** True while the fight is playing back (not paused, not on the results panel); read by ui/frameRate.ts. */
+  get playing() {
+    return !this.done && !this.paused;
+  }
+
   update(_time: number, delta: number) {
     if (this.done || this.dying || this.paused) return;
     const battle = session.battle!;
