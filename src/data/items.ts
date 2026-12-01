@@ -34,7 +34,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'bramble_mail', name: 'Thornweave Mail', rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🥀',
     desc: '+60 armor. Thorns 6.', stats: { armor: 60, thorns: 6 } },
   { kind: 'item', id: 'giants_belt', name: "Titan's Girdle", rarity: 'Epic', w: 1, h: 3, tags: ['Armor'], icon: '🎗️',
-    desc: '+10 max HP. +3 HP regen per second. Adjacent Armor items give 5% more armor and magic resist.', stats: { hp: 10, regen: 3 }, adjArmorPct: 0.05, synergy: { needs: 'armor', max: 4 } },
+    desc: '+20 armor. +3 HP regen per second. Adjacent Armor items give 5% more armor and magic resist.', stats: { armor: 20, regen: 3 }, adjArmorPct: 0.05, synergy: { needs: 'armor', max: 4 } },
   { kind: 'item', id: 'heart_of_stone', name: 'Heart of Stone', rarity: 'Legendary', w: 2, h: 3, tags: ['Gem', 'Armor'], icon: '🗿', champion: 'brakka',
     desc: '+30 armor. Every 2s, gain 3 armor and shield equal to 8% of your armor.', stats: { armor: 30 }, stoneShield: { cooldown: 2, pct: 0.08, armor: 3 } },
   // Big bases (2x4)
@@ -52,7 +52,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'blasting_wand', name: 'Sparkcaster Wand', rarity: 'Common', w: 1, h: 2, tags: ['Weapon', 'Magic'], icon: '🎇',
     desc: '+15 ability power. +20 starting mana.', stats: { ap: 15, mana: 20 } },
   { kind: 'item', id: 'warded_bracer', name: 'Warded Bracer', rarity: 'Common', w: 1, h: 2, tags: ['Armor'], icon: '🧤',
-    desc: '+22 armor.', stats: { armor: 22 } },
+    desc: '+13 armor.', stats: { armor: 13 } },
   { kind: 'item', id: 'dark_shard', name: 'Dark Shard', rarity: 'Common', w: 1, h: 1, tags: ['Gem'], icon: '🔮', price: 6,
     desc: '+5 ability power for each adjacent Magic item.', adjMagicAp: 5, synergy: { needs: 'magic', max: 4 } },
   { kind: 'item', id: 'primer_tome', name: 'Primer Tome', rarity: 'Common', w: 1, h: 2, tags: ['Magic'], icon: '📘',
@@ -126,7 +126,7 @@ export const ITEMS: ItemDef[] = [
 
 export const RECIPES: { a: string; b: string; result: string }[] = [
   { a: 'iron_plate', b: 'spiked_shield', result: 'bramble_mail' },
-  { a: 'iron_plate', b: 'troll_hide', result: 'giants_belt' },
+  { a: 'warded_bracer', b: 'troll_hide', result: 'giants_belt' },
   { a: 'ga_sword', b: 'agility_cloak', result: 'boundless_edge' },
   { a: 'ga_sword', b: 'leech_fang', result: 'crimson_drinker' },
   { a: 'ga_sword', b: 'iron_plate', result: 'angels_bargain' },
