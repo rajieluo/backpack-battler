@@ -16,6 +16,7 @@ import { sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { champIcon } from '../ui/championView';
 import { SECONDARY_TAP } from '../ui/singleTouch';
+import { setTarget, targetPlan, type TargetPlan } from '../game/target';
 
 const CELL = 72;
 const BX = (W - BOARD_W * CELL) / 2; // board left
@@ -93,6 +94,8 @@ export class ShopScene extends Phaser.Scene {
     this.layer.removeAll(true);
     const run = this.run;
     const L = (o: Phaser.GameObjects.GameObject) => this.layer.add(o);
+    // Build target (Roger, Dec 1): parts still needed glow in the shop, owned parts are outlined.
+    const plan = targetPlan(run);
 
     // ---- header ----
     const hg = this.add.graphics();
@@ -132,6 +135,12 @@ export class ShopScene extends Phaser.Scene {
       g.lineStyle(this.selectedOffer === i || offer.locked ? 4 : 2, edge, 1);
       g.strokeRoundedRect(0, 0, CARD_W, CARD_H, 14);
       card.add(itemIcon(this, CARD_W / 2, 52, def.id, 62, 46));
+      if (plan?.want.has(def.id)) {
+        // Needed for the target: a cyan ring just outside the card and a 🎯 corner badge.
+        g.lineStyle(3, C.target, 1).strokeRoundedRect(-3, -3, CARD_W + 6, CARD_H + 6, 16);
+        g.fillStyle(C.target, 1).fillCircle(CARD_W - 8, 8, 17);
+        card.add(text(this, CARD_W - 8, 9, '🎯', 18).setOrigin(0.5));
+      }
       if (offer.locked) {
         g.fillStyle(C.gold, 1).fillRoundedRect(CARD_W / 2 - 40, -12, 80, 24, 12);
         card.add(text(this, CARD_W / 2, 0, 'LOCKED', 14, '#1c1829', { fontStyle: 'bold' }).setOrigin(0.5));
@@ -180,7 +189,8 @@ export class ShopScene extends Phaser.Scene {
       this.commit();
     }, { size: 21 }).setEnabled(run.gold >= REROLL_COST);
     L(rr);
-    L(text(this, 190, SHOP_BOTTOM, 'Drag a card into your bag or storage to buy it (or tap it, then Buy). 🔒 keeps it. Tap an item to rotate. Drop a part on its partner to combine.', 16, '#a59fc0', { wordWrap: { width: 510 } }).setOrigin(0, 0.5));
+    if (plan) this.renderTarget(plan, 190, SHOP_BOTTOM - 27, W - 16 - 190, 54);
+    else L(text(this, 190, SHOP_BOTTOM, 'Drag a card into your bag or storage to buy it. 🔒 keeps it. Tap an item to rotate. Drop a part on its partner to combine. 📖 → 🎯 to pick an item to build.', 16, '#a59fc0', { wordWrap: { width: 510 } }).setOrigin(0, 0.5));
 
     // ---- board ----
     const bg = this.add.graphics();
@@ -205,6 +215,11 @@ export class ShopScene extends Phaser.Scene {
       v.setPosition(BX + it.x * CELL, BY + it.y * CELL);
       L(v);
       this.makeDraggable(v, it.uid);
+      if (plan?.uids.has(it.uid)) {
+        const o = this.add.graphics();
+        outlineCells(o, shapeCells(it.defId, it.rot), CELL, 5, 3, C.target, BX + it.x * CELL, BY + it.y * CELL);
+        L(o);
+      }
       if (it.uid === this.selected || nearUids.has(it.uid)) {
         const o = this.add.graphics();
         outlineCells(o, shapeCells(it.defId, it.rot), CELL, 2, it.uid === this.selected ? 4 : 3, it.uid === this.selected ? 0xffffff : 0xfde68a, BX + it.x * CELL, BY + it.y * CELL);
@@ -231,6 +246,7 @@ export class ShopScene extends Phaser.Scene {
       L(v);
       // The whole storage slot is the hit area, so tapping anywhere in it selects/rotates (or drags) the item.
       this.makeDraggable(v, it.uid, cell, new Phaser.Geom.Rectangle(sx - v.x, BENCH_Y - v.y, SLOT, SLOT));
+      if (plan?.uids.has(it.uid)) L(this.add.graphics().lineStyle(3, C.target, 1).strokeRoundedRect(sx + 2, BENCH_Y + 2, SLOT - 4, SLOT - 4, 9));
       if (it.uid === this.selected) {
         const o = this.add.graphics().lineStyle(4, 0xffffff, 1).strokeRoundedRect(BENCH_X + i * (SLOT + SLOT_GAP), BENCH_Y, SLOT, SLOT, 10);
         L(o);
@@ -640,8 +656,52 @@ export class ShopScene extends Phaser.Scene {
     }
     L(text(this, right, y + hgt / 2, shown < uses.length ? `+${uses.length - shown} 📖` : '📖', 16, '#fde68a').setOrigin(1, 0.5));
     const z = this.add.zone(left - 8, y - 4, right - left + 16, hgt + 8).setOrigin(0).setInteractive({ useHandCursor: true });
-    z.on('pointerup', () => showRecipesFor(this, defId, owned));
+    z.on('pointerup', () => showRecipesFor(this, defId, owned, 60, this.targetHook()));
     L(z);
+  }
+
+  /** Lets the recipe popup set the build target. */
+  private targetHook() {
+    return {
+      current: () => this.run.target,
+      set: (id: string | null) => {
+        setTarget(this.run, id);
+        sfx.play(id ? 'lock' : 'unlock');
+        this.commit();
+      },
+    };
+  }
+
+  /** Target chip beside Reroll: the target, the parts still to buy, and ✕ to clear. Tap it for the recipe. */
+  private renderTarget(plan: TargetPlan, x: number, y: number, w: number, h: number) {
+    const L = (o: Phaser.GameObjects.GameObject) => this.layer.add(o);
+    const g = this.add.graphics();
+    g.fillStyle(0x0b2a33, 1).fillRoundedRect(x, y, w, h, 12);
+    g.lineStyle(2, C.target, 1).strokeRoundedRect(x, y, w, h, 12);
+    L(g);
+    const X = 46;
+    const def = getDef(plan.target);
+    const segs: (string | { id: string })[] = ['🎯 ', { id: plan.target }, ` ${def.name}`];
+    if (plan.done) segs.push('  ✓ built!');
+    else {
+      segs.push('   need ');
+      for (const id of plan.missing) segs.push({ id });
+      // One part left: name it too.
+      if (plan.missing.length === 1) segs.push(` ${getDef(plan.missing[0]).name}`);
+    }
+    const line = inlineItems(this, x + 12, y + (h - 34) / 2, segs, 17, plan.done ? '#86efac' : '#e0f7fb', { fontStyle: 'bold', box: 34 });
+    const maxW = w - X - 20;
+    if (line.getData('w') > maxW) line.setScale(maxW / line.getData('w')).setY(y + (h - 34 * line.scale) / 2);
+    L(line);
+    const owned = new Set([...this.run.board.items, ...this.run.bench].map((i) => i.defId));
+    const z = this.add.zone(x, y, w - X, h).setOrigin(0).setInteractive({ useHandCursor: true });
+    z.on('pointerup', () => showRecipesFor(this, plan.target, owned, 60, this.targetHook()));
+    L(z);
+    const clear = button(this, x + w - X / 2 - 4, y + h / 2, X - 4, h - 12, '✕', () => {
+      setTarget(this.run, null);
+      this.commit();
+    }, { size: 20, fill: 0x164e5c });
+    L(clear);
   }
 
   private showResult(resultId: string) {

@@ -2,7 +2,14 @@ import Phaser from 'phaser';
 import { getDef, ITEM_BY_ID, RECIPES, craftCost, priceOf } from '../data';
 import { cellCount, size } from '../game/grid';
 import { drawItem, inlineItems } from './itemView';
-import { C, H, RARITY_COLOR, W, hex, text } from './theme';
+import { C, H, RARITY_COLOR, W, button, hex, text } from './theme';
+import { canTarget } from '../game/target';
+
+/** Lets the popup set the run's build target (shop only): a "Build this" button on crafted items. */
+export interface TargetHook {
+  current: () => string | undefined;
+  set: (id: string | null) => void;
+}
 
 /** Recipes that use `id` as a part (Roger: tap a component to plan what it builds into). */
 export function recipesUsing(id: string) {
@@ -48,14 +55,14 @@ export const hasRecipes = (id: string) => RECIPES.some((r) => r.result === id ||
 /** Full-screen recipe view for `id`: what it is made from, and everything it builds into with the partner part.
  *  Basic items also list the next tier (Roger): under each blue, the purples it builds into and their partner.
  *  Every item shown is tappable and replaces the popup with that item's view, so players can walk the tree. */
-export function showRecipesFor(scene: Phaser.Scene, id: string, owned: Set<string>, depth = 60): Phaser.GameObjects.Container {
+export function showRecipesFor(scene: Phaser.Scene, id: string, owned: Set<string>, depth = 60, target?: TargetHook): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0).setDepth(depth).setName('popup');
   root.add(scene.add.rectangle(0, 0, W, H, 0x000000, 0.65).setOrigin(0).setInteractive().on('pointerup', () => root.destroy()));
   let body: Phaser.GameObjects.Container | null = null;
   // Tapping an item just swaps what the popup shows (Roger: no Back button, no history).
   const show = (cur: string) => {
     body?.destroy();
-    body = recipeBody(scene, cur, owned, show);
+    body = recipeBody(scene, cur, owned, show, target && { ...target, set: (t) => { target.set(t); root.destroy(); } });
     root.add(body);
   };
   show(id);
@@ -63,7 +70,7 @@ export function showRecipesFor(scene: Phaser.Scene, id: string, owned: Set<strin
 }
 
 function recipeBody(
-  scene: Phaser.Scene, id: string, owned: Set<string>, go: (id: string) => void,
+  scene: Phaser.Scene, id: string, owned: Set<string>, go: (id: string) => void, target?: TargetHook,
 ): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0);
   const from = RECIPES.find((r) => r.result === id);
@@ -78,7 +85,9 @@ function recipeBody(
   const meta = text(scene, infoX, 0, `${me.rarity} · ${cellsLabel(id)}`, 14, '#fde68a');
   const desc = text(scene, infoX, 0, me.desc, 15, '#e7e2f7', { wordWrap: { width: PX + PW - 24 - infoX } });
   const INFO = Math.max(INFO_BOX + 16, 22 + desc.height + 22);
-  const content = INFO + (from ? LABEL + FROM : 0) + (uses.length ? LABEL + uses.reduce((s, u) => s + rowH(u.next.length), 0) : 0);
+  // Build target button (Roger, Dec 1): pick a blue/purple and the shop highlights its parts.
+  const TARGET = target && canTarget(id) ? 64 : 0;
+  const content = INFO + TARGET + (from ? LABEL + FROM : 0) + (uses.length ? LABEL + uses.reduce((s, u) => s + rowH(u.next.length), 0) : 0);
   const PH = Math.min(H - 40, 110 + content + 50);
   const PY = (H - PH) / 2;
   const g = scene.add.graphics();
@@ -180,5 +189,9 @@ function recipeBody(
   }
   root.add(text(scene, W / 2, PY + PH - 34, 'Tap outside to close', 15, '#6b6585').setOrigin(0.5, 0));
   root.add(zones);
+  if (TARGET && target) {
+    const on = target.current() === id;
+    root.add(button(scene, W / 2, y + 28, PW - 24, 52, on ? '🎯 Your target · tap to clear' : '🎯 Build this: highlight its parts', () => target.set(on ? null : id), { size: 20, fill: on ? 0x6b4f12 : 0x0e7490 }));
+  }
   return root;
 }
