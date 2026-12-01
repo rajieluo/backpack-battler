@@ -53,7 +53,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'agility_cloak', name: 'Nimble Cloak', rarity: 'Common', w: 1, h: 2, tags: ['Trinket'], icon: '🧥',
     desc: '+19% crit chance.', stats: { crit: 0.19 } },
   { kind: 'item', id: 'leech_fang', name: 'Leech Fang', rarity: 'Common', w: 1, h: 1, tags: ['Trinket'], icon: '🦷',
-    desc: '+4% lifesteal for each adjacent Weapon. Lifesteal heals only from basic attacks.', adjWeaponLifesteal: 0.04, synergy: { needs: 'weapon', max: 4 } },
+    desc: '+3% lifesteal for each adjacent Weapon. Lifesteal heals only from basic attacks.', adjWeaponLifesteal: 0.03, synergy: { needs: 'weapon', max: 4 } },
   { kind: 'item', id: 'recurve_bow', name: 'Hornbow', rarity: 'Common', w: 1, h: 2, tags: ['Trinket'], icon: '🏹',
     desc: '+5% attack speed for each adjacent Weapon.', adjWeaponAs: 0.05, synergy: { needs: 'weapon', max: 4 } },
   { kind: 'item', id: 'blasting_wand', name: 'Sparkcaster Wand', rarity: 'Common', w: 1, h: 2, tags: ['Weapon', 'Magic'], icon: '🎇',
