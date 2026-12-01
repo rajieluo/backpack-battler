@@ -252,9 +252,7 @@ interface FighterRt extends FighterStats {
   /** Legendaries (Unique, strongest copy applies). Starcaller's Galaxy: the ultimate lays a ring of spinning stars. */
   starTrap: { stars: number; ring: number; starR: number; revs: number; duration: number; startCharge: number } | null;
   /** Berserker's Heart: the Berserk effect, how much armor/MR it took away, its damage bonus and when it ends. */
-  berserk: { share: number; ampPer: number; duration: number; asPer: number } | null;
-  /** Attack speed Berserk gives (from the armor and MR it took). */
-  berserkAs: number;
+  berserk: { share: number; ampPer: number; duration: number } | null;
   berserkLost: [number, number];
   berserkAmp: number;
   berserkUntil: number;
@@ -413,7 +411,6 @@ function buildFighter(f: FighterInput): FighterRt {
     berserk: items.map((i) => i.def.berserk).filter((b) => !!b).sort((a, b) => b!.ampPer - a!.ampPer)[0] ?? null,
     berserkLost: [0, 0],
     berserkAmp: 0,
-    berserkAs: 0,
     berserkUntil: -1,
     ultRocks: Math.max(0, ...items.map((i) => i.def.ultRocks ?? 0)),
     rockBuff: items.map((i) => i.def.rockBuff).find((b) => !!b) ?? null,
@@ -423,6 +420,9 @@ function buildFighter(f: FighterInput): FighterRt {
     ultResetSkill: items.find((i) => i.def.ultResetSkill !== undefined)?.def.ultResetSkill ?? null,
   };
 }
+
+/** Starcaller's Galaxy: inner corners of the star sit at this share of the outer points' distance. */
+const GALAXY_INNER = 0.45;
 
 const round1 = (n: number) => Math.round(n * 100) / 100;
 
@@ -484,9 +484,11 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   }
   let galaxies: Galaxy[] = [];
   let galaxyIds = 0;
+  /** The balls sit on a spinning 5-point star (Roger): even ones on the points (`ring`), odd ones in the inner corners. */
   const starPos = (o: Galaxy, i: number, t: number): [number, number] => {
     const a = (i / o.alive.length) * 2 * Math.PI + o.spin * (t - o.start);
-    return [o.x + Math.cos(a) * o.ring, o.y + Math.sin(a) * o.ring];
+    const rr = i % 2 ? o.ring * GALAXY_INNER : o.ring;
+    return [o.x + Math.cos(a) * rr, o.y + Math.sin(a) * rr];
   };
   const stepOrreries = (t: number) => {
     for (const o of [...galaxies]) {
@@ -1004,7 +1006,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     f.mr += f.berserkLost[1];
     f.berserkLost = [0, 0];
     f.berserkAmp = 0;
-    f.berserkAs = 0;
     f.berserkUntil = -1;
     events.push({ t, kind: 'berserk', side, amp: 0, duration: 0 });
   };
@@ -1059,8 +1060,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         let as = 1 + f.as * (f.champ.asRatio ?? 1) + f.rampStacks * (f.rampAs?.perAttack ?? 0);
         if (t <= f.hasteUntil) as += f.hasteAs;
         if (t <= f.skillHasteUntil) as += f.skillHasteAs;
-        // Berserker's Heart: attack faster while Berserk.
-        if (t <= f.berserkUntil) as += f.berserkAs;
+        // Berserker's Heart: attack speed maxed out while Berserk (the cap below applies), back to normal after.
+        if (t <= f.berserkUntil) as = Infinity;
         // League-style cap: at most MAX_ATTACKS_PER_SEC basic attacks per second.
         as = Math.min(as, MAX_ATTACKS_PER_SEC / f.champ.attackSpeed);
         if (t <= f.slowUntil) as *= 1 - f.slowPct;
@@ -1166,7 +1167,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
             f.mr -= lostM;
             f.berserkLost = [lostA, lostM];
             f.berserkAmp = (lostA + lostM) * f.berserk.ampPer;
-            f.berserkAs = (lostA + lostM) * f.berserk.asPer;
             f.berserkUntil = t + f.berserk.duration;
             events.push({ t, kind: 'berserk', side, amp: round1(f.berserkAmp), duration: f.berserk.duration });
           }

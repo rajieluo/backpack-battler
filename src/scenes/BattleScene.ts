@@ -325,17 +325,21 @@ export class BattleScene extends Phaser.Scene {
     const R = (this.galaxyStarR ??= Math.max(0, ...Object.values(ITEM_BY_ID).map((d) => d.starTrap?.starR ?? 0))) * AS * 1.25;
     for (const [x, y, side] of snaps[i].stars ?? []) {
       const p = this.screen([x, y]);
-      const turn = snaps[i].t * 4 + x * 0.01;
-      const pts: Phaser.Math.Vector2[] = [];
-      for (let k = 0; k < 10; k++) {
-        const a = turn - Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? R * 0.45 : R;
-        pts.push(new Phaser.Math.Vector2(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr));
-      }
       g.fillStyle(SIDE_COLOR[side as Side], 0.3).fillCircle(p.x, p.y, R + 4);
-      g.fillStyle(0xfde047, 1).fillPoints(pts, true);
-      g.lineStyle(2, 0x92400e, 1).strokePoints(pts, true, true);
-      g.fillStyle(0xfffbeb, 1).fillCircle(p.x, p.y, R * 0.22);
+      this.drawStar(g, p.x, p.y, R, snaps[i].t * 4 + x * 0.01);
     }
+  }
+
+  /** A gold 5-point star (Lyra's Starfall stars and Starcaller's Galaxy), turned `turn` radians. */
+  private drawStar(g: Phaser.GameObjects.Graphics, x: number, y: number, R: number, turn: number) {
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let k = 0; k < 10; k++) {
+      const a = turn - Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? R * 0.45 : R;
+      pts.push(new Phaser.Math.Vector2(x + Math.cos(a) * rr, y + Math.sin(a) * rr));
+    }
+    g.fillStyle(0xfde047, 1).fillPoints(pts, true);
+    g.lineStyle(2, 0x92400e, 1).strokePoints(pts, true, true);
+    g.fillStyle(0xfffbeb, 1).fillCircle(x, y, R * 0.22);
   }
 
   /** Stonewall boulders: a lumpy stone with a ring in the owner's colour; cracks show as it takes hits. */
@@ -499,6 +503,12 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       const [r, color] = q[3] === 0 ? [7, 0xc4b5fd] : q[3] === 1 ? [13, 0xe879f9] : [11, 0xfde047];
+      // Starfall (Lyra's bolt ultimate) flies as spinning gold stars, like the Galaxy's (Roger).
+      if (q[3] === 2 && this.champs[q[2] as Side].ult.kind === 'barrage') {
+        g.fillStyle(color, 0.25).fillCircle(p.x, p.y, r * 2);
+        this.drawStar(g, p.x, p.y, r * 1.6, this.elapsed * 4 + n);
+        return;
+      }
       g.fillStyle(color, 0.25).fillCircle(p.x, p.y, r * 2);
       g.fillStyle(color, 1).fillCircle(p.x, p.y, r);
       g.fillStyle(0xffffff, 0.9).fillCircle(p.x, p.y, r * 0.45);
