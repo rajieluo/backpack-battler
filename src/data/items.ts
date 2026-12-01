@@ -124,7 +124,7 @@ export const ITEMS: ItemDef[] = [
     desc: "+75 max HP. Pebble: start each battle with 2 Growth stacks, and each Growth stack gives 50% more max HP. Other champions: +50 more max HP instead. Unique: the Growth effects don't stack with another Mountainheart.", stats: { hp: 75 }, startGrowth: 2, growthHp: 0.5, noGrowthHp: 50 },
   // Wren's items: attack speed / crit / on-hit tree (Dagger → Zeal (Zephyr Blade), Noonquiver (Twinblades) → Phantom Dancer, Runaan's, Kraken, BotRK)
   { kind: 'item', id: 'quill_dagger', name: 'Quill Dagger', rarity: 'Common', w: 1, h: 2, tags: ['Weapon'], icon: '🪶',
-    desc: '+30% attack speed.', stats: { as: 0.3 } },
+    desc: '+20% attack speed.', stats: { as: 0.2 } },
   { kind: 'item', id: 'zephyr_charm', name: 'Zephyr Blade', rarity: 'Rare', w: 2, h: 3, tags: ['Weapon'], icon: '🗡️',
     desc: '+30% attack speed. +18% crit chance.', stats: { as: 0.3, crit: 0.18 } },
   { kind: 'item', id: 'twinquiver', name: 'Twinblades', rarity: 'Rare', w: 1, h: 4, tags: ['Weapon'], icon: '⚔️',
