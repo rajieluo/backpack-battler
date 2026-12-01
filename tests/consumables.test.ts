@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { applyResult, fight, move, newRun } from '../src/game/run';
 import { ITEM_BY_ID, isConsumable } from '../src/data';
+import { findSpot } from '../src/game/grid';
+
+/** A fresh Pebble run with an Apple placed on the board (Pebble no longer starts with one). */
+const runWithApple = () => {
+  const run = newRun(5, 'pebble');
+  const spot = findSpot(run.board, 'apple')!;
+  run.board.items.push({ ...spot, uid: 999 });
+  return run;
+};
 
 describe('consumables', () => {
   it('Potion and Food items are consumables, others are not', () => {
@@ -10,7 +19,7 @@ describe('consumables', () => {
   });
 
   it('are used up by the fight they were on the board for', () => {
-    const run = newRun(5, 'pebble');
+    const run = runWithApple();
     expect(run.board.items.map((i) => i.defId)).toContain('apple');
     const setup = fight(run, false);
     expect(setup.playerBoard.items.map((i) => i.defId)).toContain('apple');
@@ -23,7 +32,7 @@ describe('consumables', () => {
   });
 
   it('stay in storage untouched', () => {
-    const run = newRun(5, 'pebble');
+    const run = runWithApple();
     const apple = run.board.items.find((i) => i.defId === 'apple')!;
     expect(move(run, apple.uid, { where: 'bench' })).toBe(true);
     applyResult(run, fight(run, false));
