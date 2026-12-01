@@ -4,6 +4,8 @@
  * cleanup runs when a ghost's name is shown.
  */
 
+import { isOffensiveName } from './nameFilter';
+
 export const NAME_MAX = 16;
 const KEY = 'backpack-battler:player-name';
 const ASKED_KEY = 'backpack-battler:player-name-asked';
@@ -23,13 +25,25 @@ export function cleanName(raw: unknown): string {
   return [...s].slice(0, NAME_MAX).join('').trim();
 }
 
+/** A cleaned name that is fine to show other players, or '' (offensive or empty). */
+export function safeName(raw: unknown): string {
+  const n = cleanName(raw);
+  return n && !isOffensiveName(n) ? n : '';
+}
+
+/** Why a name can't be saved, or null if it can ('' is allowed: it clears the name). */
+export function nameProblem(raw: string): string | null {
+  const n = cleanName(raw);
+  return n && isOffensiveName(n) ? 'Please pick a different name.' : null;
+}
+
 export function getPlayerName(): string {
-  try { return cleanName(localStorage.getItem(KEY)); } catch { return ''; }
+  try { return safeName(localStorage.getItem(KEY)); } catch { return ''; }
 }
 
 /** Saves the cleaned name (an empty name clears it) and returns what was saved. */
 export function setPlayerName(raw: string): string {
-  const name = cleanName(raw);
+  const name = safeName(raw);
   try {
     if (name) localStorage.setItem(KEY, name);
     else localStorage.removeItem(KEY);

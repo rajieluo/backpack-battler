@@ -2,7 +2,7 @@
  * Name entry on the main menu. A small HTML overlay (not a Phaser text object) so phones get their
  * own keyboard, paste and autocorrect. Resolves with the saved name, or null if cancelled.
  */
-import { NAME_MAX, cleanName, getPlayerName, markNameAsked, setPlayerName } from '../game/playerName';
+import { NAME_MAX, cleanName, getPlayerName, markNameAsked, nameProblem, setPlayerName } from '../game/playerName';
 import { FONT } from './theme';
 import { wakeRendering } from './frameRate';
 
@@ -56,7 +56,12 @@ export function askPlayerName(opts: { first?: boolean } = {}): Promise<string | 
 
     const update = () => {
       const n = [...cleanName(input.value)].length;
-      count.textContent = `${n}/${NAME_MAX}`;
+      const problem = nameProblem(input.value);
+      count.textContent = problem ?? `${n}/${NAME_MAX}`;
+      count.style.color = problem ? '#f87171' : '#8f89aa';
+      input.style.borderColor = problem ? '#f87171' : '#3d3560';
+      save.disabled = !!problem;
+      save.style.opacity = problem ? '0.45' : '1';
     };
     input.addEventListener('input', update);
     update();
@@ -69,6 +74,7 @@ export function askPlayerName(opts: { first?: boolean } = {}): Promise<string | 
     };
     box.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (nameProblem(input.value)) { update(); input.focus(); return; }
       close(setPlayerName(input.value));
     });
     cancel.addEventListener('click', () => { if (opts.first) markNameAsked(); close(null); });

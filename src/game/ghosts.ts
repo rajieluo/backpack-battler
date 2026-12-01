@@ -13,7 +13,7 @@ import { BAG_BY_ID, CHAMPIONS, ITEM_BY_ID, migrateId } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { canPlaceBag, canPlaceItem, findSpot, normRot, type Board, type Placed } from './grid';
 import type { RunState } from './run';
-import { cleanName, getPlayerName } from './playerName';
+import { getPlayerName, safeName } from './playerName';
 
 export const GHOST_VERSION = 1;
 /** Stamped on every run this build records. Date-based, so builds compare as strings. */
@@ -162,10 +162,10 @@ export class GhostPool {
     } catch { /* names are cosmetic */ }
   }
 
-  /** The ghost's chosen name, else the player's profile name (prototype), else "A player". */
+  /** The ghost's chosen name (offensive names are hidden), else the player's profile name (prototype), else "A player". */
   nameOf(r: GhostRun): string {
     if (r.source === 'seed') return 'Seeded run';
-    return cleanName(r.playerName) || cleanName(r.ownerId && this.names.get(r.ownerId)) || NAME_FALLBACK;
+    return safeName(r.playerName) || safeName(r.ownerId && this.names.get(r.ownerId)) || NAME_FALLBACK;
   }
 
   /** Adds runs directly (seeding, tests). */
@@ -192,7 +192,7 @@ export class GhostPool {
     g.updatedAt = now;
     g.build = GAME_BUILD;
     // Latest name each round, so a rename mid-run shows from the next fight on.
-    const name = cleanName(this.playerName());
+    const name = safeName(this.playerName());
     if (name) g.playerName = name; else delete g.playerName;
     if (run.wins >= 10 || run.lives <= 0) { g.done = true; g.finalWins = run.wins; }
     void this.flush(g.runId);

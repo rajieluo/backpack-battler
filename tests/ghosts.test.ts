@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GhostPool, GAME_BUILD, restoreBoard, type GhostRun } from '../src/game/ghosts';
-import { NAME_MAX, cleanName } from '../src/game/playerName';
+import { NAME_MAX, cleanName, nameProblem, safeName } from '../src/game/playerName';
+import { isOffensiveName } from '../src/game/nameFilter';
 import { applyResult, fight, newRun } from '../src/game/run';
 import { canPlaceItem } from '../src/game/grid';
 
@@ -160,5 +161,22 @@ describe('cleanName', () => {
     expect([...cleanName('🐉'.repeat(30))].length).toBe(NAME_MAX);
     expect(cleanName(undefined)).toBe('');
     expect(cleanName('​')).toBe('');
+  });
+});
+
+describe('name filter', () => {
+  const blocked = ['fuck', 'f u c k', 'f.u.c.k', 'fuuuck', 'sh1t', '$h!t', 'a s s', 'Big Ass', '@ss', 'xXfuckXx', 'n1gg3r'];
+  const allowed = ['Roger', 'Classy', 'Cucumber', 'Scunthorpe', 'Spicy', 'Peacock', 'Grass', 'Assassin', 'Titan',
+    'Cockatoo', 'Happen Is', 'Essex', 'Torpedo', 'Therapist', 'Arsenal', 'Skyscraper', 'Ho Chi', 'Matsushita'];
+  it.each(blocked)('blocks %s', (n) => expect(isOffensiveName(n)).toBe(true));
+  it.each(allowed)('allows %s', (n) => expect(isOffensiveName(n)).toBe(false));
+
+  it('hides an offensive ghost name behind the fallback, and never records one', () => {
+    const run = newRun(9);
+    const pool = new GhostPool();
+    expect(pool.nameOf(ghostOf(run, 1, { playerName: 'sh1t lord' }))).toBe('A player');
+    expect(nameProblem('f u c k')).not.toBeNull();
+    expect(nameProblem('Roger')).toBeNull();
+    expect(safeName('fuuuck')).toBe('');
   });
 });
