@@ -6,7 +6,7 @@
 
 import { isOffensiveName } from './nameFilter';
 
-export const NAME_MAX = 12;
+export const NAME_MAX = 18;
 const KEY = 'backpack-battler:player-name';
 const ASKED_KEY = 'backpack-battler:player-name-asked';
 
