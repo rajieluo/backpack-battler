@@ -5,6 +5,7 @@ import { drawItem } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
 import { applyResult, isOver, saveRun, type BattleSetup } from '../game/run';
 import { session } from '../game/session';
+import { reviewStats } from '../game/matchLog';
 import { ARENA, TICK, computeStats, hasteMult, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
 import { C, H, W, button, floatText, hex, text } from '../ui/theme';
 import { sfx, voice, type Sfx } from '../audio/sfx';
@@ -1197,32 +1198,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** Per-side totals for the end-of-fight review. */
   private reviewStats() {
-    const mk = () => ({ dealt: 0, phys: 0, magic: 0, skillDmg: 0, thorns: 0, biggest: 0, autos: 0, crits: 0, casts: 0, stuns: 0, blocked: 0, heal: 0, shield: 0, ultTimes: [] as number[] });
-    const st = [mk(), mk()];
-    for (const e of session.battle!.result.events) {
-      switch (e.kind) {
-        case 'hit': {
-          const a = st[e.side], d = Math.round(e.amount - e.blocked);
-          a.dealt += d;
-          if (e.magic) a.magic += d; else a.phys += d;
-          if (e.skill) a.skillDmg += d; else a.autos++;
-          if (e.crit) a.crits++;
-          a.biggest = Math.max(a.biggest, d);
-          st[1 - e.side].blocked += Math.round(e.blocked);
-          break;
-        }
-        case 'thorns': st[e.side].thorns += Math.round(e.amount); st[e.side].dealt += Math.round(e.amount); break;
-        case 'cast': st[e.side].casts++; break;
-        case 'stun': st[e.side].stuns++; break;
-        case 'heal': st[e.side].heal += Math.round(e.amount); break;
-        case 'shield': st[e.side].shield += Math.round(e.amount); break;
-        case 'ult':
-          st[e.side].ultTimes.push(e.t);
-          if (this.champs[e.side].ult.kind === 'taunt') st[e.side].shield += Math.round(e.amount);
-          break;
-      }
-    }
-    return st;
+    return reviewStats(session.battle!.result, session.battle!.champions);
   }
 
   private finish() {

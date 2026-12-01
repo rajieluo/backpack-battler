@@ -4,6 +4,7 @@ import { simulate, type BattleResult } from '../sim/combat';
 import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, itemPoolFor, starterBoard } from './bot';
 import { ghosts, newRunId } from './ghosts';
+import { matchLog } from './matchLog';
 
 export const WINS_TO_WIN = 10;
 export const START_LIVES = 5;
@@ -372,7 +373,7 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   });
   // Record the board this player fought with, so later players at this round can fight it.
   // Test runs (Legendary from round 1) stay out of the pool so they never face real players.
-  if (!run.test) ghosts.record(run, run.round, setup.playerBoard, won, before);
+  if (!run.test) ghosts.record(run, run.round, setup.playerBoard, won, before, matchLog(setup));
   // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
   run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;
