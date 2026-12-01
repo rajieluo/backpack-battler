@@ -126,7 +126,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'quill_dagger', name: 'Quill Dagger', rarity: 'Common', w: 1, h: 2, tags: ['Weapon'], icon: '🪶',
     desc: '+30% attack speed.', stats: { as: 0.3 } },
   { kind: 'item', id: 'zephyr_charm', name: 'Zephyr Blade', rarity: 'Rare', w: 2, h: 3, tags: ['Weapon'], icon: '🗡️',
-    desc: '+40% attack speed. +18% crit chance.', stats: { as: 0.4, crit: 0.18 } },
+    desc: '+30% attack speed. +18% crit chance.', stats: { as: 0.3, crit: 0.18 } },
   { kind: 'item', id: 'twinquiver', name: 'Twinblades', rarity: 'Rare', w: 1, h: 4, tags: ['Weapon'], icon: '⚔️',
     desc: '+11 attack damage. +38% attack speed.', stats: { ad: 11, as: 0.38 } },
   { kind: 'item', id: 'specter_waltz', name: 'Specter Waltz', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '💃',
