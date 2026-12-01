@@ -139,7 +139,7 @@ export class IndexScene extends Phaser.Scene {
       ? `Bag · adds ${n} cells (${w}×${h})`
       : [def.rarity, def.tags.join(' '), cells, def.champion ? `🔒 ${CHAMPIONS[def.champion]?.name.split(' ')[0] ?? def.champion} only` : ''].filter(Boolean).join(' · ');
     list.add(text(this, tx, y + 38, meta, 14, '#a59fc0'));
-    const desc = text(this, tx, y + 60, def.desc, 14, '#e7e2f7', { wordWrap: { width: right - tx }, maxLines: 3 });
+    const desc = text(this, tx, y + 60, def.desc, 14, '#e7e2f7', { wordWrap: { width: right - tx } });
     list.add(desc);
     let bottom = desc.y + desc.height + 12;
 
