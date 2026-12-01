@@ -1036,20 +1036,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     events.push({ t, kind: 'berserk', side, amp: 0, duration: 0 });
   };
 
-  /** Adds an item's armor and magic resist again (scaled by champion and neighbour bonuses). */
-  const grantArmor = (side: Side, it: ItemRt, t: number, share: number) => {
-    const amt = Math.round((it.def.stats?.armor ?? 0) * it.armorMult * share);
-    if (amt > 0) {
-      F[side].armor += amt;
-      events.push({ t, kind: 'armor', side, uid: it.p.uid, amount: amt, stat: 'armor' });
-    }
-    const mr = Math.round((it.def.stats?.mr ?? 0) * it.armorMult * share);
-    if (mr > 0) {
-      F[side].mr += mr;
-      events.push({ t, kind: 'armor', side, uid: it.p.uid, amount: mr, stat: 'mr' });
-    }
-  };
-
   // Items that start a Growth champion bigger (Garnet Shard, Mountainheart).
   for (const side of [0, 1] as const) grow(side, F[side].startGrowth, 0);
   snap(0);
@@ -1139,10 +1125,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           it.used = true;
           const amt = heal(f, def.lowHpHeal.amount);
           events.push({ t, kind: 'heal', side, uid: it.p.uid, amount: round1(amt) });
-        }
-        if (def.rallyAt !== undefined && !it.used && t >= def.rallyAt) {
-          it.used = true;
-          for (const n of neighboursOf(f, it)) if (n.def.tags.includes('Armor')) grantArmor(side, n, t, 0.25);
         }
       }
 
@@ -1339,8 +1321,3 @@ export function segmentHitsCircle(x0: number, y0: number, x1: number, y1: number
   return Math.hypot(x0 + vx * u - cx, y0 + vy * u - cy) <= r;
 }
 
-function neighboursOf(f: FighterRt, it: ItemRt): ItemRt[] {
-  const board: Board = { bags: [], items: f.items.map((i) => i.p) };
-  const near = new Set(neighbours(board, it.p).map((p) => p.uid));
-  return f.items.filter((i) => near.has(i.p.uid));
-}

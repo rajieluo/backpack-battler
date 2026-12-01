@@ -85,8 +85,6 @@ export interface ItemDef {
   noGrowthHp?: number;
   /** Growth champions (Pebble): each Growth stack gives this much more max HP (0.5 = +50%). */
   growthHp?: number;
-  /** At this time (s), adjacent Armor items give 25% of their armor and MR again. */
-  rallyAt?: number;
   /**
    * Legendary (Lyra): the bolt ultimate (Starfall) starts each battle with `startCharge` of its charge (0 = none), and instead of launching
    * its bolts lays a trap where the caster stands: `stars` balls (radius starR) spin around it at distance `ring`, `revs` turns per s,
