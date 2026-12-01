@@ -24,7 +24,7 @@ export const ITEMS: ItemDef[] = [
     desc: '+70 max HP.', stats: { hp: 70 } },
   // Brakka's items
   { kind: 'item', id: 'spiked_shield', name: 'Spiked Shield', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🌵',
-    desc: '+25 armor. Thorns 5: attackers take 5 damage per basic attack.', stats: { armor: 25, thorns: 5 } },
+    desc: '+25 armor. Thorns 3: attackers take 3 damage per basic attack.', stats: { armor: 25, thorns: 3 } },
   { kind: 'item', id: 'troll_hide', name: 'Troll Hide', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🧌',
     desc: '+2.5 HP regen per second. +30 max HP.', stats: { regen: 2.5, hp: 30 } },
   { kind: 'item', id: 'war_hammer', name: 'War Hammer', rarity: 'Rare', w: 2, h: 3, tags: ['Weapon'], icon: '🔨',
@@ -115,7 +115,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'twinquiver', name: 'Twinquiver', rarity: 'Rare', w: 1, h: 3, tags: ['Weapon'], icon: '🎏',
     desc: '+10 attack damage. +35% attack speed.', stats: { ad: 10, as: 0.35 } },
   { kind: 'item', id: 'specter_waltz', name: 'Specter Waltz', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '💃',
-    desc: '+8 attack damage. +80% attack speed. +50% crit chance. Your crits deal 2x damage. Unique: crit damage doesn\'t stack (highest applies).', stats: { ad: 8, as: 0.8, crit: 0.5 }, critMult: 2 },
+    desc: '+8 attack damage. +50% attack speed. +35% crit chance. Your crits deal 2x damage. Unique: crit damage doesn\'t stack (highest applies).', stats: { ad: 8, as: 0.5, crit: 0.35 }, critMult: 2 },
   { kind: 'item', id: 'tempest_bow', name: 'Tempest Bow', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🌪️',
     desc: '+55% attack speed. +40% crit chance. Each basic attack fires a second arrow for 25% damage. Unique: only one extra arrow.', stats: { as: 0.55, crit: 0.4 }, splitShot: 0.25 },
   { kind: 'item', id: 'leviathan_slayer', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🐙',

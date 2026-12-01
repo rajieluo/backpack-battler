@@ -58,6 +58,12 @@ export interface RoundRecord {
   /** Fight length in seconds and total damage dealt: [you, enemy]. */
   duration?: number;
   dealt?: [number, number];
+  /** Fight recap, [you, enemy]: HP left and max at the end, damage taken, healing, shields gained. */
+  hp?: [number, number];
+  maxHp?: [number, number];
+  taken?: [number, number];
+  healed?: [number, number];
+  shields?: [number, number];
   /** Both boards as they fought. */
   board?: Board;
   enemyBoard?: Board;
@@ -322,6 +328,19 @@ export function fight(run: RunState, useGhosts = true): BattleSetup {
   };
 }
 
+/** End-of-fight numbers for the run history recap, [you, enemy]. */
+function recap(setup: BattleSetup): Pick<RoundRecord, 'hp' | 'maxHp' | 'taken' | 'healed' | 'shields'> {
+  const T = setup.result.totals;
+  const last = setup.result.snapshots[setup.result.snapshots.length - 1];
+  const both = (f: (t: (typeof T)[0]) => number): [number, number] => [Math.round(f(T[0])), Math.round(f(T[1]))];
+  return {
+    ...(last ? { hp: [Math.max(0, Math.round(last.hp[0])), Math.max(0, Math.round(last.hp[1]))], maxHp: [Math.round(last.maxHp[0]), Math.round(last.maxHp[1])] } : {}),
+    taken: both((t) => t.taken.enemy + t.taken.fatigue),
+    healed: both((t) => t.healed.regen + t.healed.lifesteal + t.healed.items + t.healed.revive),
+    shields: both((t) => t.shieldGained),
+  };
+}
+
 export function applyResult(run: RunState, setup: BattleSetup): void {
   const won = setup.result.winner === 0;
   const before = { wins: run.wins, lives: run.lives };
@@ -335,6 +354,7 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
     round: run.round, won, enemy: setup.enemyName, ...(setup.ghost ? { ghost: setup.ghost.runId } : {}),
     champions: setup.champions, wins: run.wins, lives: run.lives,
     duration: Math.round(setup.result.duration * 10) / 10, dealt: [dealt(0), dealt(1)],
+    ...recap(setup),
     board: structuredClone(setup.playerBoard), enemyBoard: structuredClone(setup.enemyBoard),
   });
   // Record the board this player fought with, so later players at this round can fight it.
