@@ -102,7 +102,7 @@ export function showSkillInfo(
       const v = ult.damage.ad * st.ad;
       scales.push({ key: 'ad', label: `${Math.round(ult.damage.ad * 100)}% of AD (${Math.round(st.ad)}) per arrow`, value: v });
       const each = ult.damage.base + v;
-      total = `${ult.damage.base} base + scaling = ${Math.round(each)} physical damage per arrow, ${Math.round(each * ult.arrows)} if all ${ult.arrows} land, before crits, on-hit effects and the target's armor`;
+      total = `${ult.damage.base} base + scaling = ${Math.round(each)} physical damage per arrow, ${Math.round(each * ult.arrows)} if all ${ult.arrows} land, before crits and the target's armor. Arrows are skill hits: no on-hit effects or lifesteal`;
     } else if (ult.kind === 'flurry') {
       const v = ult.damage.ap * st.ap;
       scales.push({ key: 'ap', label: `${Math.round(ult.damage.ap * 100)}% of AP (${st.ap}) per strike`, value: v });

@@ -228,7 +228,7 @@ export interface UltGrowDef {
   damage: { base: number; maxHp: number };
 }
 
-/** Volley-style: fire `arrows` physical arrows, one every `interval` s. Each deals base + ad × AD and applies on-hit effects (crits only with a skillCrit item). */
+/** Volley-style: fire `arrows` physical arrows, one every `interval` s. Each deals base + ad × AD as a skill hit: no on-hit effects, lifesteal or Thorns (crits only with a skillCrit item). */
 export interface UltVolleyDef {
   kind: 'volley';
   name: string;
