@@ -236,13 +236,6 @@ export const ITEM_ART: Record<string, string> = {
     poly([100, 124, 106, 144, 126, 150, 106, 156, 100, 176, 94, 156, 74, 150, 94, 144], '#e9fbff', NS) +
     spark(60, 80, 7) + spark(146, 214, 6) + path('M44 70 L60 190', 'none', `stroke="${HI}" stroke-width="7" stroke-linecap="round"`),
 
-  glimmerward_scarf: // Rare 2x2, MR + haste (Hexward Scarf + Glimmering Mote)
-    path('M30 40 Q100 70 170 40 L176 76 Q100 104 24 76Z', '#4b3a8a') + path('M120 84 L150 186 L126 176 L112 190 L96 92Z', '#35286a') +
-    circ(70, 130, 30, 'rgba(90,209,230,0.28)', NS) +
-    poly([70, 96, 79, 121, 104, 130, 79, 139, 70, 164, 61, 139, 36, 130, 61, 121], cyan) +
-    poly([70, 108, 74, 126, 92, 130, 74, 134, 70, 152, 66, 134, 48, 130, 66, 126], '#c9f6ff', NS) +
-    spark(160, 22, 7) + spark(28, 176, 6) + path('M40 56 Q100 80 160 56', 'none', `stroke="${HI}" stroke-width="6" stroke-linecap="round"`),
-
   wraith_cowl: // Rare, MR + HP
     path('M100 12 C162 12 184 70 184 120 L190 192 L166 178 L146 194 L124 180 L100 194 L76 180 L54 194 L34 178 L10 192 L16 120 C16 70 38 12 100 12Z', '#4a4f6b') +
     path('M100 48 C140 48 152 88 148 130 Q100 162 52 130 C48 88 60 48 100 48Z', '#0f1020') +
