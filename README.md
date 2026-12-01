@@ -29,7 +29,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
 
 | Base | + Component | = Finished item (2x4) | League inspiration |
 | --- | --- | --- | --- |
-| G.A. Sword | Nimble Cloak | Boundless Edge (crits deal 2.5x) | Infinity Edge |
+| G.A. Sword | Nimble Cloak | Boundless Edge (skills and ultimate can crit) | Infinity Edge |
 | G.A. Sword | Leech Fang | Crimson Drinker (lifesteal, overheal shield) | Bloodthirster |
 | G.A. Sword | Iron Plate | Angel's Bargain (revive once) | Guardian Angel |
 | G.A. Sword | Hornbow | Galeshot Longbow (attack speed ramps each attack) | Yun Tal Wildarrows |

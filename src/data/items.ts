@@ -63,7 +63,7 @@ export const ITEMS: ItemDef[] = [
     desc: '+8 ability power. +25 max HP.', stats: { ap: 8, hp: 25 } },
   // Finished 2x4 items
   { kind: 'item', id: 'boundless_edge', name: 'Boundless Edge', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🔪', price: 12,
-    desc: '+18 attack damage. +15% crit chance. Your skills and ultimate can crit. Your crits deal 2.2x damage. Unique: skill crits and crit damage don\'t stack (highest crit damage applies).', stats: { ad: 18, crit: 0.15 }, critMult: 2.2, skillCrit: true },
+    desc: '+18 attack damage. +15% crit chance. Your skills and ultimate can crit. Unique: skill crits don\'t stack.', stats: { ad: 18, crit: 0.15 }, skillCrit: true },
   { kind: 'item', id: 'crimson_drinker', name: 'Crimson Drinker', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🩸', price: 12,
     desc: '+28 attack damage. +18% lifesteal. Overhealing becomes shield (up to 60). Unique: the overheal shield doesn\'t stack.', stats: { ad: 28, lifesteal: 0.18 }, overhealShieldCap: 60 },
   { kind: 'item', id: 'angels_bargain', name: "Angel's Bargain", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Armor'], icon: '👼', price: 12,
@@ -85,7 +85,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'wardveil_scepter', name: 'Wardveil Scepter', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic', 'Armor'], icon: '🫧', price: 12,
     desc: '+50 ability power. +40 magic resist. +10 haste. Blocks the first enemy skill, then another every 12s. Unique: the shield doesn\'t stack.', stats: { ap: 50, mr: 40, haste: 10 }, spellShield: { cooldown: 12 } },
   { kind: 'item', id: 'boundless_orb', name: 'Boundless Orb', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🌑', price: 12,
-    desc: '+32 ability power. +15% crit chance. Your skills and ultimate can crit. Your crits deal 1.9x damage. Unique: skill crits and crit damage don\'t stack (highest crit damage applies).', stats: { ap: 32, crit: 0.15 }, critMult: 1.9, skillCrit: true },
+    desc: '+32 ability power. +15% crit chance. Your skills and ultimate can crit. Unique: skill crits don\'t stack.', stats: { ap: 32, crit: 0.15 }, skillCrit: true },
   // Magic resist
   { kind: 'item', id: 'glimmer_mote', name: 'Glimmering Mote', rarity: 'Common', w: 1, h: 2, tags: ['Trinket'], icon: '💠',
     desc: '+17 haste: your skill cooldowns are 15% shorter.', stats: { haste: 17 } },
@@ -117,7 +117,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'specter_waltz', name: 'Specter Waltz', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '💃',
     desc: '+8 attack damage. +80% attack speed. +50% crit chance. Your crits deal 2x damage. Unique: crit damage doesn\'t stack (highest applies).', stats: { ad: 8, as: 0.8, crit: 0.5 }, critMult: 2 },
   { kind: 'item', id: 'tempest_bow', name: 'Tempest Bow', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🌪️',
-    desc: '+55% attack speed. +40% crit chance. Each basic attack fires a second arrow for 55% damage. Unique: only one extra arrow.', stats: { as: 0.55, crit: 0.4 }, splitShot: 0.55 },
+    desc: '+55% attack speed. +40% crit chance. Each basic attack fires a second arrow for 25% damage. Unique: only one extra arrow.', stats: { as: 0.55, crit: 0.4 }, splitShot: 0.25 },
   { kind: 'item', id: 'leviathan_slayer', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🐙',
     desc: '+4 attack damage. +20% attack speed. Every 3rd basic attack deals 2 + 25% AD bonus physical damage. Unique: this effect doesn\'t stack.', stats: { ad: 4, as: 0.2 }, nthHit: { every: 3, base: 2, ad: 0.25 } },
   { kind: 'item', id: 'fallen_kings_edge', name: "Fallen King's Edge", rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '👑',
