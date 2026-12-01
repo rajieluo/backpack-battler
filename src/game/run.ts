@@ -3,7 +3,7 @@ import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './bot';
-import { ghosts, newRunId } from './ghosts';
+import { POOL_SIZE, ghosts, newRunId } from './ghosts';
 
 export const WINS_TO_WIN = 10;
 export const START_LIVES = 5;
@@ -297,6 +297,34 @@ export function rotate(run: RunState, uid: number): boolean {
   return false;
 }
 
+/** One slot of this round's opponent pool, as the shop shows it. */
+export interface PoolSlot {
+  kind: 'ghost' | 'bot';
+  championId: string;
+  /** Ghosts only: the player's name and their record going into this round. */
+  name?: string;
+  wins?: number;
+  lives?: number;
+}
+
+/** Champion a bot in pool slot `slot` plays this round (fixed per run, round and slot). */
+const botSlotChampion = (run: RunState, slot: number) => botChampion(hashSeed(run.seed, 'botslot', run.round, run.history.length, slot));
+
+/**
+ * This round's opponent pool (Roger, Dec 1): the closest-record ghosts, then bots in the slots left,
+ * each with the champion it will play. The fight picks one slot at random from exactly this list.
+ */
+export function opponentPool(run: RunState): PoolSlot[] {
+  const { ghosts: gs } = ghosts.matchup(run);
+  const key = String(run.round);
+  return Array.from({ length: POOL_SIZE }, (_, i): PoolSlot => {
+    const r = gs[i];
+    if (!r) return { kind: 'bot', championId: botSlotChampion(run, i) };
+    const s = r.rounds[key];
+    return { kind: 'ghost', championId: r.championId, name: ghosts.nameOf(r), wins: s.wins, lives: s.lives };
+  });
+}
+
 export interface BattleSetup {
   enemyName: string;
   /** 'ghost' = another player's recorded board for this round; 'bot' = generated fallback. */
@@ -320,8 +348,10 @@ export function fight(run: RunState, useGhosts = true): BattleSetup {
   const toStorage: string[] = [];
   const enemySeed = hashSeed(run.seed, 'enemy', run.round, run.history.length);
   // Async PvP: fight another player's board from this round if one is recorded, else a bot.
-  const g = useGhosts ? ghosts.pick(run) : null;
-  const enemyChampion = g ? g.championId : botChampion(enemySeed);
+  // The same pool the shop shows (opponentPool): one slot at random, ghost or bot.
+  const m = useGhosts ? ghosts.matchup(run) : null;
+  const g = m && m.slot < m.ghosts.length ? ghosts.opponent(run, m.ghosts[m.slot]) : null;
+  const enemyChampion = g ? g.championId : m && m.slot >= m.ghosts.length ? botSlotChampion(run, m.slot) : botChampion(enemySeed);
   const enemy = g ? { name: g.name, board: g.board } : botBoard(run.round, enemySeed, undefined, enemyChampion, botPersona(enemySeed));
   const playerBoard: Board = structuredClone(run.board);
   const result = simulate(

@@ -207,13 +207,12 @@ export class GhostPool {
   }
 
   /**
-   * Picks this round's opponent from a pool of POOL_SIZE slots: the ghosts at this round with the
-   * closest record (never the current run), and bots in any slots left over. Each slot is equally
-   * likely. So with 1 ghost you meet it about 1 round in 6: repeats happen, just not every time.
-   * The previous round's ghost is left out, so the same opponent never comes twice in a row.
-   * Returns null for a bot.
+   * This round's opponent pool: up to POOL_SIZE ghosts at this round with the closest record (never
+   * the current run, never the previous round's ghost), plus which of the POOL_SIZE slots the fight
+   * will use. Slots past the ghosts are bots. Seeded by the run, so the shop can show the same pool
+   * the fight draws from (as long as no new ghosts arrive in between).
    */
-  pick(run: RunState): GhostOpponent | null {
+  matchup(run: RunState): { ghosts: GhostRun[]; slot: number } {
     const key = String(run.round);
     const rng = new Rng(hashSeed(run.seed, 'ghost', run.round, run.history.length));
     const recDiff = (r: GhostRun) => {
@@ -225,17 +224,30 @@ export class GhostPool {
       .filter((r) => r.runId !== run.runId && r.runId !== lastGhost && r.rounds[key] && CHAMPIONS[r.championId])
       .map((r) => ({ r, d: recDiff(r), tie: rng.next() }))
       .sort((x, y) => x.d - y.d || x.tie - y.tie)
-      .slice(0, POOL_SIZE);
-    const slot = Math.floor(rng.next() * POOL_SIZE);
-    if (slot >= pool.length) return null; // a bot slot
-    const chosen = pool[slot].r;
-    const snap = chosen.rounds[key];
+      .slice(0, POOL_SIZE)
+      .map((x) => x.r);
+    return { ghosts: pool, slot: Math.floor(rng.next() * POOL_SIZE) };
+  }
+
+  /** The opponent a pool ghost plays at the run's round, or null if its board is empty after repair. */
+  opponent(run: RunState, chosen: GhostRun): GhostOpponent | null {
+    const snap = chosen.rounds[String(run.round)];
     const { board, dropped } = restoreBoard(snap.board);
     if (!board.bags.length) return null;
     return {
       runId: chosen.runId, championId: chosen.championId, board, dropped,
       name: this.nameOf(chosen), wins: snap.wins, lives: snap.lives,
     };
+  }
+
+  /**
+   * Picks this round's opponent from the pool (see matchup). Each slot is equally likely, so with
+   * 1 ghost you meet it about 1 round in 6: repeats happen, just not every time. Returns null for a bot.
+   */
+  pick(run: RunState): GhostOpponent | null {
+    const { ghosts: pool, slot } = this.matchup(run);
+    if (slot >= pool.length) return null; // a bot slot
+    return this.opponent(run, pool[slot]);
   }
 }
 
