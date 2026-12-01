@@ -25,7 +25,7 @@ export interface Stats {
   mana?: number;
   /** Mana generated per second. */
   manaRegen?: number;
-  /** Haste (like League's ability haste): skill cooldowns become base × 100 / (100 + haste). 100 haste = half the cooldown. No cap. */
+  /** Haste (like League's ability haste): skill cooldowns become base × 100 / (100 + haste). Soft cap: haste above 40 counts half (hasteMult in combat.ts). */
   haste?: number;
 }
 
