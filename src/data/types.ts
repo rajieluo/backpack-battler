@@ -219,6 +219,8 @@ export interface UltGrowDef {
   chargePerAuto: number;
   /** Growth stacks gained. */
   stacks: number;
+  /** Extra body size per cast on top of the stacks (share of base radius, lasts the fight; capped by growth.maxUltSize). */
+  extraSize?: number;
   /** Heal this share of max HP (after growing). */
   healPct: number;
   /** Slam reach (edge to edge, arena units) and damage, worked out after growing. */
@@ -262,6 +264,8 @@ export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | U
 export interface GrowthDef {
   /** Most stacks in a fight: capStart at round 1, +capPerRound each round, never above maxStacks. */
   maxStacks: number;
+  /** Most extra size ultimates can add in a fight (share of base radius), see UltGrowDef.extraSize. */
+  maxUltSize?: number;
   capStart: number;
   capPerRound: number;
   perSkill: number;

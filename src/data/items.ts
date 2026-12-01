@@ -99,7 +99,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'glimmer_mote', name: 'Glimmering Mote', rarity: 'Common', w: 1, h: 2, tags: ['Trinket'], icon: '💠',
     desc: '+12 haste: your skill cooldowns are about 11% shorter.', stats: { haste: 12 } },
   { kind: 'item', id: 'frostcore_aegis', name: 'Frostcore Aegis', rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🧊',
-    desc: '+52 armor. +20 haste. +20 starting mana. The enemy attacks 15% slower.', stats: { armor: 52, haste: 20, mana: 20 }, chillAura: 0.15 },
+    desc: '+35 armor. +12 haste. The enemy attacks 10% slower.', stats: { armor: 35, haste: 12 }, chillAura: 0.1 },
   { kind: 'item', id: 'null_mantle', name: 'Hexward Scarf', rarity: 'Common', w: 1, h: 2, tags: ['Armor'], icon: '🧣',
     desc: '+25 magic resist (cuts magic damage).', stats: { mr: 25 } },
   { kind: 'item', id: 'warding_cloak', name: 'Warding Cloak', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🧿',
