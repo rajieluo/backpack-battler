@@ -150,7 +150,7 @@ export const WREN: ChampionDef = {
   body: { radius: 28, speed: 250, attackRange: 340, chase: 0 },
   icon: '🏹',
   passive: 'Bullseye: every 4th basic attack is a guaranteed crit. Basic attacks are long-range arrows that deal 40% AD physical damage and can crit.',
-  ultimate: 'Volley: charges as you spend mana on skills and land basic attacks. Each time it fills, loose 6 rapid arrows. Each deals 2 + 20% AD physical damage and applies on-hit effects like a basic attack.',
+  ultimate: 'Volley: charges as you spend mana on skills and land basic attacks. Each time it fills, loose 6 rapid arrows. Each deals 2 + 20% AD physical damage. Volley arrows are skill hits: no on-hit effects or lifesteal.',
   armorMult: 1,
   baseArmor: 35,
   baseMr: 25,

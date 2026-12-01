@@ -846,14 +846,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
   };
 
-  /** A basic attack lands. `src: 'ult'` is an ultimate arrow (Volley): on-hit effects apply, but it does not charge the ultimate. */
-  const landAuto = (side: Side, t: number, dmg: number, crit: boolean, magic: boolean, src: 'auto' | 'ult' = 'auto', skill?: string) => {
+  /** A basic attack lands: on-hit effects, lifesteal, Thorns and ult charge. */
+  const landAuto = (side: Side, t: number, dmg: number, crit: boolean, magic: boolean) => {
     const f = F[side];
     const foeSide = (1 - side) as Side;
     const foe = F[foeSide];
     // On-hit bonus physical damage from items (Leviathan Slayer, Fallen King's Edge).
     f.autosLanded++;
-    // Fallen King's Edge: current-HP damage at most once every HP_ON_HIT_CD s, so fast attackers and Volley arrows don't stack it.
+    // Fallen King's Edge: current-HP damage at most once every HP_ON_HIT_CD s, so fast attackers don't stack it.
     let bonus = 0;
     if (f.currentHpOnHit > 0 && t - f.hpOnHitAt >= HP_ON_HIT_CD - 1e-9) {
       bonus = Math.max(0, foe.hp) * f.currentHpOnHit;
@@ -868,10 +868,10 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
     if (f.nthHit && f.autosLanded % f.nthHit.every === 0) bonus += f.nthHit.base + f.nthHit.ad * f.ad;
     dmg = Math.round(dmg + bonus);
-    const { blocked, dealt } = takeDamage(foe, dmg, t, magic, src);
-    events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic, ...(skill ? { skill } : {}) });
+    const { blocked, dealt } = takeDamage(foe, dmg, t, magic);
+    events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic });
     // Berserker's Heart: hits while Berserk don't charge the ultimate, else max attack speed refills it and Berserk never ends (Roger).
-    if (src === 'auto' && t > f.berserkUntil && ultCharging(f, t)) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
+    if (t > f.berserkUntil && ultCharging(f, t)) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
     if (f.rampAs && f.rampStacks < f.rampAs.max) f.rampStacks++;
     if (f.lifesteal > 0 && dealt > 0) {
       const want = dealt * f.lifesteal;
@@ -1227,7 +1227,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           }
         }
       } else if (ult.kind === 'volley') {
-        // Volley (Wren): rapid physical arrows that can crit and apply on-hit effects.
+        // Volley (Wren): rapid physical arrows that hit like a skill (crit only with a skillCrit item).
         if (ultReady) {
           if (f.ultBoltsLeft === 0) f.nextUltBolt = t;
           f.ultBoltsLeft += ult.arrows;
@@ -1239,7 +1239,11 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           f.nextUltBolt += ult.interval;
           const crit = ultCrit(f);
           const dmg = Math.round((ult.damage.base + ult.damage.ad * f.ad) * (crit ? f.critMult : 1));
-          launch(side, ult.speed, 2, (t2) => landAuto(side, t2, dmg, crit, false, 'ult', ult.name));
+          // Volley arrows are skill hits (Roger, Dec 1): no on-hit effects, lifesteal, Thorns or attack counters.
+          launch(side, ult.speed, 2, (t2) => {
+            const { blocked } = takeDamage(F[foeSide], dmg, t2, false, 'ult');
+            events.push({ t: t2, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: ult.name });
+          });
         }
       } else if (ult.kind === 'flurry') {
         // Flurry (Kesh): blink past the enemy, then a quick run of magic strikes that crit with a skillCrit item.
