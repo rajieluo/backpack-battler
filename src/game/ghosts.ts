@@ -2,8 +2,8 @@
  * Async PvP ghosts (Backpack Battles style).
  *
  * Every round a player fights, we snapshot their whole board (champion, bags, item positions
- * and rotations, round, wins, lives) into a "ghost run". Later players at the same round fight
- * those snapshots instead of a bot. Bots are only the fallback when no ghost exists for a round.
+ * and rotations, round, wins, lives) into a "ghost run". Later players with the same number of wins fight
+ * those snapshots instead of a bot. Bots fill the rest of the opponent pool.
  *
  * Snapshots store item ids only. When items change (renamed, removed, reshaped), a snapshot is
  * repaired on load: unknown ids are dropped, items whose shape no longer fits are moved to the
@@ -106,7 +106,7 @@ const snapshotBoard = (b: Board): Board => ({ bags: b.bags.map(strip), items: b.
 export const newRunId = (seed: number) => `${Date.now().toString(36)}-${(seed >>> 0).toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 
 const NAME_FALLBACK = 'A player';
-/** Opponent slots per round: the closest ghosts, topped up with bots. */
+/** Opponent slots per round: ghosts with the same wins, topped up with bots. */
 export const POOL_SIZE = 6;
 
 export class GhostPool {
@@ -207,29 +207,33 @@ export class GhostPool {
   }
 
   /**
-   * Picks this round's opponent from a pool of POOL_SIZE slots: the ghosts at this round with the
-   * closest record (never the current run), and bots in any slots left over. Each slot is equally
-   * likely. So with 1 ghost you meet it about 1 round in 6: repeats happen, just not every time.
+   * Picks this round's opponent from a pool of POOL_SIZE slots: ghosts whose snapshot has exactly
+   * the player's win count (Roger, Dec 1: same wins, losses don't matter), never the current run,
+   * and bots in any slots left over. A ghost run can hold several snapshots at the same win count
+   * (it lost in between); the one nearest this round is used, and ghosts nearest this round fill
+   * the pool first. Each slot is equally likely, so with 1 ghost you meet it about 1 round in 6.
    * The previous round's ghost is left out, so the same opponent never comes twice in a row.
-   * Returns null for a bot.
+   * Returns null for a bot (also when no ghost has the same wins).
    */
   pick(run: RunState): GhostOpponent | null {
-    const key = String(run.round);
     const rng = new Rng(hashSeed(run.seed, 'ghost', run.round, run.history.length));
-    const recDiff = (r: GhostRun) => {
-      const s = r.rounds[key];
-      return Math.abs(s.wins - run.wins) + 0.5 * Math.abs(s.lives - run.lives);
-    };
     const lastGhost = run.history[run.history.length - 1]?.ghost;
-    const pool = this.all()
-      .filter((r) => r.runId !== run.runId && r.runId !== lastGhost && r.rounds[key] && CHAMPIONS[r.championId])
-      .map((r) => ({ r, d: recDiff(r), tie: rng.next() }))
-      .sort((x, y) => x.d - y.d || x.tie - y.tie)
-      .slice(0, POOL_SIZE);
+    const pool: { r: GhostRun; snap: GhostRound; d: number; tie: number }[] = [];
+    for (const r of this.all()) {
+      if (r.runId === run.runId || r.runId === lastGhost || !CHAMPIONS[r.championId]) continue;
+      let best: GhostRound | null = null;
+      for (const s of Object.values(r.rounds)) {
+        if (!s || s.wins !== run.wins) continue;
+        const d = Math.abs(s.round - run.round), bd = best ? Math.abs(best.round - run.round) : Infinity;
+        if (d < bd || (d === bd && best && s.round > best.round)) best = s;
+      }
+      if (best) pool.push({ r, snap: best, d: Math.abs(best.round - run.round), tie: rng.next() });
+    }
+    pool.sort((x, y) => x.d - y.d || x.tie - y.tie);
+    pool.length = Math.min(pool.length, POOL_SIZE);
     const slot = Math.floor(rng.next() * POOL_SIZE);
     if (slot >= pool.length) return null; // a bot slot
-    const chosen = pool[slot].r;
-    const snap = chosen.rounds[key];
+    const { r: chosen, snap } = pool[slot];
     const { board, dropped } = restoreBoard(snap.board);
     if (!board.bags.length) return null;
     return {
