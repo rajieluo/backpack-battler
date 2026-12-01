@@ -9,6 +9,8 @@ export const WINS_TO_WIN = 10;
 export const START_LIVES = 5;
 export const START_GOLD = 6;
 export const SHOP_SIZE = 5;
+/** At most this many bags in the shop at once, locked bags included (Roger: never a shop of only bags). */
+export const MAX_SHOP_BAGS = 2;
 export const BENCH_SIZE = 8;
 export const REROLL_COST = 1;
 
@@ -82,11 +84,15 @@ export function rollShop(run: RunState): void {
   const odds = rarityOdds(run.round);
   const tiers = (Object.keys(odds) as Rarity[]).filter((r) => odds[r] > 0 && pool.some((i) => i.rarity === r));
   const tierTotal = tiers.reduce((s, r) => s + odds[r], 0);
+  const isBag = (o: Offer) => !!o.defId && !!BAG_BY_ID[o.defId];
+  let bags = run.shop.filter((o) => o.locked && isBag(o)).length;
   for (const offer of run.shop) {
     if (offer.locked && offer.defId) continue;
     offer.locked = false;
     // ~1 in 6 offers is a bag, a bit more often early when space is tight.
-    if (rng.next() < (run.round <= 4 ? 0.22 : 0.14)) {
+    // Capped at MAX_SHOP_BAGS per shop, so there is always room for items.
+    if (rng.next() < (run.round <= 4 ? 0.22 : 0.14) && bags < MAX_SHOP_BAGS) {
+      bags++;
       offer.defId = rng.next() < 0.5 ? 'pouch' : 'satchel';
       continue;
     }
