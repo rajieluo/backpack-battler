@@ -23,7 +23,7 @@ export const SHAPES: Record<string, string[]> = {
   fallen_kings_edge: ['.#.', '###', '.#.', '.#.', '.#.'], // sword with crossguard
   specter_waltz: ['###', '.#.', '.#.', '.#.', '.#.'], // T
   frostcore_aegis: ['.#.', '###', '###'], // pointed shield
-  leviathan_slayer: ['#...', '##..', '.##.', '..##'], // zigzag harpoon, symmetric (Roger: 7th cell bottom right, same stats)
+  leviathan_slayer: ['#...', '##..', '.##.', '..##'], // zigzag bow (Roger Dec 1: art is a bow), symmetric (Roger: 7th cell bottom right, same stats)
   // 6 cells (were 2x3)
   natures_bulwark: ['#...', '#...', '####'], // L
   // 5 cells (was 2x3; Roger Nov 30: T shape, stats nerfed a little)

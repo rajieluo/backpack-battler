@@ -178,19 +178,23 @@ export const ITEM_ART: Record<string, string> = {
     path('M42 134 L50 160 L58 134Z', '#fffaf0') +
     line('M34 290 v-20 M50 292 v-24 M66 290 v-20', '#55792b', 5, 'stroke-linecap="round"'),
 
-  zephyr_charm: // Rare, attack speed + crit
-    line('M50 4 V44', '#c9b48a', 4) + circ(50, 50, 9, 'none', `stroke="${gold}" stroke-width="5"`) +
-    path('M50 60 C86 90 86 170 50 212 C14 170 14 90 50 60Z', '#64c98a') +
-    path('M50 72 V200 M50 110 L68 94 M50 140 L70 124 M50 170 L66 156 M50 120 L32 104 M50 150 L30 134', 'none', `stroke="#2f7d4f" stroke-width="3.5"`) +
-    path('M8 120 Q22 108 36 118 M66 176 Q80 166 94 176 M10 240 Q30 228 46 240', 'none', 'stroke="#e5fff0" stroke-width="4" stroke-linecap="round"') +
-    path('M50 212 L40 280 M50 212 L60 284 M50 212 V292', 'none', `stroke="${gold}" stroke-width="4"`) +
-    star(50, 250, 12, '#fff3a6'),
+  zephyr_charm: // Zephyr Blade, Rare, attack speed + crit: a slim curved sabre with wind curling off it
+    path('M8 70 Q26 54 42 66 M60 120 Q78 106 94 118 M6 160 Q22 148 38 158', 'none', 'stroke="#e5fff0" stroke-width="4" stroke-linecap="round"') +
+    path('M58 8 C76 60 70 140 58 198 H40 C50 140 52 64 58 8Z', '#bfe9cf') +
+    path('M58 8 C70 60 66 140 56 198 H50 C58 140 60 64 58 8Z', HI, NS) +
+    path('M54 40 C60 90 58 140 50 190', 'none', 'stroke="#64c98a" stroke-width="4" opacity=".8"') +
+    path('M14 200 Q50 186 86 200 Q50 214 14 200Z', gold) + circ(50, 200, 8, '#64c98a') +
+    rect(42, 210, 16, 56, '#2f7d4f', 5) + line('M42 222 L58 230 M42 238 L58 246 M42 254 L58 262', '#64c98a', 3) +
+    circ(50, 278, 12, gold) + spark(84, 36, 8) + spark(20, 240, 6, '#e5fff0'),
 
-  twinquiver: // Rare, AD + attack speed
-    line('M36 90 L30 14 M64 90 L70 12', woodD, 5) +
-    poly([30, 12, 22, 30, 38, 30], '#e0393e', 'stroke-width="3"') + poly([70, 10, 62, 28, 78, 28], '#3a86ff', 'stroke-width="3"') +
-    path('M22 76 H78 L72 290 H28Z', leather) + rect(18, 70, 64, 16, leatherD, 6) +
-    line('M26 140 H76 M27 230 H74', gold, 6) + line('M38 100 Q36 190 40 280', 'rgba(255,255,255,0.25)', 6),
+  twinquiver: // Twinblades, Rare, AD + attack speed: a matched pair of short swords, red and blue hilts
+    poly([30, 8, 42, 30, 40, 176, 20, 176, 18, 30], steel) + poly([30, 14, 38, 31, 36, 170, 30, 170], HI, NS) +
+    poly([70, 8, 82, 30, 80, 176, 60, 176, 58, 30], steel) + poly([70, 14, 78, 31, 76, 170, 70, 170], HI, NS) +
+    line('M30 40 V164 M70 40 V164', steelD, 2.5) +
+    rect(8, 176, 44, 14, gold, 5) + rect(48, 176, 44, 14, gold, 5) +
+    rect(22, 190, 16, 64, red, 4) + rect(62, 190, 16, 64, '#3a86ff', 4) +
+    line('M22 206 L38 214 M22 224 L38 232 M62 206 L78 214 M62 224 L78 232', O, 2.5) +
+    circ(30, 266, 11, gold) + circ(70, 266, 11, gold) + circ(30, 266, 4, red, NS) + circ(70, 266, 4, '#3a86ff', NS),
 
   giants_belt: // Titan's Girdle, Epic, Brakka
     rect(24, 4, 52, 292, leather, 10) + line('M30 4 V296 M70 4 V296', leatherD, 3, 'stroke-dasharray="8 7"') +
@@ -421,14 +425,19 @@ export const ITEM_ART: Record<string, string> = {
     [[130, 238], [210, 252], [290, 236], [360, 230]].map(([x, y]) => path(`M${x} ${y} q12 -18 26 -10 q-10 16 -26 10z`, green, 'stroke-width="3"')).join('') +
     circ(160, 262, 10, '#7cf0c8', 'stroke-width="3"'),
 
-  leviathan_slayer: // zigzag ['#...','##..','.##.','..##']: harpoon with a tentacle wrapped round it
-    g('translate(22 52) rotate(45)',
-      rect(0, -9, 410, 18, wood, 6) + circ(4, 0, 12, 'none', `stroke="${O}" stroke-width="5"`) +
-      line('M60 -9 L70 9 M80 -9 L90 9 M100 -9 L110 9', '#5b3a29', 4) +
-      poly([398, -16, 470, 0, 398, 16], steel) + poly([412, -14, 392, -34, 404, -10], steel) + poly([412, 14, 392, 34, 404, 10], steel) +
-      path('M150 -10 C170 -40 196 -36 200 -8 C204 20 230 24 240 6 C250 -14 274 -18 282 0', 'none', `stroke="${O}" stroke-width="22" stroke-linecap="round"`) +
-      path('M150 -10 C170 -40 196 -36 200 -8 C204 20 230 24 240 6 C250 -14 274 -18 282 0', 'none', 'stroke="#8a55b5" stroke-width="13" stroke-linecap="round"') +
-      [[172, -28], [200, -6], [226, 14], [258, -8]].map(([x, y]) => circ(x, y, 3.5, '#e7c6ff', NS)).join('')),
+  leviathan_slayer: // zigzag ['#...','##..','.##.','..##']: a sea-green bow along the diagonal, tentacle round the grip, harpoon arrow
+    line('M40 40 L360 360', '#efe6cf', 3) +
+    rod('M40 40 Q115 285 360 360', '#2f8f88', 16) +
+    path('M40 40 Q115 285 360 360', 'none', 'stroke="#8fe3d6" stroke-width="4" stroke-dasharray="3 22"') +
+    path('M40 40 q-6 -16 10 -24', 'none', `stroke="${O}" stroke-width="7" stroke-linecap="round"`) +
+    path('M360 360 q16 6 24 -10', 'none', `stroke="${O}" stroke-width="7" stroke-linecap="round"`) +
+    rod('M66 90 L300 324', wood, 7) + poly([300, 324, 336, 352, 322, 308], steel, 'stroke-width="3"') +
+    poly([306, 312, 296, 290, 316, 318], steel, 'stroke-width="3"') + poly([312, 330, 290, 322, 318, 312], steel, 'stroke-width="3"') +
+    poly([66, 90, 52, 70, 72, 74], '#e0393e', 'stroke-width="3"') + poly([66, 90, 46, 86, 62, 104], '#e0393e', 'stroke-width="3"') +
+    g('translate(155 245) rotate(45)', rect(-14, -26, 28, 52, leatherD, 6)) +
+    path('M112 214 C150 198 178 232 152 252 C128 272 152 300 188 286', 'none', `stroke="${O}" stroke-width="20" stroke-linecap="round"`) +
+    path('M112 214 C150 198 178 232 152 252 C128 272 152 300 188 286', 'none', 'stroke="#8a55b5" stroke-width="12" stroke-linecap="round"') +
+    [[126, 208], [160, 230], [142, 270], [172, 288]].map(([x, y]) => circ(x, y, 3.5, '#e7c6ff', NS)).join(''),
 
   specter_waltz: // T ['###','.#.'x4]: a ghost mid-dance
     path('M132 72 C80 56 50 30 10 40 C40 56 70 74 128 90Z', '#dfe7ff') + path('M168 72 C220 56 250 30 290 40 C260 56 230 74 172 90Z', '#dfe7ff') +
