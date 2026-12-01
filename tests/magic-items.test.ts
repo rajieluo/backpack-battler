@@ -13,7 +13,7 @@ describe('haste and the magic item tree', () => {
     expect(hasteMult(40)).toBeCloseTo(100 / 140);
     // soft cap: haste above 40 counts half, so 100 haste acts like 70
     expect(hasteMult(100)).toBeCloseTo(100 / 170);
-    expect(computeStats('lyra', 1, board(['glimmer_mote', 'torn_chapter'])).haste).toBe(18);
+    expect(computeStats('lyra', 1, board(['glimmer_mote', 'wraith_cowl'])).haste).toBe(24);
   });
 
   it('haste shortens skill cooldowns in the fight', () => {
@@ -34,7 +34,7 @@ describe('haste and the magic item tree', () => {
     expect(echo.events.some((e) => e.kind === 'hit' && e.skill === 'Echo')).toBe(true);
   });
 
-  it('the Big Staff builds into 8 finished staffs', () => {
-    expect(RECIPES.filter((r) => r.a === 'big_staff' || r.b === 'big_staff')).toHaveLength(8);
+  it('the Big Staff builds into 5 finished staffs', () => {
+    expect(RECIPES.filter((r) => r.a === 'big_staff' || r.b === 'big_staff')).toHaveLength(5);
   });
 });

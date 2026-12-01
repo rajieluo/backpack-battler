@@ -73,12 +73,12 @@ describe('new mechanics', () => {
     expect(b.mana[0] !== a.mana[0] || r.events.some((e) => e.kind === 'cast' && e.side === 0 && window(e))).toBe(true);
   });
 
-  it('G.A. Sword + Nimble Cloak merge into a 2x4 Boundless Edge', () => {
+  it('G.A. Sword + Zephyr Blade merge into a 2x4 Boundless Edge', () => {
     const board: Board = {
       bags: bigBag(),
       items: [
         { uid: 1, defId: 'ga_sword', x: 0, y: 0, rot: 0 },
-        { uid: 2, defId: 'agility_cloak', x: 2, y: 0, rot: 0 },
+        { uid: 2, defId: 'zephyr_charm', x: 2, y: 0, rot: 0 },
       ],
     };
     let u = 50;

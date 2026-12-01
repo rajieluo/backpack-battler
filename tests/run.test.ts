@@ -84,12 +84,12 @@ describe('run', () => {
     const run = newRun(5);
     run.board.items = [
       { uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 },
-      { uid: 901, defId: 'spiked_shield', x: 4, y: 1, rot: 0 },
+      { uid: 901, defId: 'warded_bracer', x: 4, y: 1, rot: 0 },
     ];
     run.board.bags.push({ uid: 902, defId: 'satchel', x: 6, y: 1, rot: 0 });
     const r = combine(run, 901);
-    expect(r).toEqual({ ok: true, result: 'bramble_mail' });
-    expect(run.board.items.map((i) => i.defId)).toEqual(['bramble_mail']);
+    expect(r).toEqual({ ok: true, result: 'chain_hauberk' });
+    expect(run.board.items.map((i) => i.defId)).toEqual(['chain_hauberk']);
     expect(combine(run, 999).ok).toBe(false);
   });
 
@@ -97,12 +97,12 @@ describe('run', () => {
     const run = newRun(5);
     run.board.items = [
       { uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 },
-      { uid: 901, defId: 'spiked_shield', x: 4, y: 1, rot: 0 },
+      { uid: 901, defId: 'warded_bracer', x: 4, y: 1, rot: 0 },
     ];
     run.board.bags.push({ uid: 902, defId: 'satchel', x: 6, y: 1, rot: 0 });
     const setup = fight(run);
     expect(setup.merged).toHaveLength(0);
-    expect(run.board.items.map((i) => i.defId).sort()).toEqual(['iron_plate', 'spiked_shield']);
+    expect(run.board.items.map((i) => i.defId).sort()).toEqual(['iron_plate', 'warded_bracer']);
   });
 
   it('combines by dropping one part onto its partner, from the backpack or storage', () => {
@@ -111,11 +111,11 @@ describe('run', () => {
       { uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 },
       { uid: 901, defId: 'wooden_sword', x: 4, y: 1, rot: 0 },
     ];
-    run.bench = [{ uid: 902, defId: 'spiked_shield', rot: 0 }];
+    run.bench = [{ uid: 902, defId: 'warded_bracer', rot: 0 }];
     expect(combineOnto(run, 901, 900).ok).toBe(false); // not a recipe
-    expect(combineOnto(run, 902, 900)).toEqual({ ok: true, result: 'bramble_mail' });
+    expect(combineOnto(run, 902, 900)).toEqual({ ok: true, result: 'chain_hauberk' });
     expect(run.bench).toHaveLength(0);
-    expect(run.board.items.map((i) => i.defId).sort()).toEqual(['bramble_mail', 'wooden_sword']);
+    expect(run.board.items.map((i) => i.defId).sort()).toEqual(['chain_hauberk', 'wooden_sword']);
   });
 
   it('drag-to-buy places the offer where it is dropped, or combines it', () => {
@@ -123,16 +123,16 @@ describe('run', () => {
     run.gold = 20;
     run.board.items = [{ uid: 900, defId: 'iron_plate', x: 2, y: 1, rot: 0 }];
     run.shop[0] = { defId: 'apple', locked: false };
-    run.shop[1] = { defId: 'spiked_shield', locked: true };
+    run.shop[1] = { defId: 'warded_bracer', locked: true };
     run.shop[2] = { defId: 'wooden_sword', locked: false };
     expect(buyTo(run, 0, { where: 'board', x: 0, y: 0, rot: 0 }).ok).toBe(false); // off the bag
     expect(buyTo(run, 0, { where: 'board', x: 5, y: 3, rot: 0 }).ok).toBe(true);
     expect(run.board.items.some((i) => i.defId === 'apple' && i.x === 5 && i.y === 3)).toBe(true);
-    expect(buyTo(run, 1, { combine: 900 })).toEqual({ ok: true, result: 'bramble_mail' });
+    expect(buyTo(run, 1, { combine: 900 })).toEqual({ ok: true, result: 'chain_hauberk' });
     expect(run.shop[1]).toEqual({ defId: null, locked: false });
     expect(buyTo(run, 2, { where: 'bench' }).ok).toBe(true);
     expect(run.bench.map((b) => b.defId)).toEqual(['wooden_sword']);
-    expect(run.gold).toBe(20 - 3 - 6 - 3);
+    expect(run.gold).toBe(20 - 3 - 3 - 3);
   });
 
   it('buys a bag into storage, then places it next to the backpack from there', () => {

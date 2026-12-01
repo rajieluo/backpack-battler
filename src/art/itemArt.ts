@@ -150,18 +150,34 @@ export const ITEM_ART: Record<string, string> = {
     [100, 140].map((y) => path(`M45 ${y - 10} h10 l5 10 l-5 10 h-10 l-5 -10z`, 'none', 'stroke="#dff8fb" stroke-width="3"')).join('') +
     line('M28 174 l-6 12 M66 174 l4 12', '#2f8a9a', 4),
 
-  torn_chapter: // 1x2, AP + mana regen + haste
-    path('M18 14 H82 L80 168 L70 180 L60 170 L50 186 L40 172 L30 184 L20 170Z', cream) +
-    path('M66 14 H82 V30Z', '#d8c697') +
-    line('M28 34 h40 M28 48 h44 M28 62 h30 M28 140 h44 M28 154 h26', '#a38b64', 3.5, 'stroke-linecap="round"') +
-    circ(50, 100, 22, 'none', 'stroke="#3a86ff" stroke-width="5"') + line('M50 86 V100 L60 108', '#3a86ff', 5, 'stroke-linecap="round"'),
-
-  wailing_mask: // 1x2, AP + HP
+  wailing_mask: // Rare 2x2 (drawn 1x2, centred below), AP + HP
     path('M50 12 C84 12 90 52 87 92 C84 142 66 186 50 190 C34 186 16 142 13 92 C10 52 16 12 50 12Z', '#e8e2f0') +
     path('M24 74 Q36 60 46 78 Q36 86 24 74Z', O) + path('M76 74 Q64 60 54 78 Q64 86 76 74Z', O) +
     ell(50, 134, 13, 26, '#2b1838') +
     line('M32 86 Q30 110 34 128 M68 86 Q70 110 66 128', '#9b5de5', 5, 'stroke-linecap="round"') +
     path('M30 26 Q40 18 52 18', 'none', `stroke="${HI}" stroke-width="6" stroke-linecap="round"`),
+
+  runic_codex: // Rare 3x1, AP + mana (Sparkcaster Wand + Primer Tome)
+    rect(14, 12, 272, 76, '#3b2a6e', 10) + rect(22, 18, 256, 64, '#5a3fa6', 8) + rect(140, 12, 20, 76, '#2a1d52') +
+    [60, 100, 200, 240].map((x) => star(x, 50, 14, '#9fd0ff')).join('') +
+    circ(150, 50, 16, gold) + circ(150, 50, 8, '#7a4cff', NS) + line('M30 22 H130', HI, 5, 'stroke-linecap="round"'),
+
+  leech_blade: // Rare 3x1, AD + lifesteal (Wooden Sword + Leech Fang)
+    rect(16, 40, 60, 20, leatherD, 8) + rect(70, 26, 16, 48, gold, 5) +
+    poly([86, 36, 270, 42, 292, 50, 270, 58, 86, 64], steel) + poly([90, 42, 266, 46, 266, 50, 90, 50], HI, NS) +
+    path('M150 56 Q156 74 150 86 Q144 74 150 56Z', red) + path('M210 56 Q215 70 210 80 Q205 70 210 56Z', red) + line('M100 50 H260', '#b3202b', 4),
+
+  hunters_recurve: // Rare C-shaped 2x3 bow ['##','#.','##'] (Hornbow + Quill Dagger)
+    path('M180 30 Q40 20 30 150 Q40 280 180 270', 'none', `stroke="${O}" stroke-width="30" stroke-linecap="round"`) +
+    path('M180 30 Q40 20 30 150 Q40 280 180 270', 'none', `stroke="${wood}" stroke-width="18" stroke-linecap="round"`) +
+    path('M60 60 Q46 100 44 150', 'none', `stroke="${HI}" stroke-width="6" stroke-linecap="round"`) +
+    line('M180 30 L180 270', cream, 3) + rect(16, 136, 30, 28, leatherD, 6) +
+    poly([120, 50, 190, 50, 176, 40], '#9a6be0') + poly([120, 250, 190, 250, 176, 260], '#9a6be0'),
+
+  chain_hauberk: // Rare 2x2, armor (Iron Plate + Warded Bracer)
+    path('M50 18 H150 L186 56 L164 82 L150 70 V184 H50 V70 L36 82 L14 56Z', steelD) +
+    Array.from({ length: 6 }, (_, r) => Array.from({ length: 5 }, (_, c) => circ(66 + c * 17 + (r % 2) * 8, 84 + r * 17, 7, 'none', `stroke="${steel}" stroke-width="4"`)).join('')).join('') +
+    path('M76 18 Q100 42 124 18', '#5f6a79') + rect(50, 150, 100, 12, leatherD) + rect(92, 148, 16, 16, gold, 3),
 
   quill_dagger: // 1x2, attack speed
     poly([50, 8, 65, 30, 61, 106, 39, 106, 35, 30], steel) + poly([50, 14, 57, 30, 55, 102, 50, 102], HI, NS) +
@@ -471,6 +487,7 @@ export const ITEM_ART: Record<string, string> = {
  * until these get redrawn for their new size.
  */
 for (const id of ['garnet_shard', 'primer_tome', 'agility_cloak', 'glimmer_mote']) ITEM_ART[id] = g('scale(1 1.9) translate(0 2.6)', ITEM_ART[id]);
+ITEM_ART.wailing_mask = g('translate(50 0)', ITEM_ART.wailing_mask); // 1x2 drawing centred in its 2x2 Rare frame
 
 /** Bag art (atlas only; in game bags are drawn as leather slots). Same 100-units-per-cell layout. */
 export const BAG_ART: Record<string, string> = {

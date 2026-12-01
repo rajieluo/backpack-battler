@@ -26,6 +26,8 @@ export const SHAPES: Record<string, string[]> = {
   leviathan_slayer: ['#...', '##..', '.##.', '..##'], // zigzag bow (Roger Dec 1: art is a bow), symmetric (Roger: 7th cell bottom right, same stats)
   // 6 cells (were 2x3)
   natures_bulwark: ['#...', '#...', '####'], // L
+  // 5 cells (2x3 with a gap; Roger Dec 1)
+  hunters_recurve: ['##', '#.', '##'], // C-shaped bow
   // 5 cells (was 2x3; Roger Nov 30: T shape, stats nerfed a little)
   war_hammer: ['###', '.#.', '.#.'], // T: hammer head on a haft
 
@@ -35,4 +37,5 @@ export const SHAPES: Record<string, string[]> = {
 export const SHAPE_CELLS_CHANGED: Record<string, number> = {
   tempest_bow: 7, fallen_kings_edge: 7, specter_waltz: 7, frostcore_aegis: 7, leviathan_slayer: 7, // grew a cell
   war_hammer: 5, // shrank to a 5-cell T
+  hunters_recurve: 5, // C shape
 };

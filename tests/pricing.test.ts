@@ -16,11 +16,12 @@ describe('built item pricing', () => {
 });
 
 describe('merged items', () => {
-  it('old Seedstone ids map to Garnet Shard, which builds Mountainheart', async () => {
+  it('old Seedstone ids map to Garnet Shard, and Torn Chapter to Primer Tome', async () => {
     const { migrateId, RECIPES: R, ITEM_BY_ID } = await import('../src/data');
     expect(migrateId('seedstone')).toBe('garnet_shard');
     expect(migrateId('leather_buckler')).toBe('iron_plate'); // merged into Iron Plate
     expect(ITEM_BY_ID['seedstone']).toBeUndefined();
-    expect(R.find((r) => r.result === 'mountainheart')).toMatchObject({ a: 'ogre_sash', b: 'garnet_shard' });
+    expect(migrateId('torn_chapter')).toBe('primer_tome'); // merged into Primer Tome (Dec 1)
+    expect(R.find((r) => r.result === 'war_hammer')).toMatchObject({ a: 'garnet_shard', b: 'wooden_sword' });
   });
 });

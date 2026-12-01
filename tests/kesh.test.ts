@@ -13,8 +13,8 @@ const skillHits = (r: ReturnType<typeof simulate>, side: 0 | 1) =>
   r.events.filter((e) => e.kind === 'hit' && e.side === side && e.skill && e.skill !== 'Echo' && e.skill !== 'Burn');
 
 describe('Kesh (magic assassin) and skill crits', () => {
-  it('Boundless Orb builds from Unnecessarily Big Staff + Nimble Cloak and is 2x4', () => {
-    expect(RECIPES).toContainEqual({ a: 'big_staff', b: 'agility_cloak', result: 'boundless_orb' });
+  it('Boundless Orb builds from Unnecessarily Big Staff + Zephyr Blade and is 2x4', () => {
+    expect(RECIPES).toContainEqual({ a: 'big_staff', b: 'zephyr_charm', result: 'boundless_orb' });
     const orb = ITEM_BY_ID.boundless_orb;
     expect(orb.w * orb.h).toBe(8);
     expect(orb.skillCrit).toBe(true);
