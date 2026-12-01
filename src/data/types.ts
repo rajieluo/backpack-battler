@@ -97,6 +97,8 @@ export interface ItemDef {
   berserk?: { share: number; ampPer: number; duration: number };
   /** Legendary (Pebble): the Growth ultimate also drops this many boulders (the Stonewall skill's) around the caster, on top of its usual limit. */
   ultRocks?: number;
+  /** All the caster's boulders (Stonewall and ultimate) never break from projectiles (they still stop them) and hit an enemy bouncing off them for base + maxHp × caster's max HP. */
+  rockBuff?: { base: number; maxHp: number };
   /** Legendary (Wren): a dash skill leaves a trap where the caster stood; the enemy touching it can't move for `root` s,
    * and the caster's next basic attack that lands deals `nextAuto` more damage. Lasts `duration` s. */
   snareTrap?: { radius: number; root: number; duration: number; nextAuto: number };

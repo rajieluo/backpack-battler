@@ -256,6 +256,7 @@ interface FighterRt extends FighterStats {
   berserkUntil: number;
   /** Worldspine Core: boulders the ultimate drops. */
   ultRocks: number;
+  rockBuff: { base: number; maxHp: number } | null;
   /** Trapper's Snarebow: trap left by a dash skill. */
   snareTrap: { radius: number; root: number; duration: number; nextAuto: number } | null;
   /** A trap went off: the next basic attack that lands deals this much more damage. */
@@ -409,6 +410,7 @@ function buildFighter(f: FighterInput): FighterRt {
     berserkAmp: 0,
     berserkUntil: -1,
     ultRocks: Math.max(0, ...items.map((i) => i.def.ultRocks ?? 0)),
+    rockBuff: items.map((i) => i.def.rockBuff).find((b) => !!b) ?? null,
     snareTrap: items.map((i) => i.def.snareTrap).filter((b) => !!b).sort((a, b) => b!.root - a!.root)[0] ?? null,
     rootUntil: -1,
     trapBonus: 0,
@@ -440,7 +442,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   const gap = () => Math.hypot(F[0].x - F[1].x, F[0].y - F[1].y) - F[0].radius - F[1].radius;
 
   /** Stonewall boulders: static obstacles. Champions bounce off them; they stop the other side's projectiles. */
-  interface Rock { id: number; side: Side; x: number; y: number; r: number; until: number; hits: number }
+  /** `sturdy` boulders (Worldspine Core) never break from projectiles; `bounce` overrides the skill's bounce damage. */
+  interface Rock { id: number; side: Side; x: number; y: number; r: number; until: number; hits: number; sturdy?: boolean; bounce?: { base: number; maxHp: number } }
   let rocks: Rock[] = [];
   let rockIds = 0;
   /** Trapper's Snarebow traps: the enemy touching one is snared (can't move) and the trap is used up. */
@@ -526,7 +529,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.y = Math.min(ARENA.h - f.radius, Math.max(f.radius, f.y));
       // An enemy bouncing off the boulder takes a knock and the boulder is used up.
       if (k.side !== side && f.hp > 0) {
-        const bd = F[k.side].champ.skills.find((sk) => sk.rock)?.rock?.bounceDamage;
+        const bd = k.bounce ?? F[k.side].champ.skills.find((sk) => sk.rock)?.rock?.bounceDamage;
         if (bd) {
           const dmg = Math.round(bd.base + bd.maxHp * F[k.side].maxHp);
           const { blocked } = takeDamage(f, dmg, t, false, 'skill');
@@ -618,7 +621,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const wall = rocks.find((k) => k.side !== q.side && segmentHitsCircle(q.x, q.y, ex, ey, k.x, k.y, k.r));
       if (wall) {
         // Any enemy projectile (basic attack, skill shot or ultimate bolt) is stopped, and chips the boulder.
-        wall.hits--;
+        if (!wall.sturdy) wall.hits--;
         events.push({ t, kind: 'rockBlock', side: wall.side, id: wall.id, x: Math.round(q.x), y: Math.round(q.y), left: wall.hits });
         if (wall.hits <= 0) removeRock(wall, t, true);
         continue;
@@ -658,7 +661,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Worldspine Core raises the limit by the boulders its ultimate drops.
     const mine = rocks.filter((k) => k.side === side);
     for (let n = mine.length; n >= rk.max + f.ultRocks; n--) removeRock(mine[mine.length - n], t, true);
-    const k: Rock = { id: rockIds++, side, x, y, r, until: t + rk.duration, hits: rk.hits };
+    // Worldspine Core: every boulder is sturdy (projectiles never break it) and hits harder on a bounce.
+    const k: Rock = { id: rockIds++, side, x, y, r, until: t + rk.duration, hits: rk.hits, ...(f.rockBuff ? { sturdy: true, bounce: f.rockBuff } : {}) };
     rocks.push(k);
     events.push({ t, kind: 'rock', side, id: k.id, x: Math.round(x), y: Math.round(y), r: round1(r) });
     // Did it land on (or right next to) the enemy?

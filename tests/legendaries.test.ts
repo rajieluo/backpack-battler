@@ -20,15 +20,14 @@ const LEGENDARY: Record<string, string> = {
 };
 
 describe('Legendary items: one per champion', () => {
-  it('every champion has exactly one Legendary, locked to it, shop only, 15 gold, with an irregular shape', () => {
+  it('every champion has exactly one Legendary, locked to it, shop only, 15 gold, a plain 2x3 (Roger)', () => {
     for (const id of Object.keys(CHAMPIONS)) {
       const own = ITEMS.filter((i) => i.rarity === 'Legendary' && i.champion === id);
       expect(own.map((i) => i.id), id).toEqual([LEGENDARY[id]]);
       const d = own[0];
       expect(priceOf(d.id)).toBe(15);
       expect(RECIPES.some((r) => r.result === d.id)).toBe(false);
-      expect(cellCount(d.id)).toBeGreaterThanOrEqual(6);
-      expect(cellCount(d.id)).toBeLessThan(d.w * d.h + 2);
+      expect([d.w, d.h, cellCount(d.id)]).toEqual([2, 3, 6]);
       expect(d.desc).toMatch(/Unique:/);
       // other champions never see it
       for (const other of Object.keys(CHAMPIONS)) if (other !== id) expect(itemPoolFor(other).some((i) => i.id === d.id)).toBe(false);
@@ -46,14 +45,15 @@ describe('Legendary items: one per champion', () => {
       const r = simulate(fighter('brakka', ['berserkers_heart', 'bramble_mail']), fighter('lyra'), seed);
       const on = r.events.find((e) => e.kind === 'berserk' && e.amp > 0);
       if (!on || on.kind !== 'berserk') continue;
-      seen++;
       const before = r.snapshots.find((s) => s.t >= on.t - 0.1 - 1e-9)!;
-      const during = r.snapshots.find((s) => s.t >= on.t + 0.5)!;
+      const during = r.snapshots.find((s) => s.t >= on.t + 0.5);
+      if (!during) continue; // the fight ended right after
+      seen++;
       expect(during.armor[0]).toBeLessThan(before.armor[0] * 0.6);
       expect(during.mr[0]).toBeLessThan(before.mr[0] * 0.6);
-      // 1.2% damage per point of armor and MR lost
+      // 1.4% damage per point of armor and MR lost
       const lost = before.armor[0] - during.armor[0] + before.mr[0] - during.mr[0];
-      expect(on.amp).toBeGreaterThan(lost * 0.012 * 0.8);
+      expect(on.amp).toBeGreaterThan(lost * 0.014 * 0.8);
       const off = r.events.find((e) => e.kind === 'berserk' && e.amp === 0 && e.t > on.t);
       if (off) {
         expect(off.t - on.t).toBeLessThanOrEqual(4.05);
@@ -100,6 +100,31 @@ describe('Legendary items: one per champion', () => {
     const plain = simulate(fighter('pebble'), fighter('lyra'), 1);
     const u = plain.events.find((e) => e.kind === 'ult' && e.side === 0)!;
     expect(plain.events.some((e) => e.kind === 'rock' && e.t === u.t)).toBe(false);
+  });
+
+  it('Worldspine Core: all of Pebble\'s boulders never break from projectiles and hit harder on a bounce', () => {
+    let blocks = 0, bounces = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = simulate(fighter('pebble', ['worldspine_core']), fighter('wren'), seed);
+      const ultRocks = new Set(r.events.filter((e) => e.kind === 'rock' && e.side === 0).map((e) => e.kind === 'rock' && e.id));
+      for (const e of r.events) {
+        if (e.kind === 'rockBlock' && ultRocks.has(e.id)) {
+          blocks++;
+          expect(e.left).toBe(1); // never chipped
+        }
+        if (e.kind === 'rockGone' && ultRocks.has(e.id) && e.broke) {
+          // only an enemy bounce uses one up: a Rock Bounce hit lands at the same moment
+          const hit = r.events.find((h) => h.kind === 'hit' && h.side === 0 && h.skill === 'Rock Bounce' && Math.abs(h.t - e.t) < 1e-6);
+          if (hit && hit.kind === 'hit') {
+            bounces++;
+            const snap = r.snapshots.find((q) => q.t >= e.t - 1e-9)!;
+            expect(hit.amount).toBeGreaterThanOrEqual(Math.round(4 + 0.08 * snap.maxHp[0]) - 2);
+          }
+        }
+      }
+    }
+    expect(blocks).toBeGreaterThan(0);
+    expect(bounces).toBeGreaterThan(0);
   });
 
   it("Trapper's Snarebow: Quickdraw leaves a trap; a sprung trap snares the enemy and buffs the next basic attack", () => {

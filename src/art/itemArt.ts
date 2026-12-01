@@ -502,6 +502,15 @@ export const ITEM_ART: Record<string, string> = {
  */
 for (const id of ['garnet_shard', 'primer_tome', 'agility_cloak', 'glimmer_mote']) ITEM_ART[id] = g('scale(1 1.9) translate(0 2.6)', ITEM_ART[id]);
 
+/**
+ * Legendaries became plain 2x3 rectangles (Roger, Dec 1): their art was drawn for odd shapes, so it is scaled
+ * evenly into the 200x300 box and centred.
+ */
+for (const [id, w, h] of [['berserkers_heart', 300, 300], ['starcallers_galaxy', 300, 400], ['worldspine_core', 300, 400], ['trappers_snarebow', 300, 400], ['nightfall_kris', 300, 500]] as const) {
+  const k = Math.min(200 / w, 300 / h);
+  ITEM_ART[id] = g(`translate(${(200 - w * k) / 2} ${(300 - h * k) / 2}) scale(${k})`, ITEM_ART[id]);
+}
+
 /** Bag art (atlas only; in game bags are drawn as leather slots). Same 100-units-per-cell layout. */
 export const BAG_ART: Record<string, string> = {
   backpack: // 4x3
