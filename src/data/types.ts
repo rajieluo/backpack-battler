@@ -85,8 +85,6 @@ export interface ItemDef {
   noGrowthHp?: number;
   /** Growth champions (Pebble): each Growth stack gives this much more max HP (0.5 = +50%). */
   growthHp?: number;
-  /** At this time (s), adjacent Armor items give 25% of their armor and MR again. */
-  rallyAt?: number;
   /** Every `cooldown` s: gain `armor` armor, then shield equal to `pct` of your armor. */
   stoneShield?: { cooldown: number; pct: number; armor?: number };
   /** Each basic attack also fires a second arrow for this share of its damage (no further on-hit effects). */

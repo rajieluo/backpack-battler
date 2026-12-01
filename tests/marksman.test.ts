@@ -29,8 +29,11 @@ describe('Wren Halloway (marksman)', () => {
   });
 
   it('Bullseye: every 4th basic attack crits even with 0% crit chance', () => {
-    const r = simulate({ name: 'w', championId: 'wren', round: 5, board: only() }, brakka(2), 4);
-    const autos = r.events.filter((e) => e.kind === 'hit' && e.side === 0 && !e.skill);
+    // Bot boards are random, so use the first of a few seeded fights where Wren gets 4+ autos off.
+    const autosOf = (s: number) =>
+      simulate({ name: 'w', championId: 'wren', round: 5, board: only() }, brakka(s), s + 2).events
+        .filter((e) => e.kind === 'hit' && e.side === 0 && !e.skill);
+    const autos = [2, 3, 5, 7, 11].map(autosOf).find((a) => a.length >= 4) ?? [];
     expect(autos.length).toBeGreaterThanOrEqual(4);
     autos.forEach((e, i) => expect(e.kind === 'hit' && e.crit).toBe((i + 1) % 4 === 0));
   });

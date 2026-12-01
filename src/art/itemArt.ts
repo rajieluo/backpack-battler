@@ -198,12 +198,6 @@ export const ITEM_ART: Record<string, string> = {
     rect(10, 104, 80, 92, gold, 12) + rect(24, 118, 52, 64, leather, 6) + rect(46, 112, 8, 76, steel, 3) +
     path('M14 110 Q20 106 30 108', 'none', `stroke="${HI}" stroke-width="5" stroke-linecap="round"`),
 
-  rally_banner: // Rare, Brakka
-    rect(18, 10, 11, 184, wood, 4) + circ(23.5, 10, 9, gold) +
-    path('M29 24 H90 L74 56 L90 88 H29Z', '#d23a3a') +
-    poly([44, 38, 64, 38, 64, 58, 54, 70, 44, 58], cream, 'stroke-width="3"') +
-    line('M29 30 H82', 'rgba(255,255,255,0.3)', 4),
-
   // ---- 2x2 ----
   iron_plate: // Common, armor
     path('M42 26 Q100 48 158 26 L178 68 Q160 92 162 122 Q150 172 100 186 Q50 172 38 122 Q40 92 22 68Z', steel) +

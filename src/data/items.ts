@@ -29,8 +29,6 @@ export const ITEMS: ItemDef[] = [
     desc: '+2.5 HP regen per second. +30 max HP.', stats: { regen: 2.5, hp: 30 } },
   { kind: 'item', id: 'war_hammer', name: 'War Hammer', rarity: 'Rare', w: 2, h: 3, tags: ['Weapon'], icon: '🔨',
     desc: '+7 attack damage. +25 max HP. Your basic attacks stun for 0.2s, at most once per second. Unique: the stun doesn\'t stack.', stats: { ad: 7, hp: 25 }, crushingBlow: { maxHpPct: 0, stun: 0.2, cooldown: 1 } },
-  { kind: 'item', id: 'rally_banner', name: 'Rally Banner', rarity: 'Rare', w: 1, h: 2, tags: ['Trinket'], icon: '🚩', champion: 'brakka',
-    desc: '+6 armor. At 3s, adjacent Armor items give 25% more armor and magic resist.', stats: { armor: 6 }, rallyAt: 3, synergy: { needs: 'armor', max: 4 } },
   { kind: 'item', id: 'bramble_mail', name: 'Thornweave Mail', rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🥀',
     desc: '+60 armor. Thorns 6.', stats: { armor: 60, thorns: 6 } },
   { kind: 'item', id: 'giants_belt', name: "Titan's Girdle", rarity: 'Epic', w: 1, h: 3, tags: ['Armor'], icon: '🎗️',

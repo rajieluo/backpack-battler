@@ -126,6 +126,6 @@ The latest report is in `docs/balance-report.txt`.
 - Bots, not real players: async snapshots need a backend (roadmap phase 2).
 - Emoji placeholders instead of flat 2D art.
 - Brakka and Lyra are playable. Kesh and Wren come in the vertical slice. Lyra has no champion-specific items yet (she uses the neutral AP tree).
-- Neighbour-based items (Whetstone, Dark Shard, Leech Fang, Hornbow, Rally Banner, Titan's Girdle) are scored with 3/4 of their best-case neighbours.
+- Neighbour-based items (Whetstone, Dark Shard, Leech Fang, Hornbow, Titan's Girdle) are scored with 3/4 of their best-case neighbours.
 - Cheap 3-gold items move only a few win-rate points, so their scores are noisy at N=300.
 - Lucky Coin pays gold, which the report doesn't score.

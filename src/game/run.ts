@@ -1,4 +1,4 @@
-import { BAG_BY_ID, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
+import { BAG_BY_ID, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { applyMerges, bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
@@ -388,6 +388,16 @@ export function loadRun(): RunState | null {
     // Items merged into others (Seedstone -> Garnet Shard) keep working in old saves.
     for (const p of [...run.board.items, ...run.bench]) p.defId = migrateId(p.defId);
     for (const o of run.shop) if (o.defId) o.defId = migrateId(o.defId);
+    // Items removed from the game (Rally Banner) are refunded and dropped; offers for them empty out.
+    const keep = (p: { defId: string }) => {
+      const refund = REMOVED_IDS[p.defId];
+      if (refund === undefined) return true;
+      run.gold += refund;
+      return false;
+    };
+    run.board.items = run.board.items.filter(keep);
+    run.bench = run.bench.filter(keep);
+    for (const o of run.shop) if (o.defId && REMOVED_IDS[o.defId] !== undefined) o.defId = null;
     return run;
   } catch {
     return null;

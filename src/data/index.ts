@@ -65,6 +65,9 @@ export * from './shapes';
 export const RENAMED_IDS: Record<string, string> = { seedstone: 'garnet_shard', leather_buckler: 'iron_plate' };
 export const migrateId = (id: string) => RENAMED_IDS[id] ?? id;
 
+/** Item ids taken out of the game, with the gold refunded when an old save still holds one (Rally Banner, Roger Dec 1). */
+export const REMOVED_IDS: Record<string, number> = { rally_banner: 6 };
+
 /** Consumables (Potion and Food items) are used up by the fight they were on the board for (Roger). */
 export const isConsumable = (id: string): boolean => {
   const d = ITEM_BY_ID[id];
