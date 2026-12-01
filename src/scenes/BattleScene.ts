@@ -221,7 +221,7 @@ export class BattleScene extends Phaser.Scene {
     };
     // Basic attack tile, first in the row.
     const ax = tileX(ATTACK);
-    text(this, ax + 40, y + 30, champ.auto?.orbit ? (champ.auto.orbit.look === 'boulder' ? '🪨' : '🗡️') : champ.auto?.projectile ? '🎯' : '⚔️', 30).setOrigin(0.5);
+    text(this, ax + 40, y + 30, champ.auto?.orbit ? (champ.auto.orbit.look === 'boulder' ? '🪨' : '🗡️') : champ.auto?.projectile ? '🎯' : champ.auto?.look === 'dagger' ? '🔪' : '⚔️', 30).setOrigin(0.5);
     text(this, ax + 40, y + 74, 'Attack', 13, '#a59fc0').setOrigin(0.5);
     this.add.zone(ax - 8, y - 6, 96, 96).setOrigin(0).setData('keepRange', true).setInteractive({ useHandCursor: true }).on('pointerup', tap(ATTACK));
     const cdText = [0, 1, 2].map((i) => {
@@ -386,6 +386,144 @@ export class BattleScene extends Phaser.Scene {
         g.lineBetween(x1, y1, xm, ym).lineBetween(xm, ym, p.x + Math.cos(a - 0.3) * R * 0.1, p.y + Math.sin(a - 0.3) * R * 0.1);
       }
     }
+  }
+
+  /**
+   * Kesh's basic attack: a dagger thrusts out of his side of the ball, stabs into the enemy and snaps back,
+   * leaving a thin violet streak and a sharp spark where it lands. Follows both balls while they move.
+   */
+  private daggerJab(side: Side, crit: boolean) {
+    const foe = (1 - side) as Side;
+    const g = this.add.graphics().setDepth(12);
+    const o = { t: 0 };
+    const len = crit ? 84 : 70;
+    let sparked = false;
+    const draw = () => {
+      const a = this.ballPos(side), b = this.ballPos(foe);
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      const ux = Math.cos(ang), uy = Math.sin(ang);
+      const start = this.rad(side) * AS - len * 0.55; // grip tucked just inside Kesh's edge
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      const reach = Math.max(start, dist - this.rad(foe) * AS + len * 0.25 - len); // tip sinks a little into the enemy
+      // 0..0.45 thrust out, 0.45..0.6 hold, 0.6..1 pull back
+      const t = o.t;
+      const k = t < 0.45 ? 1 - Math.pow(1 - t / 0.45, 3) : t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+      const base = start + (reach - start) * k;
+      const at = (along: number, side2: number) => ({ x: a.x + ux * (base + along) - uy * side2, y: a.y + uy * (base + along) + ux * side2 });
+      const fade = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+      g.clear();
+      // motion streak behind the blade while it travels
+      // lunge streak from Kesh's edge to the blade, so the jab reads as his reach rather than a thrown knife
+      if (t < 0.75) {
+        const sf = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.15;
+        const s0x = a.x + ux * this.rad(side) * AS, s0y = a.y + uy * this.rad(side) * AS, s1 = at(len * 0.6, 0);
+        if ((s1.x - s0x) * ux + (s1.y - s0y) * uy > 0) {
+          g.lineStyle(14, 0x7c3aed, 0.22 * sf).lineBetween(s0x, s0y, s1.x, s1.y);
+          g.lineStyle(4, 0xe9d5ff, 0.5 * sf).lineBetween(s0x, s0y, s1.x, s1.y);
+        }
+      }
+      const bw = len * 0.11; // blade half-width
+      // hilt + pommel
+      const h0 = at(0, 0), h1 = at(len * 0.3, 0);
+      g.lineStyle(bw * 1.3, 0x3b2a1e, fade).lineBetween(h0.x, h0.y, h1.x, h1.y);
+      g.fillStyle(0x7c3aed, fade).fillCircle(h0.x, h0.y, bw * 0.95);
+      // crossguard
+      const c0 = at(len * 0.3, bw * 2.4), c1 = at(len * 0.3, -bw * 2.4);
+      g.lineStyle(bw * 0.9, 0xa78bfa, fade).lineBetween(c0.x, c0.y, c1.x, c1.y);
+      // blade: steel with a bright edge, coming to a point
+      const p0 = at(len * 0.32, bw), p1 = at(len * 0.32, -bw), tip = at(len, 0);
+      g.fillStyle(crit ? 0xfde68a : 0xe2e8f0, fade).fillTriangle(p0.x, p0.y, p1.x, p1.y, tip.x, tip.y);
+      const m0 = at(len * 0.32, 0);
+      g.lineStyle(1.5, 0x64748b, fade).lineBetween(m0.x, m0.y, tip.x, tip.y);
+      g.lineStyle(2, 0x1e1b2e, 0.8 * fade).strokeTriangle(p0.x, p0.y, p1.x, p1.y, tip.x, tip.y);
+      if (!sparked && t >= 0.45) {
+        sparked = true;
+        this.stabSpark(tip.x, tip.y, ang, crit);
+      }
+    };
+    draw();
+    this.tweens.add({ targets: o, t: 1, duration: 260, onUpdate: draw, onComplete: () => g.destroy() });
+  }
+
+  /** A four-point flash where a blade lands, stretched along the stab direction. */
+  private stabSpark(x: number, y: number, ang: number, crit: boolean) {
+    const g = this.add.graphics().setDepth(13).setPosition(x, y).setRotation(ang);
+    const color = crit ? 0xfde047 : 0xe9d5ff;
+    const o = { s: 0.4, a: 1 };
+    this.tweens.add({
+      targets: o, s: 1, a: 0, duration: 220, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        const L = (crit ? 34 : 24) * o.s, w = (crit ? 7 : 5) * o.s;
+        g.clear().fillStyle(color, o.a);
+        g.fillTriangle(-L * 0.4, 0, 0, -w, L, 0).fillTriangle(-L * 0.4, 0, 0, w, L, 0);
+        g.fillTriangle(0, -L * 0.7, -w, 0, w, 0).fillTriangle(0, L * 0.7, -w, 0, w, 0);
+        g.fillStyle(0xffffff, o.a).fillCircle(0, 0, w * 0.8);
+      },
+      onComplete: () => g.destroy(),
+    });
+  }
+
+  /**
+   * Pebble's Rockfist: a big punch icon drops onto the enemy and lands with a shockwave, ground cracks,
+   * rubble and a short screen shake. Follows the enemy while it moves; scales with Pebble's size.
+   */
+  private rockfist(side: Side) {
+    const foe = (1 - side) as Side;
+    const F = Math.max(16, this.rad(side) * AS * 0.62);
+    const size = Math.round(Math.max(56, this.rad(foe) * AS * 1.5));
+    const fist = text(this, 0, 0, '👊', size).setOrigin(0.5).setDepth(13);
+    const o = { t: 0 };
+    let landed = false;
+    const place = () => {
+      const a = this.ballPos(side), b = this.ballPos(foe);
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      // 0..0.3 drop in from above the enemy (big and faint -> full size), 0.3..0.65 sit on them, 0.65..1 fade
+      const t = o.t;
+      const k = Math.min(1, t / 0.3);
+      const ease = k * k;
+      const bump = t >= 0.3 && t < 0.42 ? Math.sin(((t - 0.3) / 0.12) * Math.PI) * 0.12 : 0; // squash on landing
+      fist.setPosition(b.x, b.y - (1 - ease) * 90);
+      fist.setScale((2.1 - 1.1 * ease) * (1 + bump), (2.1 - 1.1 * ease) * (1 - bump));
+      fist.setAlpha(t < 0.65 ? 0.35 + 0.65 * ease : 1 - (t - 0.65) / 0.35);
+      if (!landed && t >= 0.3) {
+        landed = true;
+        this.fistImpact(b.x, b.y, ang, F);
+      }
+    };
+    place();
+    this.tweens.add({ targets: o, t: 1, duration: 560, onUpdate: place, onComplete: () => fist.destroy() });
+  }
+
+  /** Rockfist landing: an orange shockwave, ground cracks fanning out past the enemy, rubble and a screen shake. */
+  private fistImpact(x: number, y: number, ang: number, F: number) {
+    const ring = this.add.graphics().setDepth(11).setPosition(x, y);
+    const o = { r: F * 0.6, a: 1 };
+    this.tweens.add({
+      targets: o, r: F * 3.2, a: 0, duration: 380, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        ring.clear();
+        ring.fillStyle(0xf59e0b, o.a * 0.3).fillCircle(0, 0, o.r);
+        ring.lineStyle(7, 0xfdba74, o.a).strokeCircle(0, 0, o.r);
+        ring.lineStyle(3, 0xffffff, o.a * 0.8).strokeCircle(0, 0, o.r * 0.7);
+      },
+      onComplete: () => ring.destroy(),
+    });
+    // cracks: jagged lines fanning forward from the impact
+    const cracks = this.add.graphics().setDepth(9);
+    for (let i = 0; i < 5; i++) {
+      const a0 = ang + (i - 2) * 0.42 + (Math.random() - 0.5) * 0.2;
+      let px = x, py = y;
+      const segs = 3, seg = F * (0.7 + Math.random() * 0.5);
+      for (let j = 0; j < segs; j++) {
+        const aj = a0 + (Math.random() - 0.5) * 0.7;
+        const nx = px + Math.cos(aj) * seg, ny = py + Math.sin(aj) * seg;
+        cracks.lineStyle(4 - j, 0x1c1712, 0.85).lineBetween(px, py, nx, ny);
+        px = nx; py = ny;
+      }
+    }
+    this.tweens.add({ targets: cracks, alpha: 0, delay: 250, duration: 450, onComplete: () => cracks.destroy() });
+    this.rubble(x, y, 12, F * 2.2);
+    this.cameras.main.shake(140, 0.007);
   }
 
   /** Stone chips flying out of a point (boulder landing, blocking or crumbling). */
@@ -597,7 +735,8 @@ export class BattleScene extends Phaser.Scene {
         sfx.play(hs, e.side === 0 ? 1 : 0.9);
         floatText(this, p.x + (Math.random() - 0.5) * 40, p.y - 50, `${e.crit ? 'CRIT ' : ''}-${dmg}`, e.crit ? '#fde047' : e.magic ? '#d8b4fe' : '#fca5a5', e.crit || e.skill ? 34 : 28);
         this.burst(p.x, p.y, e.magic ? 0xa855f7 : 0xdc2626, e.skill ? 12 : 6);
-        if (!e.skill && !this.champs[e.side].auto?.projectile && !this.champs[e.side].auto?.orbit) {
+        if (!e.skill && this.champs[e.side].auto?.look === 'dagger') this.daggerJab(e.side, e.crit);
+        else if (!e.skill && !this.champs[e.side].auto?.projectile && !this.champs[e.side].auto?.orbit) {
           // swing: a quick line from attacker to target
           const a = this.ballPos(e.side);
           const l = this.add.graphics().setDepth(8);
@@ -614,11 +753,12 @@ export class BattleScene extends Phaser.Scene {
         else if (sk.fx === 'ring') this.wave(e.side, reach, 0xa855f7, false);
         else if (sk.fx === 'push') this.wave(e.side, reach, 0x67e8f9, true);
         else if (sk.fx === 'blink') this.wave(e.side, this.rad(e.side) * AS + 50, 0x6d28d9, true); // Shadowstep: a dark burst where Kesh lands
+        else if (sk.fx === 'fist') this.rockfist(e.side); // Rockfist: a punch lands on the enemy
         else if (sk.fx === 'rock') { /* Stonewall: the boulder's landing ('rock' event) is the effect */ }
         else if (sk.fx === 'buff') this.wave(e.side, this.rad(e.side) * AS + 40, 0xfacc15, true); // Quickdraw: a yellow pulse on the caster
         else this.wave(e.side, this.rad(e.side) * AS + 24, 0xe879f9, false); // bolt: a small flash; the bolt itself flies
         const p = this.ballPos(e.side);
-        floatText(this, p.x, p.y - 64, e.skill, sk.fx === 'bash' ? '#fdba74' : '#c4b5fd', 22);
+        floatText(this, p.x, p.y - 64, e.skill, sk.fx === 'bash' || sk.fx === 'fist' ? '#fdba74' : '#c4b5fd', 22);
         break;
       }
       case 'heal': {

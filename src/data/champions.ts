@@ -118,7 +118,7 @@ export const PEBBLE: ChampionDef = {
       cost: 25,
       cooldown: 4,
       range: 140,
-      fx: 'bash',
+      fx: 'fist',
       damage: { base: 4, ad: 0.6, maxHp: 0.03 },
     },
     {
@@ -203,7 +203,7 @@ export const KESH: ChampionDef = {
   baseArmor: 10,
   baseMr: 10,
   mana: { start: 20, regen: 6, max: 100 },
-  auto: { adRatio: 0.6, apRatio: 0.12, magic: true },
+  auto: { adRatio: 0.6, apRatio: 0.12, magic: true, look: 'dagger' },
   critCharge: 10,
   bonusVsRanged: 0.4,
   blinkVeil: 1,
