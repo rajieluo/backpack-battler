@@ -303,7 +303,7 @@ export class BattleScene extends Phaser.Scene {
     this.drawTraps();
   }
 
-  /** Farsight Arbalest snare traps: a toothed ring in the owner's colour. */
+  /** Trapper's Snarebow snare traps: a toothed ring in the owner's colour. */
   private drawTraps() {
     const snaps = session.battle!.result.snapshots;
     const i = Math.min(snaps.length - 1, Math.floor(this.elapsed / TICK + 1e-6));

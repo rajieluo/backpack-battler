@@ -15,7 +15,7 @@ const LEGENDARY: Record<string, string> = {
   brakka: 'berserkers_heart',
   lyra: 'starcallers_galaxy',
   pebble: 'worldspine_core',
-  wren: 'farsight_arbalest',
+  wren: 'trappers_snarebow',
   kesh: 'nightfall_kris',
 };
 
@@ -102,10 +102,10 @@ describe('Legendary items: one per champion', () => {
     expect(plain.events.some((e) => e.kind === 'rock' && e.t === u.t)).toBe(false);
   });
 
-  it('Farsight Arbalest: Quickdraw leaves a trap; a sprung trap snares the enemy and buffs the next basic attack', () => {
+  it("Trapper's Snarebow: Quickdraw leaves a trap; a sprung trap snares the enemy and buffs the next basic attack", () => {
     let traps = 0, snares = 0, rooted = 0;
     for (let seed = 1; seed <= 15; seed++) {
-      const r = simulate(fighter('wren', ['farsight_arbalest']), fighter('brakka'), seed);
+      const r = simulate(fighter('wren', ['trappers_snarebow']), fighter('brakka'), seed);
       traps += r.events.filter((e) => e.kind === 'trap' && e.side === 0).length;
       for (const e of r.events) {
         if (e.kind !== 'snare' || e.side !== 0) continue;

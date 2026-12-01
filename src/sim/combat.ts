@@ -60,7 +60,7 @@ export type BattleEvent =
   | { t: number; kind: 'rockBlock'; side: Side; id: number; x: number; y: number; left: number }
   /** `side`'s boulder `id` is gone: crumbled from hits (`broke`) or its time ran out. */
   | { t: number; kind: 'rockGone'; side: Side; id: number; x: number; y: number; broke: boolean }
-  /** Farsight Arbalest: `side` laid snare trap `id` at x, y (radius r); it went off (`sprung`) or ran out. */
+  /** Trapper's Snarebow: `side` laid snare trap `id` at x, y (radius r); it went off (`sprung`) or ran out. */
   | { t: number; kind: 'trap'; side: Side; id: number; x: number; y: number; r: number }
   | { t: number; kind: 'trapGone'; side: Side; id: number; sprung: boolean }
   /** `side`'s trap snared the enemy for `duration` s. */
@@ -90,7 +90,7 @@ export interface Snapshot {
   proj: [number, number, Side, 0 | 1 | 2][];
   /** Boulders on the field (Stonewall): x, y, radius, owner side, hits left before it crumbles. */
   rocks?: [number, number, number, Side, number][];
-  /** Snare traps (Farsight Arbalest): x, y, radius, owner. */
+  /** Snare traps (Trapper's Snarebow): x, y, radius, owner. */
   traps?: [number, number, number, Side][];
   /** Spinning Galaxy stars (Starcaller's Galaxy): x, y, owner. */
   stars?: [number, number, Side][];
@@ -256,7 +256,7 @@ interface FighterRt extends FighterStats {
   berserkUntil: number;
   /** Worldspine Core: boulders the ultimate drops. */
   ultRocks: number;
-  /** Farsight Arbalest: trap left by a dash skill. */
+  /** Trapper's Snarebow: trap left by a dash skill. */
   snareTrap: { radius: number; root: number; duration: number; nextAuto: number } | null;
   /** A trap went off: the next basic attack that lands deals this much more damage. */
   trapBonus: number;
@@ -443,7 +443,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   interface Rock { id: number; side: Side; x: number; y: number; r: number; until: number; hits: number }
   let rocks: Rock[] = [];
   let rockIds = 0;
-  /** Farsight Arbalest traps: the enemy touching one is snared (can't move) and the trap is used up. */
+  /** Trapper's Snarebow traps: the enemy touching one is snared (can't move) and the trap is used up. */
   interface Trap { id: number; side: Side; x: number; y: number; r: number; until: number }
   let traps: Trap[] = [];
   let trapIds = 0;
@@ -544,7 +544,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const f = F[side];
       const foe = F[1 - side];
       const knocked = t <= f.knockUntil;
-      // Stunned or snared (Farsight Arbalest's trap): can't move.
+      // Stunned or snared (Trapper's Snarebow's trap): can't move.
       const frozen = !knocked && (t <= f.stunUntil || t <= f.rootUntil);
       // Knockback starts fast and eases off, so the shove reads as a push rather than a launch.
       const sp = knocked ? f.knockSpeed * Math.max(0.2, (f.knockUntil - t) / f.knockDur) : f.speed * (frozen ? 0 : 1);
@@ -804,7 +804,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
     if (f.nthHit && f.autosLanded % f.nthHit.every === 0) bonus += f.nthHit.base + f.nthHit.ad * f.ad;
     dmg = Math.round(dmg + bonus);
-    // Farsight Arbalest: the first basic attack after a trap snares the enemy hits harder.
+    // Trapper's Snarebow: the first basic attack after a trap snares the enemy hits harder.
     if (src === 'auto' && f.trapBonus > 0) {
       dmg = Math.round(dmg * (1 + f.trapBonus));
       f.trapBonus = 0;
@@ -860,7 +860,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
     // Quickdraw's tumble: dash away from the enemy to keep the distance.
     if (sk.dash) {
-      // Farsight Arbalest: a snare trap where the caster stood.
+      // Trapper's Snarebow: a snare trap where the caster stood.
       if (f.snareTrap) {
         const k: Trap = { id: trapIds++, side, x: f.x, y: f.y, r: f.snareTrap.radius, until: t + f.snareTrap.duration };
         traps.push(k);

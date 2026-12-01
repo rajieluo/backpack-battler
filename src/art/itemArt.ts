@@ -475,7 +475,7 @@ export const ITEM_ART: Record<string, string> = {
     path('M228 36 Q246 24 262 30', 'none', `stroke="${HI}" stroke-width="8" stroke-linecap="round"`) +
     spark(270, 270, 12, '#ffd27a'),
 
-  farsight_arbalest: // Legendary, Wren. ['#.#','###','.#.','.#.']: crossbow pointing up, eagle-feather limbs
+  trappers_snarebow: // Legendary, Wren. ['#.#','###','.#.','.#.']: crossbow pointing up, eagle-feather limbs
     rod('M150 150 C110 150 50 140 40 20', '#4a5d7a', 16) + rod('M150 150 C190 150 250 140 260 20', '#4a5d7a', 16) +
     line('M40 20 L150 200 L260 20', '#e8e2cf', 3) +
     path('M18 40 Q30 6 60 14 Q54 38 40 60Z', '#f3ede0') + path('M282 40 Q270 6 240 14 Q246 38 260 60Z', '#f3ede0') +

@@ -9,7 +9,7 @@ export const SHAPES: Record<string, string[]> = {
   berserkers_heart: ['#.#', '###', '.#.'], // heart (6 cells, same as the old 2x3 Heart of Stone)
   starcallers_galaxy: ['#..', '###', '.#.', '.##'], // a planet on its arm over a ring of stars, on a stand with a foot
   worldspine_core: ['..#', '.##', '###', '#..'], // jagged crag
-  farsight_arbalest: ['#.#', '###', '.#.', '.#.'], // crossbow pointing up: limb tips, bow, long stock
+  trappers_snarebow: ['#.#', '###', '.#.', '.#.'], // crossbow pointing up: limb tips, bow, long stock
   nightfall_kris: ['#..', '##.', '.#.', '.##', '..#'], // wavy kris blade
   // 8 cells (were 2x4)
   boundless_edge: ['####..', '..####'], // long blade: two 4-cell rows offset by two (Roger)
@@ -41,5 +41,5 @@ export const SHAPES: Record<string, string[]> = {
 export const SHAPE_CELLS_CHANGED: Record<string, number> = {
   tempest_bow: 7, fallen_kings_edge: 7, specter_waltz: 7, frostcore_aegis: 7, leviathan_slayer: 7, // grew a cell
   war_hammer: 5, // shrank to a 5-cell T
-  starcallers_galaxy: 7, worldspine_core: 7, farsight_arbalest: 7, nightfall_kris: 7, // Legendaries, 7-cell shapes
+  starcallers_galaxy: 7, worldspine_core: 7, trappers_snarebow: 7, nightfall_kris: 7, // Legendaries, 7-cell shapes
 };
