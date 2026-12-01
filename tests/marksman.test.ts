@@ -65,7 +65,7 @@ describe('Wren Halloway (marksman)', () => {
     expect(r.totals[0].dealt.ult).toBeGreaterThan(0);
   });
 
-  it('Volley arrows are skill hits: no Thorns, lifesteal or on-hit effects (Roger, Dec 1)', () => {
+  it('Volley arrows are skill hits: Thorns but no lifesteal or on-hit effects (Roger, Dec 1)', () => {
     let u = 1;
     const spiked = starterBoard(() => u++, 'brakka');
     spiked.items = [{ uid: 200, defId: 'spiked_shield', x: 40, y: 40, rot: 0 }, { uid: 201, defId: 'ogre_sash', x: 44, y: 40, rot: 0 }];
@@ -76,9 +76,16 @@ describe('Wren Halloway (marksman)', () => {
       const thorns = r.events.filter((e) => e.kind === 'thorns' && e.side === 1);
       const lifesteal = r.events.filter((e) => e.kind === 'heal' && e.side === 0);
       expect(volley.length).toBeGreaterThan(0);
-      // Only basic attacks trigger Thorns and lifesteal.
-      expect(thorns.length).toBe(autos.length);
+      // Every hit triggers Thorns (except the killing blow and Split Shot); only basic attacks lifesteal.
+      const hits = r.events.filter((e) => e.kind === 'hit' && e.side === 0 && e.skill !== 'Split Shot');
+      expect(thorns.length).toBeGreaterThanOrEqual(hits.length - 1);
+      expect(thorns.length).toBeLessThanOrEqual(hits.length);
       expect(lifesteal.length).toBeLessThanOrEqual(autos.length);
+      // Thorns loses ties: the hit that kills Brakka reflects nothing.
+      if (r.winner === 0) {
+        const last = hits[hits.length - 1];
+        expect(thorns.some((e) => e.t >= last.t - 1e-9)).toBe(false);
+      }
       // No current-HP bonus: every arrow deals its listed damage.
       const dmg = volley.map((e) => (e.kind === 'hit' ? e.amount : 0));
       expect(new Set(dmg.filter((_, i) => !(volley[i].kind === 'hit' && volley[i].crit))).size).toBeLessThanOrEqual(1);

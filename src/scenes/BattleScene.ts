@@ -1268,6 +1268,8 @@ export class BattleScene extends Phaser.Scene {
       `❤️ ${st.maxHp} HP   ⚔️ ${st.ad} AD   ✨ ${st.ap} AP   ⚡ +${pct(st.as)} AS`,
       `🛡️ ${st.armor} armor   🧿 ${st.mr} MR   🎯 ${pct(st.crit)} crit   🩸 ${pct(st.lifesteal)} lifesteal`,
       `💧 ${st.startMana} start mana, +${st.manaRegen}/s   ⏱️ ${st.haste} haste (-${pct(1 - hasteMult(st.haste))} cooldowns)   🌿 ${st.regen} regen/s   🌵 ${st.thorns} thorns`,
+      `🩸 Lifesteal: heals from basic attacks only`,
+      `🌵 Thorns: hits back on enemy attacks, skills and ultimates`,
     ];
     root.add(text(this, 40, gy + BOARD_H * cell + 26, lines.join('\n'), 18, '#e7e2f7', { lineSpacing: 10 }));
     root.add(info);

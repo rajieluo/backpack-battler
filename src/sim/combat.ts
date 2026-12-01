@@ -541,6 +541,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         const dmg = Math.round((o.dmg.base + o.dmg.ap * f.ap) * magicMult(f, foe) * (crit ? f.critMult : 1));
         const { blocked } = takeDamage(foe, dmg, t, true, 'ult');
         events.push({ t, kind: 'hit', side: o.side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: o.name });
+        reflectThorns(o.side, t);
         checkSaves((1 - o.side) as Side, t);
       });
     }
@@ -803,6 +804,20 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     totals[F.indexOf(f)].shieldGained += amount;
   };
 
+  /** Thorns: the defender hurts `side` back for each basic attack, skill hit and ultimate hit it lands (Roger, Dec 1). Not burns, boulder bounces or Split Shot. */
+  const reflectThorns = (side: Side, t: number) => {
+    const f = F[side];
+    const foeSide = (1 - side) as Side;
+    const foe = F[foeSide];
+    // Thorns loses ties to damage (Roger, Dec 1): a hit that kills the defender (with no revive left) reflects nothing.
+    if (foe.hp <= 0 && !(foe.revive && !foe.revive.used)) return;
+    const thorns = foe.thorns + (t <= foe.ultThornsUntil ? foe.ultThorns : 0);
+    if (thorns > 0 && t > foe.stasisUntil && f.hp > 0) {
+      takeDamage(f, thorns, t, false, 'thorns');
+      events.push({ t, kind: 'thorns', side: foeSide, amount: thorns });
+    }
+  };
+
   /** Once-per-battle saves: stasis at low HP, revive at 0 HP. */
   const checkSaves = (side: Side, t: number) => {
     const f = F[side];
@@ -884,11 +899,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         events.push({ t, kind: 'shield', side, uid: -1, amount: Math.round(extra) });
       }
     }
-    const thorns = foe.thorns + (t <= foe.ultThornsUntil ? foe.ultThorns : 0);
-    if (thorns > 0 && t > foe.stasisUntil) {
-      takeDamage(f, thorns, t, false, 'thorns');
-      events.push({ t, kind: 'thorns', side: foeSide, amount: thorns });
-    }
+    reflectThorns(side, t);
     const stun = Math.max(f.attackStun, crushStun);
     if (stun > 0) {
       stunFoe(foe, stun, t);
@@ -947,6 +958,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         launch(side, 800, 1, (t2) => {
           const { blocked } = takeDamage(foe, echoDmg, t2, true, 'skill');
           events.push({ t: t2, kind: 'hit', side, uid: -1, amount: echoDmg, blocked, crit: false, magic: true, skill: 'Echo' });
+          reflectThorns(side, t2);
         });
       }
       if (f.burn && t > foe.stasisUntil) {
@@ -956,6 +968,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (sk.damage) {
         const { blocked } = takeDamage(foe, dmg, t, sk.damage.magic, 'skill');
         events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit: skillCrit, magic: !!sk.damage.magic, skill: sk.name });
+        reflectThorns(side, t);
         if (skillCrit && ultCharging(f, t)) f.ultCharge += f.champ.critCharge ?? 0;
       }
       if (sk.stun && t > foe.stasisUntil) {
@@ -1223,6 +1236,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
             const dmg = Math.round((ult.damage.base + ult.damage.maxHp * f.maxHp) * (crit ? f.critMult : 1));
             const { blocked } = takeDamage(F[foeSide], dmg, t, false, 'ult');
             events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: ult.name });
+            reflectThorns(side, t);
             checkSaves(foeSide, t);
           }
         }
@@ -1239,10 +1253,11 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           f.nextUltBolt += ult.interval;
           const crit = ultCrit(f);
           const dmg = Math.round((ult.damage.base + ult.damage.ad * f.ad) * (crit ? f.critMult : 1));
-          // Volley arrows are skill hits (Roger, Dec 1): no on-hit effects, lifesteal, Thorns or attack counters.
+          // Volley arrows are skill hits (Roger, Dec 1): no on-hit effects, lifesteal or attack counters, but they do trigger Thorns.
           launch(side, ult.speed, 2, (t2) => {
             const { blocked } = takeDamage(F[foeSide], dmg, t2, false, 'ult');
             events.push({ t: t2, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: ult.name });
+            reflectThorns(side, t2);
           });
         }
       } else if (ult.kind === 'flurry') {
@@ -1267,6 +1282,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           const dmg = Math.round((ult.damage.base + ult.damage.ap * f.ap) * magicMult(f, F[foeSide]) * (crit ? f.critMult : 1));
           const { blocked } = takeDamage(F[foeSide], dmg, t, true, 'ult');
           events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: ult.name });
+          reflectThorns(side, t);
           checkSaves(foeSide, t);
         }
       } else {
@@ -1293,6 +1309,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           launch(side, ult.speed, 2, (t2) => {
             const { blocked } = takeDamage(F[foeSide], dmg, t2, true, 'ult');
             events.push({ t: t2, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: ult.name });
+            reflectThorns(side, t2);
           });
         }
       }
