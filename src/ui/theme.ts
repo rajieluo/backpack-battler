@@ -49,6 +49,17 @@ export function text(scene: Phaser.Scene, x: number, y: number, s: string, size 
   return scene.add.text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, color, ...style });
 }
 
+/** Shortens a text object with "…" until it is at most maxW wide (long player names). */
+export function fitText<T extends Phaser.GameObjects.Text>(t: T, maxW: number): T {
+  if (t.width <= maxW) return t;
+  let s = [...t.text];
+  while (s.length > 1 && t.width > maxW) {
+    s = s.slice(0, -1);
+    t.setText(s.join('').trimEnd() + '…');
+  }
+  return t;
+}
+
 export interface Button extends Phaser.GameObjects.Container {
   setEnabled(on: boolean): Button;
   label: Phaser.GameObjects.Text;
