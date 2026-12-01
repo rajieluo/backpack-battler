@@ -61,7 +61,7 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
       { stat: 'manaRegen', why: 'More Piercing Arrow knockbacks and Quickdraw tumbles keep melee champions off her.' },
     ],
     item: 'boundless_edge',
-    why: '+18 AD and crit chance, her crits deal 2.2x, and Piercing Arrow and all 6 Volley arrows can crit.',
+    why: '+18 AD and crit chance, and Piercing Arrow and all 6 Volley arrows can crit.',
   },
   kesh: {
     stats: [
