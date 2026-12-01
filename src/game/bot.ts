@@ -202,12 +202,32 @@ const GOAL_RESERVE = 7;
 const MAX_REROLLS = 2;
 
 /**
+ * How a bot shops (Roger, Dec 1). Both put their champion's stats first.
+ * - focused: buys parts for its goal items, then on-stat filler; combines only on plan or when nothing is lost.
+ * - opportunistic: also grabs any shop item that combines with something it owns, and combines every pair it can.
+ */
+export type BotPersona = 'focused' | 'opportunistic';
+export const BOT_PERSONAS: BotPersona[] = ['focused', 'opportunistic'];
+/** Picks the persona a bot opponent plays this fight (each equally likely). */
+export const botPersona = (seed: number): BotPersona => new Rng(seed ^ 0x27d4eb2f).pick(BOT_PERSONAS);
+
+/** The recipe result an item makes with one already owned, if any. */
+const combinesWith = (id: string, owned: string[]): string | null => {
+  for (const r of RECIPES) {
+    if (r.a === id && owned.includes(r.b) && ITEM_BY_ID[r.result]) return r.result;
+    if (r.b === id && owned.includes(r.a) && ITEM_BY_ID[r.result]) return r.result;
+  }
+  return null;
+};
+
+/**
  * Stand-in for another player's board when no recorded ghost fits.
  * Plays the shop round by round like a player: it picks one or two finished items that suit its
  * champion's stats, buys their parts when the shop offers them, combines them, and spends what is
  * left on items that still fit its stats. It earns `budgetMult` of a player's income.
  */
-export function botBoard(round: number, seed: number, budgetMult = botStrength(round), championId = 'brakka'): { name: string; board: Board } {
+export function botBoard(round: number, seed: number, budgetMult = botStrength(round), championId = 'brakka', persona: BotPersona = 'focused'): { name: string; board: Board } {
+  const opportunist = persona === 'opportunistic';
   const rng = new Rng(seed);
   let uid = 1;
   const nextUid = () => uid++;
@@ -271,7 +291,7 @@ export function botBoard(round: number, seed: number, budgetMult = botStrength(r
         const a = board.items.find((i) => i.defId === r.a);
         const b = a && board.items.find((i) => i.defId === r.b && i !== a);
         if (!a || !b || !ITEM_BY_ID[r.result]) continue;
-        if (!keep.has(r.result)) {
+        if (!keep.has(r.result) && !opportunist) {
           const ids = board.items.map((i) => i.defId);
           const rest = board.items.filter((i) => i !== a && i !== b).map((i) => i.defId);
           if (buildValue(championId, [...rest, r.result]) < 0.9 * buildValue(championId, ids)) continue;
@@ -314,7 +334,8 @@ export function botBoard(round: number, seed: number, budgetMult = botStrength(r
     for (let roll = 0; roll <= MAX_REROLLS; roll++) {
       const offers = rollBotShop(rng, championId, r);
       const reserve = r < round && goals.length ? GOAL_RESERVE : 0;
-      // Goal parts first (the ones that cut the most off the plan), then the best filler per gold.
+      // Goal parts first (the ones that cut the most off the plan), then (opportunists) anything that
+      // combines with an owned item, best result for the champion first, then the best filler per gold.
       for (let bought = true; bought; ) {
         bought = false;
         const now = planCost(onBoard());
@@ -324,8 +345,9 @@ export function botBoard(round: number, seed: number, budgetMult = botStrength(r
             const own = ITEM_BY_ID[id].champion === championId;
             // Off-plan filler: added value per gold (stats the bot already has a lot of count less).
             const filler = marginalValue(championId, id, onBoard()) / priceOf(id);
-            const score = saves > 0 ? 100 + saves : own ? 50 : filler;
-            return { id, k, score, ok: saves > 0 || own || (filler >= FILLER_MIN && gold - priceOf(id) >= reserve) };
+            const makes = opportunist ? combinesWith(id, onBoard()) : null;
+            const score = saves > 0 ? 100 + saves : own ? 50 : makes ? 20 + fit(makes) : filler;
+            return { id, k, score, ok: saves > 0 || own || !!makes || (filler >= FILLER_MIN && gold - priceOf(id) >= reserve) };
           })
           .filter((o) => o.ok && priceOf(o.id) <= gold)
           .sort((a, b) => b.score - a.score);
