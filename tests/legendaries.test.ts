@@ -123,7 +123,7 @@ describe('Legendary items: one per champion', () => {
     expect(simulate(fighter('wren'), fighter('brakka'), 1).events.some((e) => e.kind === 'trap')).toBe(false);
   });
 
-  it('Nightfall Kris: Veil Flurry resets Shadowstep, which is cast again soon after', () => {
+  it('Nightfall Kris: Veil Flurry resets both skills, and Shadowstep is cast again soon after', () => {
     let resets = 0, quick = 0;
     for (let seed = 1; seed <= 10; seed++) {
       const r = simulate(fighter('kesh', ['nightfall_kris']), fighter('wren'), seed);
@@ -131,6 +131,10 @@ describe('Legendary items: one per champion', () => {
         if (e.kind !== 'reset' || e.side !== 0) continue;
         resets++;
         expect(e.slot).toBe(0);
+        // both cooldowns are back to 0 right after the reset (unless a skill was cast that same tick)
+        const snap = r.snapshots.find((s) => s.t >= e.t - 1e-9)!;
+        const castNow = r.events.some((c) => c.kind === 'cast' && c.side === 0 && Math.abs(c.t - e.t) < 1e-6);
+        if (!castNow) expect(snap.cd[0]).toEqual([0, 0]);
         const next = r.events.find((c) => c.kind === 'cast' && c.side === 0 && c.t >= e.t);
         if (next && next.kind === 'cast' && next.slot === 0 && next.t - e.t < 3) quick++;
       }

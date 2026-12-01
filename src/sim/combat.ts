@@ -262,7 +262,7 @@ interface FighterRt extends FighterStats {
   trapBonus: number;
   /** Can't move (snared) until this time; can still attack and cast. */
   rootUntil: number;
-  /** Nightfall Kris: skill slot the ultimate resets. */
+  /** Nightfall Kris: the ultimate resets both skills; this slot is cast next. */
   ultResetSkill: 0 | 1 | null;
 }
 
@@ -1190,9 +1190,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         // Flurry (Kesh): blink past the enemy, then a quick run of magic strikes that crit with a skillCrit item.
         if (ultReady) {
           if (t > F[foeSide].stasisUntil) blinkBehind(side, t);
-          // Nightfall Kris: the ultimate resets a skill (Shadowstep) and makes it the next cast.
+          // Nightfall Kris: the ultimate resets both skills (so the rotation never sticks on the second one), Shadowstep first.
           if (f.ultResetSkill !== null) {
-            f.skillCd[f.ultResetSkill] = 0;
+            f.skillCd = [0, 0];
             f.nextSkill = f.ultResetSkill;
             events.push({ t, kind: 'reset', side, slot: f.ultResetSkill });
           }

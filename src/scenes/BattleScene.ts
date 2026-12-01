@@ -687,7 +687,7 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'reset': {
         const p = this.ballPos(e.side);
-        floatText(this, p.x, p.y + 56, `${this.champs[e.side].skills[e.slot].name} ready!`, '#c4b5fd', 18);
+        floatText(this, p.x, p.y + 56, 'Skills reset!', '#c4b5fd', 18);
         break;
       }
       case 'knock': {
