@@ -16,13 +16,13 @@ import type { RunState } from './run';
 
 export const GHOST_VERSION = 1;
 /** Stamped on every run this build records. Date-based, so builds compare as strings. */
-export const GAME_BUILD = '2026-12-01.1';
+export const GAME_BUILD = '2026-12-01.2';
 /**
  * Runs recorded by older builds are ignored (never loaded as opponents). Bump this to GAME_BUILD
  * when items change so much that old boards no longer make sense, e.g. when basic components
- * became 2 cells (Roger, Nov 30). Old rows stay in storage for analytics; they just aren't fought.
+ * became 2 cells (Roger, Nov 30) and the Dec 1 item tree restructure. Old rows stay in storage for analytics; they just aren't fought.
  */
-export const POOL_MIN_BUILD = '2026-11-30.2';
+export const POOL_MIN_BUILD = '2026-12-01.2';
 export const isCurrentBuild = (build: unknown) => typeof build === 'string' && build >= POOL_MIN_BUILD;
 
 export interface GhostRound {

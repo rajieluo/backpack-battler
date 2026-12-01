@@ -1,14 +1,14 @@
 /**
  * Connects the ghost pool to storage in the browser.
- * In the published artifact: the artifact's shared database (`ghostRuns2/<runId>`), so every
+ * In the published artifact: the artifact's shared database (`ghostRuns3/<runId>`), so every
  * playtester's runs are pooled. In the hosted build (GitHub Pages): Supabase, when the build
  * has VITE_SUPABASE_URL / VITE_SUPABASE_KEY. Anywhere else (local dev, a saved copy): localStorage.
  */
 import { ghosts, localBackend, type GhostBackend, type GhostRun } from './ghosts';
 import { supabaseBackend, supabaseConfig } from './supabaseStore';
 
-/** Fresh collection per pool reset (v2: basic components became 2 cells, Nov 30), so old boards never load. */
-const COLLECTION = 'ghostRuns2';
+/** Fresh collection per pool reset (v3: Dec 1 item tree restructure + legendaries; v2: basic components became 2 cells, Nov 30), so old boards never load. */
+const COLLECTION = 'ghostRuns3';
 const LOAD_LIMIT = 400;
 
 type Use = (name: string) => Promise<any>;
