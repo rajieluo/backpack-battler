@@ -109,18 +109,18 @@ export const ITEMS: ItemDef[] = [
   // Pebble's items: HP that feeds Growth
   { kind: 'item', id: 'mountainheart', name: 'Mountainheart', rarity: 'Epic', w: 2, h: 3, tags: ['Gem', 'Armor'], icon: '🏔️',
     desc: "+75 max HP. Pebble: start each battle with 2 Growth stacks, and each Growth stack gives 50% more max HP. Other champions: +50 more max HP instead. Unique: the Growth effects don't stack with another Mountainheart.", stats: { hp: 75 }, startGrowth: 2, growthHp: 0.5, noGrowthHp: 50 },
-  // Wren's items: attack speed / crit / on-hit tree (Dagger → Zeal, Noonquiver → Phantom Dancer, Runaan's, Kraken, BotRK)
+  // Wren's items: attack speed / crit / on-hit tree (Dagger → Zeal (Zephyr Blade), Noonquiver (Twinblades) → Phantom Dancer, Runaan's, Kraken, BotRK)
   { kind: 'item', id: 'quill_dagger', name: 'Quill Dagger', rarity: 'Common', w: 1, h: 2, tags: ['Weapon'], icon: '🪶',
     desc: '+30% attack speed.', stats: { as: 0.3 } },
-  { kind: 'item', id: 'zephyr_charm', name: 'Zephyr Charm', rarity: 'Rare', w: 1, h: 3, tags: ['Weapon'], icon: '🍃',
-    desc: '+50% attack speed. +45% crit chance.', stats: { as: 0.5, crit: 0.45 } },
-  { kind: 'item', id: 'twinquiver', name: 'Twinquiver', rarity: 'Rare', w: 1, h: 3, tags: ['Weapon'], icon: '🎏',
+  { kind: 'item', id: 'zephyr_charm', name: 'Zephyr Blade', rarity: 'Rare', w: 1, h: 3, tags: ['Weapon'], icon: '🗡️',
+    desc: '+50% attack speed. +25% crit chance.', stats: { as: 0.5, crit: 0.25 } },
+  { kind: 'item', id: 'twinquiver', name: 'Twinblades', rarity: 'Rare', w: 1, h: 3, tags: ['Weapon'], icon: '⚔️',
     desc: '+10 attack damage. +35% attack speed.', stats: { ad: 10, as: 0.35 } },
   { kind: 'item', id: 'specter_waltz', name: 'Specter Waltz', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '💃',
     desc: '+8 attack damage. +50% attack speed. +35% crit chance. Your crits deal 2x damage. Unique: crit damage doesn\'t stack (highest applies).', stats: { ad: 8, as: 0.5, crit: 0.35 }, critMult: 2 },
   { kind: 'item', id: 'tempest_bow', name: 'Tempest Bow', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🌪️',
     desc: '+55% attack speed. +40% crit chance. Each basic attack fires a second arrow for 25% damage. Unique: only one extra arrow.', stats: { as: 0.55, crit: 0.4 }, splitShot: 0.25 },
-  { kind: 'item', id: 'leviathan_slayer', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🐙',
+  { kind: 'item', id: 'leviathan_slayer', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🏹',
     desc: '+4 attack damage. +20% attack speed. Every 3rd basic attack deals 2 + 25% AD bonus physical damage. Unique: this effect doesn\'t stack.', stats: { ad: 4, as: 0.2 }, nthHit: { every: 3, base: 2, ad: 0.25 } },
   { kind: 'item', id: 'fallen_kings_edge', name: "Fallen King's Edge", rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '👑',
     desc: "+6 attack damage. +25% attack speed. +10% lifesteal. Basic attacks deal 6% of the enemy's current HP as bonus physical damage. Your physical damage is 30% higher for every 100 max HP the enemy has above yours (up to +50%).", stats: { ad: 6, as: 0.25, lifesteal: 0.1 }, currentHpOnHit: 0.06, giantSlayer: 0.3 },
@@ -154,7 +154,7 @@ export const RECIPES: { a: string; b: string; result: string }[] = [
   { a: 'zephyr_charm', b: 'quill_dagger', result: 'specter_waltz' },
   { a: 'zephyr_charm', b: 'recurve_bow', result: 'tempest_bow' },
   { a: 'twinquiver', b: 'recurve_bow', result: 'leviathan_slayer' },
-  { a: 'recurve_bow', b: 'leech_fang', result: 'fallen_kings_edge' },
+  { a: 'twinquiver', b: 'leech_fang', result: 'fallen_kings_edge' },
 ];
 
 export const ITEM_BY_ID: Record<string, ItemDef> = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
