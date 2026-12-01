@@ -555,11 +555,16 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.y = Math.min(ARENA.h - f.radius, Math.max(f.radius, f.y));
       // An enemy bouncing off the boulder takes a knock and the boulder is used up.
       if (k.side !== side && f.hp > 0) {
-        const bd = k.bounce ?? F[k.side].champ.skills.find((sk) => sk.rock)?.rock?.bounceDamage;
+        const rockSkill = F[k.side].champ.skills.find((sk) => sk.rock);
+        const bd = k.bounce ?? rockSkill?.rock?.bounceDamage;
         if (bd) {
-          const dmg = Math.round(bd.base + bd.maxHp * F[k.side].maxHp);
-          const { blocked } = takeDamage(f, dmg, t, false, 'skill');
-          events.push({ t, kind: 'hit', side: k.side, uid: -1, amount: dmg, blocked, crit: false, magic: false, skill: 'Rock Bounce' });
+          // Same damage type as the skill that dropped the boulder (Stonewall is magic).
+          const magic = !!rockSkill?.damage?.magic;
+          let raw = bd.base + bd.maxHp * F[k.side].maxHp;
+          if (magic) raw *= magicMult(F[k.side], f);
+          const dmg = Math.round(raw);
+          const { blocked } = takeDamage(f, dmg, t, magic, 'skill');
+          events.push({ t, kind: 'hit', side: k.side, uid: -1, amount: dmg, blocked, crit: false, magic, skill: 'Rock Bounce' });
           checkSaves(side, t);
         }
         removeRock(k, t, true);
