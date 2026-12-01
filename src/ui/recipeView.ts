@@ -47,18 +47,15 @@ export const hasRecipes = (id: string) => RECIPES.some((r) => r.result === id ||
 
 /** Full-screen recipe view for `id`: what it is made from, and everything it builds into with the partner part.
  *  Basic items also list the next tier (Roger): under each blue, the purples it builds into and their partner.
- *  Every item shown is tappable and opens its own recipe view, so players can walk the tree (‹ Back returns). */
+ *  Every item shown is tappable and replaces the popup with that item's view, so players can walk the tree. */
 export function showRecipesFor(scene: Phaser.Scene, id: string, owned: Set<string>, depth = 60): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0).setDepth(depth).setName('popup');
   root.add(scene.add.rectangle(0, 0, W, H, 0x000000, 0.65).setOrigin(0).setInteractive().on('pointerup', () => root.destroy()));
-  const history: string[] = [];
   let body: Phaser.GameObjects.Container | null = null;
+  // Tapping an item just swaps what the popup shows (Roger: no Back button, no history).
   const show = (cur: string) => {
     body?.destroy();
-    body = recipeBody(scene, cur, owned, history.length > 0, (next) => {
-      history.push(cur);
-      show(next);
-    }, () => show(history.pop()!));
+    body = recipeBody(scene, cur, owned, show);
     root.add(body);
   };
   show(id);
@@ -66,17 +63,24 @@ export function showRecipesFor(scene: Phaser.Scene, id: string, owned: Set<strin
 }
 
 function recipeBody(
-  scene: Phaser.Scene, id: string, owned: Set<string>, canBack: boolean, go: (id: string) => void, back: () => void,
+  scene: Phaser.Scene, id: string, owned: Set<string>, go: (id: string) => void,
 ): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0);
   const from = RECIPES.find((r) => r.result === id);
   const uses = recipesUsing(id).map((u) => ({ ...u, next: recipesUsing(u.result) }));
   const ROW = 118, SUB = 38, SUB_HEAD = 30, LABEL = 34, FROM = 84;
   const rowH = (n: number) => ROW + (n ? SUB_HEAD + n * SUB + 8 : 0);
-  const content = (from ? LABEL + FROM : 0) + (uses.length ? LABEL + uses.reduce((s, u) => s + rowH(u.next.length), 0) : 0);
+  // The item itself (Roger): shape, rarity/size and its description, above the recipes.
+  const me = getDef(id);
+  const PX = 24, PW = W - 48;
+  const INFO_BOX = 84;
+  const infoX = PX + 34 + INFO_BOX;
+  const meta = text(scene, infoX, 0, `${me.rarity} · ${cellsLabel(id)}`, 14, '#fde68a');
+  const desc = text(scene, infoX, 0, me.desc, 15, '#e7e2f7', { wordWrap: { width: PX + PW - 24 - infoX } });
+  const INFO = Math.max(INFO_BOX + 16, 22 + desc.height + 22);
+  const content = INFO + (from ? LABEL + FROM : 0) + (uses.length ? LABEL + uses.reduce((s, u) => s + rowH(u.next.length), 0) : 0);
   const PH = Math.min(H - 40, 110 + content + 50);
   const PY = (H - PH) / 2;
-  const PX = 24, PW = W - 48;
   const g = scene.add.graphics();
   g.fillStyle(C.panel, 1).fillRoundedRect(PX, PY, PW, PH, 18);
   g.lineStyle(3, C.gold, 1).strokeRoundedRect(PX, PY, PW, PH, 18);
@@ -89,17 +93,23 @@ function recipeBody(
     if (target === id || !hasRecipes(target)) return;
     zones.push(scene.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => go(target)));
   };
-  const me = getDef(id);
   const title = inlineItems(scene, 0, PY + 18, [{ id }, ` ${me.name}`], 26, hex(RARITY_COLOR[me.rarity]), { fontStyle: 'bold' });
   title.setX((W - title.getData('w')) / 2);
   root.add(title);
-  if (canBack) {
-    root.add(text(scene, PX + 18, PY + 22, '‹ Back', 20, '#fde68a', { fontStyle: 'bold' }));
-    zones.push(scene.add.zone(PX, PY, 120, 64).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', back));
-  }
   root.add(text(scene, W / 2, PY + 60, 'Tap any item to see its recipes. ✓ = you have it', 15, '#a59fc0').setOrigin(0.5, 0));
   const label = (y: number, s: string) => root.add(text(scene, PX + 20, y + 6, s, 18, '#fde68a', { fontStyle: 'bold' }));
   let y = PY + 92;
+  {
+    const ig = scene.add.graphics();
+    ig.fillStyle(0x2a2440, 1).fillRoundedRect(PX + 12, y, PW - 24, INFO - 10, 12);
+    root.add(ig);
+    const shape = drawShapeFit(scene, id, INFO_BOX, INFO_BOX, 30);
+    shape.setPosition(PX + 22 + (INFO_BOX - shape.getData('pw')) / 2, y + (INFO - 10 - shape.getData('ph')) / 2);
+    meta.setY(y + 8);
+    desc.setY(y + 30);
+    root.add([shape, meta, desc]);
+    y += INFO;
+  }
 
   if (from) {
     label(y, 'Made from');
