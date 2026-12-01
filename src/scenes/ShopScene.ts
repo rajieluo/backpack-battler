@@ -183,7 +183,7 @@ export class ShopScene extends Phaser.Scene {
       L(lock);
     });
 
-    const rr = button(this, 96, SHOP_BOTTOM - 0, 160, 50, `🔄 Reroll  ${REROLL_COST}`, () => {
+    const rr = button(this, 96, SHOP_BOTTOM - 0, 160, 50, `🔄 Reroll  🪙 ${REROLL_COST}`, () => {
       sfx.play(reroll(run) ? 'reroll' : 'deny');
       this.selectedOffer = null;
       this.commit();
