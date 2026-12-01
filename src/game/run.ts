@@ -38,9 +38,29 @@ export interface RunState {
   shop: Offer[];
   rerolls: number;
   uidCounter: number;
-  history: { round: number; won: boolean; enemy: string; ghost?: string }[];
+  history: RoundRecord[];
   /** Id of this run in the ghost pool (async PvP). Older saves get one on load. */
   runId?: string;
+}
+
+/** One fight of a run, kept for the run history on the end screen. Fields after `ghost` are absent in older saves. */
+export interface RoundRecord {
+  round: number;
+  won: boolean;
+  enemy: string;
+  /** Ghost run id when the opponent was another player's recorded board. */
+  ghost?: string;
+  /** Champions: [you, enemy]. */
+  champions?: [string, string];
+  /** Record after this fight. */
+  wins?: number;
+  lives?: number;
+  /** Fight length in seconds and total damage dealt: [you, enemy]. */
+  duration?: number;
+  dealt?: [number, number];
+  /** Both boards as they fought. */
+  board?: Board;
+  enemyBoard?: Board;
 }
 
 export type Where = { where: 'board'; x: number; y: number; rot: Rot } | { where: 'bench'; rot?: Rot };
@@ -291,7 +311,16 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   const before = { wins: run.wins, lives: run.lives };
   if (won) run.wins++;
   else run.lives--;
-  run.history.push({ round: run.round, won, enemy: setup.enemyName, ...(setup.ghost ? { ghost: setup.ghost.runId } : {}) });
+  const dealt = (i: 0 | 1) => {
+    const d = setup.result.totals[i].dealt;
+    return Math.round(d.auto + d.skill + d.ult + d.thorns);
+  };
+  run.history.push({
+    round: run.round, won, enemy: setup.enemyName, ...(setup.ghost ? { ghost: setup.ghost.runId } : {}),
+    champions: setup.champions, wins: run.wins, lives: run.lives,
+    duration: Math.round(setup.result.duration * 10) / 10, dealt: [dealt(0), dealt(1)],
+    board: structuredClone(setup.playerBoard), enemyBoard: structuredClone(setup.enemyBoard),
+  });
   // Record the board this player fought with, so later players at this round can fight it.
   ghosts.record(run, run.round, setup.playerBoard, won, before);
   if (isOver(run)) return;
