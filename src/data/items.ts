@@ -101,7 +101,7 @@ export const ITEMS: ItemDef[] = [
     desc: '+40 ability power. +20% crit chance. Your skills and ultimate can crit. Unique: skill crits don\'t stack.', stats: { ap: 40, crit: 0.2 }, skillCrit: true },
   // Mage crit damage (Roger, Dec 1): the spell-side Specter Waltz. Zephyr Blade + Rimeguard Buckler (Rimeguard's second path).
   { kind: 'item', id: 'frostwaltz_fan', name: 'Frostwaltz Fan', rarity: 'Epic', w: 2, h: 3, tags: ['Magic'], icon: '🪭',
-    desc: '+40 ability power. +20% crit chance. +16 haste. Converted crit: your basic attacks can\'t crit; instead your skills and ultimate can, and their crits deal 2x damage. Unique: doesn\'t stack.', stats: { ap: 40, crit: 0.2, haste: 16 }, skillCrit: true, skillCritMult: 2, critToSkills: true },
+    desc: '+25 ability power. +20% crit chance. +16 haste. Converted crit: your basic attacks can\'t crit; instead your skills and ultimate can, and their crits deal 2x damage. Unique: doesn\'t stack.', stats: { ap: 25, crit: 0.2, haste: 16 }, skillCrit: true, skillCritMult: 2, critToSkills: true },
   // Magic resist
   { kind: 'item', id: 'glimmer_mote', name: 'Glimmering Mote', rarity: 'Common', w: 1, h: 2, tags: ['Trinket'], icon: '💠',
     desc: '+12 haste: your skill cooldowns are about 11% shorter.', stats: { haste: 12 } },
