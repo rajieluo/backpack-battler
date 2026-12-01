@@ -188,6 +188,8 @@ export interface UltTauntDef {
   /** Charge needed to fill the ultimate: 1 per mana spent on skills, plus chargePerAuto per basic attack that lands. */
   charge: number;
   chargePerAuto: number;
+  /** Reach (edge to edge, arena units): a full charge is held until the enemy is this close. */
+  range: number;
   taunt: number;
   shieldMaxHp: number;
   thorns: { base: number; armor: number; duration: number };

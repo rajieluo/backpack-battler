@@ -1157,7 +1157,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       // Champion ultimate
       const ult = f.champ.ult;
       // Fills from mana spent on skills; fires every time it is full.
-      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9;
+      // Ironclad Challenge (Brakka) waits, fully charged, until the enemy is within its range (Roger).
+      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && (ult.kind !== 'taunt' || g <= ult.range);
       if (ultReady) {
         f.ultCharge -= ult.charge;
         f.ultUsed = true;

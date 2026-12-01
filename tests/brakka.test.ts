@@ -139,3 +139,22 @@ describe('Brakka: Ironclad Challenge charge lockout', () => {
     expect(pairs).toBeGreaterThan(2);
   });
 });
+
+describe('Brakka: Ironclad Challenge range', () => {
+  it('only fires with the enemy within range', () => {
+    expect(ult.range).toBe(220);
+    let casts = 0;
+    for (let s = 0; s < 12; s++) {
+      const r = simulate(brakka(s, 8), lyra(s + 40, 8), s);
+      for (const e of r.events) {
+        if (e.kind !== 'ult' || e.side !== 0) continue;
+        const sn = r.snapshots.reduce((a, b) => (Math.abs(b.t - e.t) < Math.abs(a.t - e.t) ? b : a));
+        const gap = Math.hypot(sn.pos[0][0] - sn.pos[1][0], sn.pos[0][1] - sn.pos[1][1]) - sn.size[0] - sn.size[1];
+        casts++;
+        // Snapshots are a little apart in time, so allow for movement between them.
+        expect(gap).toBeLessThanOrEqual(ult.range + 40);
+      }
+    }
+    expect(casts).toBeGreaterThan(5);
+  });
+});

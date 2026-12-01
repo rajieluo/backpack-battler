@@ -84,7 +84,7 @@ export function showSkillInfo(
     const ult = champ.ult;
     icon = ult.icon;
     title = `${ult.name} (ultimate)`;
-    meta = `R · ${ult.charge} charge · fires every time it fills`;
+    meta = `R · ${ult.charge} charge · fires every time it fills${ult.kind === 'taunt' || ult.kind === 'grow' ? ` · range ${ult.range}` : ''}`;
     body = clean(champ.ultimate) + `\n\nCharge: +1 for each mana spent on Q and W, and +${ult.chargePerAuto} for each basic attack that lands. More mana and more attack speed both mean more ultimates.`;
     body += `\n\n${critNote(st)}`;
     body += `\n\nPassive: ${champ.passive}`;
