@@ -1135,7 +1135,7 @@ export class BattleScene extends Phaser.Scene {
     const champ = this.champs[side];
     if (slot === ATTACK) return champ.auto?.orbit ? champ.auto.orbit.length : champ.body.attackRange;
     if (slot < 2) return champ.skills[slot].range;
-    return champ.ult.kind === 'grow' ? champ.ult.range : null;
+    return champ.ult.kind === 'grow' || champ.ult.kind === 'taunt' ? champ.ult.range : null;
   }
 
   /** Draw the selected ability's range around its champion, following the ball. */
