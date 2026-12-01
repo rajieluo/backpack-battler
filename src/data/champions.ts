@@ -101,7 +101,7 @@ export const PEBBLE: ChampionDef = {
   baseHp: 82,
   hpPerRound: 5,
   baseAd: 5,
-  attackSpeed: 1.3,
+  attackSpeed: 1.1,
   body: { radius: 22, speed: 290, attackRange: 120, chase: 0 },
   icon: '🪨',
   passive: 'Growth: each skill cast adds 1 Growth stack, and each ultimate adds 5. The most stacks per fight starts at 4 in round 1 and rises each round, up to 15. Every stack makes Pebble 7% bigger, gives 2% more max HP (and heals it) and 3.5% more AD, and slows Pebble by 1.5%. Stacks last for the whole fight. Basic attack: a boulder on a chain swings around Pebble and hits the enemy each time it sweeps over them. Attack speed makes it spin faster, and the boulder grows with Pebble.',
