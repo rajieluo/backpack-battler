@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { getDef, ITEM_BY_ID, RECIPES, craftCost, priceOf } from '../data';
 import { cellCount, size } from '../game/grid';
-import { drawItem } from './itemView';
+import { drawItem, inlineItems } from './itemView';
 import { C, H, RARITY_COLOR, W, hex, text } from './theme';
 
 /** Recipes that use `id` as a part (Roger: tap a component to plan what it builds into). */
@@ -59,7 +59,9 @@ export function showRecipesFor(scene: Phaser.Scene, id: string, owned: Set<strin
   const block = scene.add.zone(PX, PY, PW, PH).setOrigin(0).setInteractive();
   root.add([g, block]);
   const me = getDef(id);
-  root.add(text(scene, W / 2, PY + 22, `${me.icon} ${me.name} builds into`, 26, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5, 0));
+  const title = inlineItems(scene, 0, PY + 18, [{ id }, ` ${me.name} builds into`], 26, '#f3efe0', { fontStyle: 'bold' });
+  title.setX((W - title.getData('w')) / 2);
+  root.add(title);
   root.add(text(scene, W / 2, PY + 60, 'Drag one part onto the other to combine. ✓ = you have the partner', 15, '#a59fc0').setOrigin(0.5, 0));
   uses.forEach((u, i) => {
     const y = PY + 96 + i * ROW;
@@ -76,7 +78,7 @@ export function showRecipesFor(scene: Phaser.Scene, id: string, owned: Set<strin
     root.add(text(scene, tx, y + 8, res.name, 20, hex(RARITY_COLOR[res.rarity]), { fontStyle: 'bold' }));
     root.add(text(scene, PX + PW - 24, y + 11, cellsLabel(u.result), 14, '#fde68a').setOrigin(1, 0));
     root.add(text(scene, PX + PW - 24, y + 34, `🔨 ${craftCost(u.result)} · built 🪙 ${priceOf(u.result)}`, 14, '#86efac').setOrigin(1, 0));
-    root.add(text(scene, tx, y + 34, `+ ${part.icon} ${part.name}${owned.has(u.partner) ? ' ✓' : ''}`, 16, owned.has(u.partner) ? '#86efac' : '#e7e2f7'));
+    root.add(inlineItems(scene, tx, y + 30, ['+ ', { id: part.id }, ` ${part.name}${owned.has(u.partner) ? ' ✓' : ''}`], 16, owned.has(u.partner) ? '#86efac' : '#e7e2f7'));
     root.add(text(scene, tx, y + 58, res.desc, 13, '#a59fc0', { wordWrap: { width: PX + PW - 24 - tx }, maxLines: 2 }));
   });
   root.add(text(scene, W / 2, PY + PH - 34, 'Tap outside to close', 15, '#6b6585').setOrigin(0.5, 0));

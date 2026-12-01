@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ITEM_BY_ID, RECIPES, craftCost, priceOf } from '../data';
 import { session } from '../game/session';
 import { C, H, RARITY_COLOR, RARITY_FILL, W, button, hex, text } from '../ui/theme';
-import { itemIcon } from '../ui/itemView';
+import { inlineItems, itemIcon } from '../ui/itemView';
 
 const TOP = 96;
 const ROW = 96;
@@ -41,11 +41,11 @@ export class RecipesScene extends Phaser.Scene {
       g.lineStyle(2, RARITY_COLOR[res.rarity], 1).strokeRoundedRect(26, y + 10, 68, 68, 12);
       list.add(itemIcon(this, 60, y + 44, res.id, 58, 38));
 
-      const part = (id: string) => `${ITEM_BY_ID[id].icon} ${ITEM_BY_ID[id].name}${owned.has(id) ? ' ✓' : ''}`;
+      const part = (id: string) => ` ${ITEM_BY_ID[id].name}${owned.has(id) ? ' ✓' : ''}`;
       const both = owned.has(r.a) && owned.has(r.b);
       list.add(text(this, W - 34, y + 10, `🔨 ${craftCost(res.id)}  ·  built 🪙 ${priceOf(res.id)}`, 15, '#86efac').setOrigin(1, 0));
       list.add(text(this, 110, y + 8, `${res.name}`, 20, hex(RARITY_COLOR[res.rarity]), { fontStyle: 'bold' }));
-      list.add(text(this, 110, y + 34, `${part(a.id)}  +  ${part(b.id)}`, 16, both ? '#86efac' : '#e7e2f7'));
+      list.add(inlineItems(this, 110, y + 30, [{ id: a.id }, part(a.id), '  +  ', { id: b.id }, part(b.id)], 16, both ? '#86efac' : '#e7e2f7'));
       list.add(text(this, 110, y + 57, res.desc, 13, '#a59fc0', { wordWrap: { width: W - 150 }, maxLines: 2 }));
     });
 
