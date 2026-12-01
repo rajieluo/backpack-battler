@@ -24,7 +24,7 @@ export const ITEMS: ItemDef[] = [
     desc: '+70 max HP.', stats: { hp: 70 } },
   // Brakka's items
   { kind: 'item', id: 'spiked_shield', name: 'Spiked Shield', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🌵',
-    desc: '+25 armor. Thorns 5: attackers take 5 damage per basic attack.', stats: { armor: 25, thorns: 5 } },
+    desc: '+25 armor. Thorns 3: attackers take 3 damage per basic attack.', stats: { armor: 25, thorns: 3 } },
   { kind: 'item', id: 'troll_hide', name: 'Troll Hide', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🧌',
     desc: '+2.5 HP regen per second. +30 max HP.', stats: { regen: 2.5, hp: 30 } },
   { kind: 'item', id: 'war_hammer', name: 'War Hammer', rarity: 'Rare', w: 2, h: 3, tags: ['Weapon'], icon: '🔨',
