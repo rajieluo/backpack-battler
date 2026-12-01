@@ -12,6 +12,8 @@ if (e.REVS) PEBBLE.attackSpeed = +e.REVS;
 if (e.ADR) PEBBLE.auto = { ...PEBBLE.auto, adRatio: +e.ADR };
 if (e.CPA) PEBBLE.ult.chargePerAuto = +e.CPA;
 if (e.US && PEBBLE.ult.kind === 'grow') PEBBLE.ult.stacks = +e.US;
+if (e.UXS && PEBBLE.ult.kind === 'grow') PEBBLE.ult.extraSize = +e.UXS;
+if (e.UXM) PEBBLE.growth!.maxUltSize = +e.UXM;
 if (e.HP) PEBBLE.baseHp = +e.HP;
 if (e.HPR) PEBBLE.hpPerRound = +e.HPR;
 if (e.AD) PEBBLE.baseAd = +e.AD;

@@ -20,7 +20,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
   - **Growth** (passive): +1 stack per skill, +5 per ultimate, up to 15. Each stack: 7% bigger, +2% max HP (healed), +3.5% AD, 1.5% slower. Bigger Pebble is pushed back less.
   - **Rockfist** (Q, 25 mana, 4 s cooldown): 4 + 60% AD + 3% max HP physical damage.
   - **Stonewall** (W, 35 mana, 6 s cooldown, range 240): slams for 3 + 50% AD + 3% max HP physical (attacks 20% slower 2 s) and drops a boulder (radius 30, +5% per Growth stack) in front of Pebble toward the enemy, kept a ball-wide lane from every wall. Pebble bounces off it freely; it stays until it blocks one enemy projectile or the enemy bounces off it (1 + 3% Pebble max HP physical). Max 2. `npx vite-node scripts/stonewall.ts` prints boulders, blocks and bounces per fight.
-  - **Landslide** (R, 70 charge): +5 Growth, heal 10% max HP, slam for 4 + 5% max HP physical if the enemy is within 160.
+  - **Landslide** (R, 70 charge): +5 Growth, +20% extra size on top (up to +80% a fight), heal 10% max HP, slam for 4 + 5% max HP physical if the enemy is within 160.
   - Items: **Seedstone** (Common 1x1, +20 HP, start with 1 Growth) builds with **Ogre's Sash** into **Mountainheart** (Epic 2x3, +75 HP, start with 2 Growth, each stack gives 50% more HP).
 - **HP items** for everyone (League's Ruby Crystal → Giant's Belt line): **Garnet Shard** (Common 1x1, +25 HP) and **Ogre's Sash** (Rare 1x3, +70 HP).
   - `npx vite-node scripts/pebble.ts` prints Pebble's win rates, fight lengths and end-of-fight Growth by round.
