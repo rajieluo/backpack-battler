@@ -21,6 +21,11 @@ describe('Kesh (magic assassin) and skill crits', () => {
     expect(ITEM_BY_ID.boundless_edge.skillCrit).toBe(true);
   });
 
+  it('Boundless Edge and Boundless Orb give skill crits but no crit damage multiplier (Roger)', () => {
+    expect(ITEM_BY_ID.boundless_edge.critMult).toBeUndefined();
+    expect(ITEM_BY_ID.boundless_orb.critMult).toBeUndefined();
+  });
+
   it('only Boundless Orb / Boundless Edge turn on skill crits', () => {
     expect(computeStats('kesh', 6, board('kesh', [])).skillCrit).toBe(false);
     expect(computeStats('kesh', 6, board('kesh', ['boundless_orb'])).skillCrit).toBe(true);

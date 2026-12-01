@@ -6,6 +6,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
 
 - **Brakka, the Ironhide**, the tank champion: armor items give 20% more armor and magic resist, and Ironclad Challenge taunts the enemy (it charges in and can only basic attack) while Brakka gains a shield and Thorns.
 - **Champions fight, items give stats** (League-style): items add HP, attack damage (AD), ability power (AP), attack speed, armor, magic resist, crit, lifesteal, regen, starting mana and mana regen. The champion basic-attacks with AD and casts two skills in turn. A skill fires only when there is enough mana and it is off its own cooldown. Mana starts at the champion's flat mana (plus items) and regenerates every second.
+- **Consumables** (Potion and Food items: Apple, Healing Draught, Stamina Tonic) are used up by the fight: after each fight they are removed from the backpack. Items in storage are kept.
   - **Shield Bash** (30 mana, 5 s cooldown): 6 + 60% AD + 15% armor physical damage, stun 0.5 s.
   - **Seismic Slam** (40 mana, 7 s cooldown): 8 + 100% AP + 15% magic resist magic damage, enemy attacks 25% slower for 3 s.
 - **Lyra Vex, the Starcaller**, the mage: picked on the menu. Long range (240 vs Brakka's 130), 115 HP +8/round, AP from items +15%.
@@ -16,7 +17,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
   - Starts with Sparkcaster Wand and Iron Plate. Shops only offer neutral items and your own champion's items. Bots play a random champion.
   - `npx vite-node scripts/matchups.ts` prints Lyra vs Brakka win rates and fight lengths by round.
 - **Pebble, the Rising Mountain**, the growing juggernaut: starts as the smallest ball (radius 22) and grows all fight. 82 HP +5/round. Starts with Garnet Shard + Apple in a 4x2 Small Rucksack (no recipe between them, so no instant War Hammer). Basic attack: a boulder on a chain orbits him at 120 reach past his body (1.3 turns/s at base attack speed, faster with attack speed) and hits once per pass; the boulder and reach grow with Growth. No reach ring. Growth cap: 4 stacks in round 1, +1.2 per round, up to 15.
-  - **Growth** (passive): +1 stack per skill, +5 per ultimate, up to 15. Each stack: 7% bigger, +3% max HP (healed), +3.5% AD, 1.5% slower. Bigger Pebble is pushed back less.
+  - **Growth** (passive): +1 stack per skill, +5 per ultimate, up to 15. Each stack: 7% bigger, +2% max HP (healed), +3.5% AD, 1.5% slower. Bigger Pebble is pushed back less.
   - **Rockfist** (Q, 25 mana, 4 s cooldown): 4 + 60% AD + 3% max HP physical damage.
   - **Stonewall** (W, 35 mana, 6 s cooldown, range 240): slams for 3 + 50% AD + 3% max HP physical (attacks 20% slower 2 s) and drops a boulder (radius 30, +5% per Growth stack) in front of Pebble toward the enemy, kept a ball-wide lane from every wall. Pebble bounces off it freely; it stays until it blocks one enemy projectile or the enemy bounces off it (1 + 3% Pebble max HP physical). Max 2. `npx vite-node scripts/stonewall.ts` prints boulders, blocks and bounces per fight.
   - **Landslide** (R, 70 charge): +5 Growth, heal 10% max HP, slam for 4 + 5% max HP physical if the enemy is within 160.
@@ -29,7 +30,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
 
 | Base | + Component | = Finished item (2x4) | League inspiration |
 | --- | --- | --- | --- |
-| G.A. Sword | Nimble Cloak | Boundless Edge (crits deal 2.5x) | Infinity Edge |
+| G.A. Sword | Nimble Cloak | Boundless Edge (skills and ultimate can crit) | Infinity Edge |
 | G.A. Sword | Leech Fang | Crimson Drinker (lifesteal, overheal shield) | Bloodthirster |
 | G.A. Sword | Iron Plate | Angel's Bargain (revive once) | Guardian Angel |
 | G.A. Sword | Hornbow | Galeshot Longbow (attack speed ramps each attack) | Yun Tal Wildarrows |

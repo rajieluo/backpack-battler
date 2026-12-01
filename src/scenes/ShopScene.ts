@@ -6,7 +6,7 @@ import {
   BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, canMove, buyTo, canSell, combine, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, type Where,
 } from '../game/run';
 import { session } from '../game/session';
-import { drawItem, itemIcon, outlineCells } from '../ui/itemView';
+import { drawItem, inlineItems, itemIcon, outlineCells } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo } from '../ui/skillInfo';
 import { isRecommendedItem, showBuildInfo } from '../ui/buildInfo';
 import { drawShapeFit, recipesUsing, resultCard, showRecipesFor } from '../ui/recipeView';
@@ -21,6 +21,8 @@ const SHOP_Y = 104;
 const CARD_W = 128;
 const CARD_H = 186;
 const SHOP_BOTTOM = 372;
+// Dragging an owned item above this line sells it: just the shop cards row, clear of the Reroll row and the bag.
+const SELL_BOTTOM = SHOP_Y + CARD_H + 10;
 const BENCH_Y = BY + BOARD_H * CELL + 44;
 const SLOT = 74;
 const SLOT_GAP = 5;
@@ -52,9 +54,9 @@ export class ShopScene extends Phaser.Scene {
     this.preview = this.add.graphics().setDepth(20);
     this.sellZone = this.add.container(0, 0).setDepth(15).setVisible(false);
     const sz = this.add.graphics();
-    sz.fillStyle(0x7f1d1d, 0.85).fillRoundedRect(12, SHOP_Y - 8, W - 24, SHOP_BOTTOM - SHOP_Y + 8, 18);
-    sz.lineStyle(3, C.bad, 1).strokeRoundedRect(12, SHOP_Y - 8, W - 24, SHOP_BOTTOM - SHOP_Y + 8, 18);
-    this.sellZone.add([sz, text(this, W / 2, (SHOP_Y + SHOP_BOTTOM) / 2, '', 34).setOrigin(0.5)]);
+    sz.fillStyle(0x7f1d1d, 0.85).fillRoundedRect(12, SHOP_Y - 8, W - 24, SELL_BOTTOM - SHOP_Y + 8, 18);
+    sz.lineStyle(3, C.bad, 1).strokeRoundedRect(12, SHOP_Y - 8, W - 24, SELL_BOTTOM - SHOP_Y + 8, 18);
+    this.sellZone.add([sz, text(this, W / 2, (SHOP_Y + SELL_BOTTOM) / 2, '', 34).setOrigin(0.5)]);
     this.combineHint = text(this, W / 2, BY - 24, '', 22, '#fde68a', { fontStyle: 'bold', backgroundColor: '#3a2d0a', padding: { x: 14, y: 6 } }).setOrigin(0.5).setDepth(25).setVisible(false);
     this.selected = null;
     this.selectedOffer = null;
@@ -296,9 +298,9 @@ export class ShopScene extends Phaser.Scene {
     // title can use the panel's full width. Text then flows down from measured heights.
     const BTN_W = 146, BTN_H = 42, BTN_Y = INFO_Y + 33;
     const btnR = W - 36 - BTN_W / 2, btnL = btnR - BTN_W - 10;
-    const title = text(this, 36, INFO_Y + 14, `${def.icon} ${def.name}`, 24, '#f3efe0', { fontStyle: 'bold' });
+    const title = inlineItems(this, 36, INFO_Y + 10, [{ id: defId }, ` ${def.name}`], 24, '#f3efe0', { fontStyle: 'bold' });
     const titleMax = btnL - BTN_W / 2 - 12 - 36;
-    if (title.width > titleMax) title.setScale(titleMax / title.width);
+    if (title.getData('w') > titleMax) title.setScale(titleMax / title.getData('w'));
     L(title);
     const tags = def.kind === 'bag' ? 'Bag' : `${def.rarity} · ${def.tags.join(', ')}`
       + (isRecommendedItem(run.championId, defId) ? `  ·  ⭐ Recommended for ${CHAMPIONS[run.championId].name.split(' ')[0]}` : '');
@@ -542,16 +544,16 @@ export class ShopScene extends Phaser.Scene {
     let shown = 0;
     for (const u of uses) {
       const part = getDef(u.partner);
-      const pt = text(this, x, y + hgt / 2, `+${part.icon}`, 18, owned.has(u.partner) ? '#86efac' : '#f3efe0').setOrigin(0, 0.5);
+      const pt = inlineItems(this, x, y + hgt / 2 - 17, ['+', { id: part.id }], 18, owned.has(u.partner) ? '#86efac' : '#f3efe0', { box: 34 });
       const shape = drawShapeFit(this, u.result, 54, hgt - 4, 16);
-      const need = pt.width + 4 + shape.getData('pw') + 14;
+      const need = pt.getData('w') + 4 + shape.getData('pw') + 14;
       if (x + need > right - (shown < uses.length - 1 ? moreW : 0)) {
         pt.destroy();
         shape.destroy();
         break;
       }
       L(pt);
-      shape.setPosition(x + pt.width + 4, y + (hgt - shape.getData('ph')) / 2);
+      shape.setPosition(x + pt.getData('w') + 4, y + (hgt - shape.getData('ph')) / 2);
       L(shape);
       x += need;
       shown++;
@@ -592,7 +594,7 @@ export class ShopScene extends Phaser.Scene {
     if (!f) return null;
     const tgt = this.combineTarget(uid, p);
     if (tgt) return { combine: tgt.item.uid };
-    if (p.y < SHOP_BOTTOM + 20) return canSell(this.run, uid) ? 'sell' : null;
+    if (p.y < SELL_BOTTOM) return canSell(this.run, uid) ? 'sell' : null;
     if (p.y >= BENCH_Y - 30 && p.y <= BENCH_Y + SLOT + 20) return canMove(this.run, uid, { where: 'bench' }) ? { where: 'bench' } : null;
     const g = this.gridPos(v);
     const to: Where = { where: 'board', x: g.x, y: g.y, rot: f.p.rot };
@@ -604,7 +606,7 @@ export class ShopScene extends Phaser.Scene {
     this.hideCombine();
     const f = find(this.run, uid);
     if (!f) return;
-    const overShop = p.y < SHOP_BOTTOM + 20;
+    const overShop = p.y < SELL_BOTTOM;
     this.sellZone.setVisible(overShop);
     if (overShop) {
       const t = this.sellZone.list[1] as Phaser.GameObjects.Text;
