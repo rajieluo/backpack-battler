@@ -92,11 +92,15 @@ const STAT_SOFTCAP = 3;
 const bend = (units: number) => STAT_SOFTCAP * Math.log(1 + units / STAT_SOFTCAP);
 
 /** Value of a whole set of items to a champion: each weighted stat with diminishing returns, plus kit-item bonuses. */
+/** True when `id` is a Unique item already among `ids`: a second copy would do nothing. */
+export const dupUnique = (id: string, ids: string[]) => !!ITEM_BY_ID[id]?.unique && ids.includes(id);
+
 export function buildValue(championId: string, ids: string[]): number {
   const w = botStatWeights(championId);
   const units: Partial<Record<keyof Stats, number>> = {};
   let bonus = 0;
-  for (const id of ids) {
+  for (const [k, id] of ids.entries()) {
+    if (dupUnique(id, ids.slice(0, k))) continue; // extra copies of a Unique item count for nothing
     const d = ITEM_BY_ID[id];
     for (const [s, v] of Object.entries(d?.stats ?? {}) as [keyof Stats, number][]) units[s] = (units[s] ?? 0) + v / STAT_UNIT[s];
     bonus += itemFit(championId, id) - statFit(championId, id);
@@ -157,7 +161,7 @@ function goalOptions(championId: string): string[] {
 function pickGoal(rng: Rng, championId: string, exclude: Set<string>, owned: string[]): string | null {
   // Judged on top of what the bot already owns or plans, so a second goal covers a different stat.
   const top = goalOptions(championId)
-    .filter((g) => !exclude.has(g))
+    .filter((g) => !exclude.has(g) && !dupUnique(g, owned))
     .map((g) => ({ g, v: marginalValue(championId, g, owned) }))
     .sort((a, b) => b.v - a.v)
     .slice(0, 5)
@@ -292,7 +296,7 @@ export function botBoard(round: number, seed: number, budgetMult = botStrength(r
       for (const r of RECIPES) {
         const a = board.items.find((i) => i.defId === r.a);
         const b = a && board.items.find((i) => i.defId === r.b && i !== a);
-        if (!a || !b || !ITEM_BY_ID[r.result]) continue;
+        if (!a || !b || !ITEM_BY_ID[r.result] || dupUnique(r.result, board.items.map((i) => i.defId))) continue;
         if (!keep.has(r.result) && !opportunist) {
           const ids = board.items.map((i) => i.defId);
           const rest = board.items.filter((i) => i !== a && i !== b).map((i) => i.defId);
@@ -351,7 +355,7 @@ export function botBoard(round: number, seed: number, budgetMult = botStrength(r
             const score = saves > 0 ? 100 + saves : own ? 50 : makes ? 20 + fit(makes) : filler;
             return { id, k, score, ok: saves > 0 || own || !!makes || (filler >= FILLER_MIN && gold - priceOf(id) >= reserve) };
           })
-          .filter((o) => o.ok && priceOf(o.id) <= gold)
+          .filter((o) => o.ok && priceOf(o.id) <= gold && !dupUnique(o.id, onBoard()))
           .sort((a, b) => b.score - a.score);
         for (const o of ranked) {
           if (buy(o.id)) {

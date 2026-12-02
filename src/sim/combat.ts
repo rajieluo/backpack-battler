@@ -283,7 +283,11 @@ export function computeStats(championId: string, round: number, board: Board): F
 
 function buildFighter(f: FighterInput): FighterRt {
   const champ = CHAMPIONS[f.championId];
-  const items: ItemRt[] = f.board.items.map((p) => ({ p, def: ITEM_BY_ID[p.defId], cd: 0, armorMult: champ.armorMult, used: false }));
+  // Unique items (Wizard's Overhat): only the first copy counts; extra copies add no stats or effects.
+  const seenUnique = new Set<string>();
+  const items: ItemRt[] = f.board.items
+    .filter((p) => !ITEM_BY_ID[p.defId]?.unique || (!seenUnique.has(p.defId) && !!seenUnique.add(p.defId)))
+    .map((p) => ({ p, def: ITEM_BY_ID[p.defId], cd: 0, armorMult: champ.armorMult, used: false }));
   const st: FighterStats = {
     maxHp: champ.baseHp + champ.hpPerRound * (f.round - 1),
     ad: champ.baseAd,
