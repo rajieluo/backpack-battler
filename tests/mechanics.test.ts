@@ -14,7 +14,7 @@ describe('new mechanics', () => {
   it('fight totals add up to the HP the winner lost (regen and lifesteal included)', () => {
     const p = (uid: number, defId: string, x: number, y: number): Placed => ({ uid, defId, x, y, rot: 0 });
     for (let seed = 1; seed <= 20; seed++) {
-      const r = simulate(f([p(1, 'troll_hide', 0, 0), p(2, 'crimson_drinker', 2, 0)]), f([p(3, 'ga_sword', 0, 0), p(4, 'apple', 2, 0)]), seed);
+      const r = simulate(f([p(1, 'troll_hide', 0, 0), p(2, 'crimson_drinker', 2, 0)]), f([p(3, 'ga_sword', 0, 0), p(4, 'apple', 2, 0), p(5, 'iron_plate', 4, 0)]), seed);
       const w = r.winner;
       const T = r.totals[w];
       const last = r.snapshots[r.snapshots.length - 1];

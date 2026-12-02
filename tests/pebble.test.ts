@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { simulate, type FighterInput } from '../src/sim/combat';
 import { RECIPES } from '../src/data/items';
 import { botBoard, starterBoard } from '../src/game/bot';
-import { PEBBLE } from '../src/data';
+import { PEBBLE, ITEM_BY_ID } from '../src/data';
 
 const pebble = (seed: number, round = 5) => ({ name: 'p', championId: 'pebble', round, board: botBoard(round, seed, 1, 'pebble').board });
 const brakka = (seed: number, round = 5) => ({ name: 'b', championId: 'brakka', round, board: botBoard(round, seed).board });
@@ -108,7 +108,7 @@ describe('Pebble (growing juggernaut)', () => {
     const h1 = g0(one), h2 = g0(two);
     if (h1?.kind === 'grow' && h2?.kind === 'grow') {
       const base1 = one.snapshots[0].maxHp[0] - h1.hp, base2 = two.snapshots[0].maxHp[0] - h2.hp;
-      expect(base2 - base1).toBe(75);
+      expect(base2 - base1).toBe(ITEM_BY_ID.mountainheart.stats!.hp);
       expect(h2.hp).toBe(Math.round(base2 * PEBBLE.growth!.hp * 1.5 * 2));
     }
   });
