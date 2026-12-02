@@ -56,6 +56,61 @@ describe('new mechanics', () => {
     expect(r.events.filter((e) => e.kind === 'revive' && e.side === 0)).toHaveLength(1);
   });
 
+  it("Angel's Bargain: you fall for 1.5s, frozen and untouchable, then revive; the enemy keeps going", () => {
+    const angel: Placed = { uid: 1, defId: 'angels_bargain', x: 0, y: 0, rot: 0 };
+    const gale: Placed = { uid: 2, defId: 'boundless_edge', x: 0, y: 0, rot: 0 };
+    const gale2: Placed = { uid: 3, defId: 'ga_sword', x: 2, y: 0, rot: 0 };
+    let checked = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = simulate(f([angel]), f([gale, gale2]), seed);
+      const down = r.events.find((e) => e.kind === 'down' && e.side === 0);
+      const rev = r.events.find((e) => e.kind === 'revive' && e.side === 0);
+      expect(down).toBeTruthy();
+      if (!rev) continue; // fight ended (timeout) while down
+      checked++;
+      expect(rev.t - down!.t).toBeCloseTo(1.5, 5);
+      if (rev.kind === 'revive') expect(rev.amount).toBe(Math.round(r.snapshots[0].maxHp[0] * 0.3));
+      const during = (e: { t: number }) => e.t > down!.t + 1e-9 && e.t < rev.t - 1e-9;
+      // Can't act and can't be hurt while down.
+      expect(r.events.filter((e) => during(e) && (e.kind === 'cast' || (e.kind === 'hit' && e.side === 0)))).toHaveLength(0);
+      for (const h of r.events.filter((e) => during(e) && e.kind === 'hit' && e.side === 1)) if (h.kind === 'hit') expect(h.blocked).toBe(h.amount);
+      // Own clock stops: position, mana, cooldowns and ult charge stay put; HP stays at 0. The enemy's mana keeps filling.
+      const a = r.snapshots.find((s) => s.t >= down!.t + 0.05 - 1e-9)!;
+      const b = r.snapshots.filter((s) => s.t < rev.t - 1e-9).pop()!;
+      expect(b.hp[0]).toBe(0);
+      expect(b.pos[0]).toEqual(a.pos[0]);
+      expect(b.mana[0]).toBe(a.mana[0]);
+      expect(b.cd[0]).toEqual(a.cd[0]);
+      expect(b.ult[0]).toBe(a.ult[0]);
+      if (a.mana[1] < 100) expect(b.mana[1]).toBeGreaterThan(a.mana[1]);
+      // The fight did not end at the "death".
+      expect(r.duration).toBeGreaterThan(down!.t + 1.5 - 1e-9);
+    }
+    expect(checked).toBeGreaterThan(6);
+  });
+
+  it("Angel's Bargain: you come back moving the same way you were going", () => {
+    const angel: Placed = { uid: 1, defId: 'angels_bargain', x: 0, y: 0, rot: 0 };
+    const gale: Placed = { uid: 2, defId: 'boundless_edge', x: 0, y: 0, rot: 0 };
+    const gale2: Placed = { uid: 3, defId: 'ga_sword', x: 2, y: 0, rot: 0 };
+    let same = 0, n = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = simulate(f([angel]), f([gale, gale2]), seed);
+      const down = r.events.find((e) => e.kind === 'down' && e.side === 0);
+      const rev = r.events.find((e) => e.kind === 'revive' && e.side === 0);
+      if (!down || !rev) continue;
+      const at = (t: number) => r.snapshots.find((s) => Math.abs(s.t - t) < 1e-6)!;
+      const p0 = at(down.t - 0.05)?.pos[0], p1 = at(down.t)?.pos[0], q0 = at(rev.t)?.pos[0], q1 = at(rev.t + 0.05)?.pos[0];
+      if (!p0 || !p1 || !q0 || !q1) continue;
+      const before = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), after = Math.atan2(q1[1] - q0[1], q1[0] - q0[0]);
+      n++;
+      // Steering toward the enemy and bounces bend it a little; it should not reverse or restart from scratch.
+      if (Math.abs(Math.atan2(Math.sin(after - before), Math.cos(after - before))) < 0.8) same++;
+    }
+    expect(n).toBeGreaterThan(4);
+    expect(same / n).toBeGreaterThan(0.7);
+  });
+
   it('Stillstone Hourglass makes you invulnerable but you keep fighting', () => {
     const hour: Placed = { uid: 1, defId: 'stillstone_hourglass', x: 0, y: 0, rot: 0 };
     const sword: Placed = { uid: 2, defId: 'ga_sword', x: 0, y: 0, rot: 0 };
