@@ -3,10 +3,10 @@ import { applyResult, buy, fight, newRun, reroll, sell, isOver, move, rotate, co
 import { priceOf, BAG_BY_ID } from '../src/data';
 
 describe('run', () => {
-  it('starts with a backpack, Iron Plate, Wooden Sword and 6 gold', () => {
+  it('starts with a backpack, Warded Bracer, Wooden Sword and 6 gold', () => {
     const run = newRun(123);
     expect(run.gold).toBe(6);
-    expect(run.board.items.map((i) => i.defId).sort()).toEqual(['iron_plate', 'wooden_sword']);
+    expect(run.board.items.map((i) => i.defId).sort()).toEqual(['warded_bracer', 'wooden_sword']);
     expect(run.shop.every((o) => o.defId)).toBe(true);
   });
 
