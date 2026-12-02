@@ -283,6 +283,8 @@ interface FighterRt extends FighterStats {
   rootUntil: number;
   /** Nightfall Kris: the ultimate resets both skills; this slot is cast next. */
   ultResetSkill: 0 | 1 | null;
+  /** Last skill or ult cast time, for ChampionDef.skillGap (Fizzwick). */
+  lastCastAt: number;
   /** Nightfall Kris: the next cast of this skill slot costs no mana. */
   freeSkill: 0 | 1 | null;
   /** Tar Pot on this fighter: moves this much slower until moveSlowUntil, and its next mine hit takes mineAmp more damage. */
@@ -450,6 +452,7 @@ function buildFighter(f: FighterInput): FighterRt {
     snareTrap: items.map((i) => i.def.snareTrap).filter((b) => !!b).sort((a, b) => b!.root - a!.root)[0] ?? null,
     rootUntil: -1,
     snareQ: false,
+    lastCastAt: -99,
     ultResetSkill: items.find((i) => i.def.ultResetSkill !== undefined)?.def.ultResetSkill ?? null,
     freeSkill: null,
     moveSlowPct: 0,
@@ -1278,6 +1281,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           f.nextSkill = (1 - slot) as 0 | 1;
           // Fizzwick: the other skill waits a beat so mine and tar don't stack on one spot.
           if (f.champ.skillGap) f.skillCd[1 - slot] = Math.max(f.skillCd[1 - slot], f.champ.skillGap);
+          f.lastCastAt = t;
           castSkill(side, slot, sk, t);
           checkSaves(foeSide, t);
           grow(side, f.champ.growth?.perSkill ?? 0, t);
@@ -1316,8 +1320,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const ult = f.champ.ult;
       // Fills from mana spent on skills; fires every time it is full.
       // Ironclad Challenge (Brakka) waits, fully charged, until the enemy is within its range (Roger).
-      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && (ult.kind !== 'taunt' || g <= ult.range);
+      // skillGap (Fizzwick): Big Boom also waits a beat after a skill, and the next skill waits after it.
+      const gapOk = !f.champ.skillGap || t - f.lastCastAt >= f.champ.skillGap - 1e-9;
+      const ultReady = f.hp > 0 && gapOk && f.ultCharge >= ult.charge - 1e-9 && (ult.kind !== 'taunt' || g <= ult.range);
       if (ultReady) {
+        if (f.champ.skillGap) {
+          f.lastCastAt = t;
+          f.skillCd = [Math.max(f.skillCd[0], f.champ.skillGap), Math.max(f.skillCd[1], f.champ.skillGap)];
+        }
         f.ultCharge -= ult.charge;
         f.ultUsed = true;
       }
