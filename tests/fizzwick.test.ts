@@ -111,4 +111,18 @@ describe('Fizzwick, the Sapper Gnome', () => {
     expect(rolled).toBeGreaterThan(5);
     expect(knocks).toBeGreaterThan(5);
   });
+
+  it("mines still hit Kesh while he is Veiled after Shadowstep (Roger)", () => {
+    let veiledHits = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = simulate(fighter('fizzwick'), fighter('kesh'), seed);
+      const veils = r.events.filter((e) => e.kind === 'veil' && e.side === 1).map((e) => e.t);
+      for (const e of r.events)
+        if (e.kind === 'hit' && e.side === 0 && e.skill === 'Blast Mine' && veils.some((v) => e.t > v && e.t <= v + 1)) {
+          expect(e.blocked).toBeLessThan(e.amount);
+          veiledHits++;
+        }
+    }
+    expect(veiledHits).toBeGreaterThan(0);
+  });
 });

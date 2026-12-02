@@ -244,6 +244,8 @@ interface FighterRt extends FighterStats {
   revive: ItemRt | null;
   stasis: ItemRt | null;
   stasisUntil: number;
+  /** Invulnerable from an item (stasis), not from Kesh's Veil. Fizzwick's traps still hit a Veiled enemy (Roger). */
+  itemStasisUntil: number;
   /** Untargetable (Kesh's Veil) until this time: the enemy holds its attacks and skills. */
   veilUntil: number;
   items: ItemRt[];
@@ -414,6 +416,7 @@ function buildFighter(f: FighterInput): FighterRt {
     revive: items.find((i) => i.def.revive) ?? null,
     stasis: items.find((i) => i.def.stasis) ?? null,
     stasisUntil: -1,
+    itemStasisUntil: -1,
     veilUntil: -1,
     knockUntil: -1,
     wpnAngle: 0,
@@ -585,13 +588,13 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     for (const m of [...mines]) {
       if (t < m.armAt - 1e-9) continue;
       const foe = F[1 - m.side];
-      if (foe.hp <= 0 || F[m.side].hp <= 0 || t <= foe.stasisUntil) continue;
+      if (foe.hp <= 0 || F[m.side].hp <= 0 || t <= foe.itemStasisUntil) continue;
       if (Math.hypot(foe.x - m.x, foe.y - m.y) > foe.radius + m.r) continue;
       removeMine(m, t, 'boom');
       m.land(t);
       // Blast Powder Barrel: a bouncing mine blasts the enemy away from it.
       const bm = F[m.side].bouncingMines;
-      if (bm && m.vx !== undefined && foe.hp > 0 && t > foe.stasisUntil) {
+      if (bm && m.vx !== undefined && foe.hp > 0 && t > foe.itemStasisUntil) {
         const dx = foe.x - m.x, dy = foe.y - m.y;
         const d = Math.hypot(dx, dy) || 1;
         const kb = bm.knock.speed * (foe.champ.body.radius / foe.radius);
@@ -862,10 +865,10 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
    * League-style mitigation: armor cuts physical damage and magic resist cuts magic damage
    * by 100 / (100 + stat). What's left hits shield first, then HP.
    */
-  const takeDamage = (f: FighterRt, amount: number, t: number, magic = false, src: 'auto' | 'skill' | 'ult' | 'thorns' = 'auto') => {
+  const takeDamage = (f: FighterRt, amount: number, t: number, magic = false, src: 'auto' | 'skill' | 'ult' | 'thorns' = 'auto', pierceVeil = false) => {
     const me = totals[F.indexOf(f)];
     const them = totals[1 - F.indexOf(f)];
-    if (t <= f.stasisUntil) {
+    if (t <= (pierceVeil ? f.itemStasisUntil : f.stasisUntil)) {
       me.invulnerable += amount;
       return { dealt: 0, hpLost: 0, blocked: amount };
     }
@@ -924,6 +927,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.stasis.used = true;
       const d = f.stasis.def.stasis!.duration;
       f.stasisUntil = t + d;
+      f.itemStasisUntil = t + d;
       events.push({ t, kind: 'stasis', side, uid: f.stasis.p.uid, duration: d });
     }
     if (f.revive && !f.revive.used && f.hp <= 0) {
@@ -1047,8 +1051,10 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
     const isMine = sk.trap?.look === 'mine';
     const land = (t: number, mult = 1, src: 'skill' | 'ult' = 'skill', name = sk.name) => {
+      // Traps go off under a Veiled enemy too (Roger): only item stasis protects from them.
+      const guardUntil = sk.trap ? foe.itemStasisUntil : foe.stasisUntil;
       // A spell shield (Wardveil Scepter) eats the whole skill.
-      if (Number.isFinite(foe.spellShieldCd) && t >= foe.spellShieldReadyAt && t > foe.stasisUntil) {
+      if (Number.isFinite(foe.spellShieldCd) && t >= foe.spellShieldReadyAt && t > guardUntil) {
         foe.spellShieldReadyAt = t + foe.spellShieldCd;
         events.push({ t, kind: 'block', side: foeSide });
         return;
@@ -1062,7 +1068,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           reflectThorns(side, t2);
         });
       }
-      if (f.burn && t > foe.stasisUntil) {
+      if (f.burn && t > guardUntil) {
         foe.burnUntil = t + f.burn.duration;
         foe.burnPct = f.burn.pctMaxHp;
       }
@@ -1073,16 +1079,16 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           foe.mineAmp = 0;
         }
         const amount = Math.round(dmg * mult);
-        const { blocked } = takeDamage(foe, amount, t, sk.damage.magic, src);
+        const { blocked } = takeDamage(foe, amount, t, sk.damage.magic, src, !!sk.trap);
         events.push({ t, kind: 'hit', side, uid: -1, amount, blocked, crit: skillCrit, magic: !!sk.damage.magic, skill: name });
         reflectThorns(side, t);
         if (skillCrit && ultCharging(f, t)) f.ultCharge += f.champ.critCharge ?? 0;
       }
-      if (sk.stun && t > foe.stasisUntil) {
+      if (sk.stun && t > guardUntil) {
         stunFoe(foe, sk.stun, t);
         events.push({ t, kind: 'stun', side, uid: -1, duration: sk.stun });
       }
-      if (sk.moveSlow && t > foe.stasisUntil) {
+      if (sk.moveSlow && t > guardUntil) {
         foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, sk.moveSlow.pct);
         foe.moveSlowUntil = t + sk.moveSlow.duration;
       }
@@ -1093,7 +1099,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         foe.slowUntil = t + sk.slow.duration;
         events.push({ t, kind: 'slow', side, duration: sk.slow.duration });
       }
-      if (sk.knockback && t > foe.stasisUntil) {
+      if (sk.knockback && t > guardUntil) {
         const dx = foe.x - f.x, dy = foe.y - f.y;
         const d = Math.hypot(dx, dy) || 1;
         // Bigger bodies are heavier: a grown Pebble is shoved less far.
@@ -1386,7 +1392,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           events.push({ t, kind: 'ult', side, amount: mines.filter((m) => m.side === side && m.look === 'mine').length });
           for (const m of mines.filter((q) => q.side === side && q.look === 'mine')) {
             removeMine(m, t, 'big');
-            if (foe.hp > 0 && t > foe.stasisUntil && Math.hypot(foe.x - m.x, foe.y - m.y) <= ult.blast + foe.radius) m.land(t, ult.mult, 'ult', ult.name);
+            if (foe.hp > 0 && t > foe.itemStasisUntil && Math.hypot(foe.x - m.x, foe.y - m.y) <= ult.blast + foe.radius) m.land(t, ult.mult, 'ult', ult.name);
           }
           checkSaves(foeSide, t);
           checkSaves(side, t);
