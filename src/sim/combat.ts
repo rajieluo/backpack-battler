@@ -1235,6 +1235,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
 
       // Champion ultimate
       const ult = f.champ.ult;
+      // A run of ultimate hits already going (Volley, Flurry, bolts) holds while the enemy is down (Angel's Bargain)
+      // and carries on when it gets up, rather than being wasted on the fallen body.
+      if (f.ultBoltsLeft > 0 && isDown(F[foeSide], t)) f.nextUltBolt += TICK;
       // Fills from mana spent on skills; fires every time it is full.
       // Ironclad Challenge (Brakka) waits, fully charged, until the enemy is within its range (Roger).
       // It also waits while the enemy is down (Angel's Bargain), rather than firing into the fallen body.

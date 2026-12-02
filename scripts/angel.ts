@@ -9,7 +9,7 @@ const N = Number(process.env.N ?? 600);
 const ID = process.env.ITEM ?? 'angels_bargain';
 console.log(`${ID}: win-rate gain from adding it (N=${N} per cell)`);
 console.log('champion  round  without  with   gain   revives  avg fight s');
-for (const ch of Object.keys(CHAMPIONS)) {
+for (const ch of process.env.CHAMPS?.split(',') ?? Object.keys(CHAMPIONS)) {
   for (const round of [7, 10]) {
     let wT = 0, wC = 0, rev = 0, dur = 0;
     for (let i = 0; i < N; i++) {
