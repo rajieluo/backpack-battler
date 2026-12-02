@@ -66,6 +66,8 @@ export class RecipesScene extends Phaser.Scene {
     for (const { zone, id } of chips)
       zone.on('pointerup', (p: Phaser.Input.Pointer) => {
         if (!run || p.getDistance() > 10 || p.y < viewTop || p.y > viewBottom) return;
+        // The tutorial keeps its own target (Angel's Bargain).
+        if (run.tutorial) return;
         const on = run.target === id;
         setTarget(run, on ? null : id);
         saveRun(run);

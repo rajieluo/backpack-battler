@@ -4,6 +4,7 @@ import { BOARD_H, BOARD_W, size, type Board } from '../game/grid';
 import { drawItem } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
 import { applyResult, isOver, saveRun, winStreak, type BattleSetup } from '../game/run';
+import { FIGHT_TIPS, tutorialOver } from '../game/tutorial';
 import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
 import { ARENA, TICK, computeStats, hasteMult, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
@@ -137,9 +138,14 @@ export class BattleScene extends Phaser.Scene {
     }, { size: 24 });
     button(this, W - 150, H - 56, 200, 70, 'Skip ⏭', () => this.finish(), { size: 24 });
     soundButton(this, W / 2, H - 56, 80, 70);
+    // Tutorial: one line about what to watch.
+    const tip = run.tutorial ? FIGHT_TIPS[run.round] : undefined;
+    if (tip) text(this, W / 2, H - 128, `🎓 ${tip}`, 19, '#fde68a', { fontStyle: 'bold', backgroundColor: '#3a2d0a', padding: { x: 14, y: 7 } }).setOrigin(0.5).setDepth(20);
     this.infoBtn = this.makeInfoButton();
     // Tapping anywhere other than an ability tile (or the Details button) hides the range.
     this.input.on('pointerup', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      // The tap on "Next round" also lands here after the fight is cleared: nothing left to redraw.
+      if (!session.battle) return;
       if (!over.some((o) => o.getData('keepRange'))) this.selectRange(undefined);
     });
     this.drawState();
@@ -1558,6 +1564,7 @@ export class BattleScene extends Phaser.Scene {
       const line = g0
         ? `👻 You fought ${battle.enemyName}'s recorded board from round ${run.history[run.history.length - 1].round} (they had 🏆${g0.wins} ❤️${g0.lives})` +
           (g0.dropped.length ? `\nNo longer in the game, left out: ${g0.dropped.join(', ')}` : '')
+        : run.tutorial ? '🎓 Practice fight. In real runs you fight other players\' recorded boards.'
         : '🤖 No player board recorded for this round yet, so you fought a bot';
       box.add(text(this, 0, y, line, 16, g0 ? '#c4b5fd' : '#a59fc0', { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0));
       y += g0?.dropped.length ? 50 : 28;
@@ -1649,7 +1656,7 @@ export class BattleScene extends Phaser.Scene {
     box.add(text(this, -316, y + 6, 'Damage is counted after the target\'s armor and MR. "Stopped by armor / MR" is what your own defenses blocked.', 13, '#6b6585', { wordWrap: { width: 632 } }));
 
     const over = isOver(run);
-    box.add(button(this, 0, BH / 2 - 52, 440, 72, over ? 'See results' : 'Next round', () => {
+    box.add(button(this, 0, BH / 2 - 52, 440, 72, over ? 'See results' : tutorialOver(run) ? 'Finish tutorial' : 'Next round', () => {
       session.battle = null;
       // Always pass data: Phaser reuses a scene's last start data otherwise (an old run's history).
       this.scene.start(over ? 'end' : 'shop', over ? { finished: true } : undefined);
@@ -1661,6 +1668,7 @@ export class BattleScene extends Phaser.Scene {
 
 /** Short label for the opponent's source, shown at the top of the fight. */
 function opponentTag(battle: BattleSetup): string {
+  if (session.run?.tutorial) return '🎓 Practice fight';
   if (battle.enemySource !== 'ghost' || !battle.ghost) return '🤖 Bot opponent';
   return `👻 Player ghost · 🏆${battle.ghost.wins} ❤️${battle.ghost.lives}`;
 }
