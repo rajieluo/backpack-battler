@@ -357,6 +357,8 @@ export interface ChampionDef {
   apMult?: number;
   /** Grows during the fight (see GrowthDef). */
   growth?: GrowthDef;
+  /** Minimum seconds between any two skill casts (Fizzwick: mine and tar never land on the same spot). */
+  skillGap?: number;
   /** Every `critEvery`-th basic attack is a guaranteed crit (Wren's Bullseye). */
   critEvery?: number;
   /** League-style attack speed ratio: bonus attack speed from items counts this much (default 1). */

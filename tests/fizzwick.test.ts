@@ -126,3 +126,21 @@ describe('Fizzwick, the Sapper Gnome', () => {
     expect(veiledHits).toBeGreaterThan(0);
   });
 });
+
+describe('Fizzwick skill gap', () => {
+  it('casts Blast Mine and Tar Pot at least 1s apart', async () => {
+    const { simulate } = await import('../src/sim/combat');
+    const { botBoard } = await import('../src/game/bot');
+    for (let i = 0; i < 6; i++) {
+      const A = botBoard(9, i * 7 + 1, undefined, 'fizzwick').board;
+      const B = botBoard(9, i * 13 + 5, undefined, 'brakka').board;
+      const r = simulate({ name: 'a', championId: 'fizzwick', round: 9, board: A }, { name: 'b', championId: 'brakka', round: 9, board: B }, i);
+      const casts = r.events.filter((e: any) => e.kind === 'mine' && e.side === 0);
+      // Ult reseeds land 3 at once; only count casts from separate moments.
+      const times = [...new Set(casts.map((e: any) => e.t))].sort((a, b) => a - b);
+      const ultTimes = new Set(r.events.filter((e: any) => e.kind === 'ult' && e.side === 0).map((e: any) => e.t));
+      const skillTimes = times.filter((t) => !ultTimes.has(t));
+      for (let k = 1; k < skillTimes.length; k++) expect(skillTimes[k] - skillTimes[k - 1]).toBeGreaterThanOrEqual(1 - 1e-6);
+    }
+  });
+});
