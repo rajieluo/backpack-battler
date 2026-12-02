@@ -43,7 +43,7 @@ export const BRAKKA: ChampionDef = {
     kind: 'taunt', name: 'Ironclad Challenge', icon: '⛓️', charge: 75, chargePerAuto: 8,
     range: 220, taunt: 1.5, shieldMaxHp: 0.04, thorns: { base: 3, armor: 0.03, duration: 4 },
   },
-  starter: ['iron_plate', 'wooden_sword'],
+  starter: ['warded_bracer', 'wooden_sword'],
   auto: { orbit: { length: 130 } },
 };
 
@@ -90,7 +90,7 @@ export const LYRA: ChampionDef = {
     },
   ],
   ult: { kind: 'barrage', name: 'Starfall', icon: '🌠', charge: 90, chargePerAuto: 8, bolts: 5, interval: 0.5, speed: 700, damage: { base: 3, ap: 0.08 } },
-  starter: ['blasting_wand', 'warded_bracer'],
+  starter: ['blasting_wand', 'garnet_shard'],
 };
 
 export const PEBBLE: ChampionDef = {
@@ -182,7 +182,7 @@ export const WREN: ChampionDef = {
     },
   ],
   ult: { kind: 'volley', name: 'Volley', icon: '🎯', charge: 90, chargePerAuto: 5, arrows: 6, interval: 0.15, speed: 950, damage: { base: 2, ad: 0.2 } },
-  starter: ['quill_dagger', 'iron_plate'],
+  starter: ['quill_dagger', 'garnet_shard'],
 };
 
 export const KESH: ChampionDef = {
