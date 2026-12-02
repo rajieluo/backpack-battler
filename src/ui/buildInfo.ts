@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { ITEM_BY_ID, RECIPES, priceOf, type ChampionDef } from '../data';
 import { RECOMMENDED, REC_STAT } from '../data/recommended';
-import { drawShapeFit } from './recipeView';
-import { C, H, RARITY_COLOR, W, hex, text } from './theme';
+import { drawShapeFit, type TargetHook } from './recipeView';
+import { canTarget } from '../game/target';
+import { C, H, RARITY_COLOR, W, button, hex, text } from './theme';
 
 /** One-line summary for a champion card, e.g. "❤️ ⚔️ 🧿 · Spirit Mantle". */
 export function buildSummary(champId: string): string {
@@ -14,8 +15,11 @@ export function buildSummary(champId: string): string {
 /** Whether `itemId` is the item recommended for this champion. */
 export const isRecommendedItem = (champId: string, itemId: string) => RECOMMENDED[champId]?.item === itemId;
 
-/** Popup with a champion's recommended stats and item. Tap anywhere to close. */
-export function showBuildInfo(scene: Phaser.Scene, champ: ChampionDef, depth = 70): Phaser.GameObjects.Container | null {
+/**
+ * Popup with a champion's recommended stats and item. Tap anywhere to close.
+ * With `target` (shop only, Roger Dec 2): a button sets the recommended item as the build target.
+ */
+export function showBuildInfo(scene: Phaser.Scene, champ: ChampionDef, depth = 70, target?: TargetHook): Phaser.GameObjects.Container | null {
   const rec = RECOMMENDED[champ.id];
   if (!rec) return null;
   const root = scene.add.container(0, 0).setDepth(depth);
@@ -66,6 +70,15 @@ export function showBuildInfo(scene: Phaser.Scene, champ: ChampionDef, depth = 7
   const why = text(scene, PX + 28, y, `Why: ${rec.why}`, 16, '#86efac', { wordWrap: { width: PW - 56 } });
   body.add(why);
   y += why.height + 18;
+  if (target && canTarget(def.id)) {
+    const on = target.current() === def.id;
+    const label = on ? '🎯 Your build target · tap to clear' : '🎯 Set as build target';
+    body.add(button(scene, W / 2, y + 26, PW - 56, 52, label, () => {
+      target.set(on ? null : def.id);
+      root.destroy();
+    }, { size: 20, fill: on ? 0x6b4f12 : 0x0e7490 }));
+    y += 52 + 18;
+  }
   body.add(text(scene, PX + 28, y, 'A starting point picked from the kit and from simulated fights, not a rule.', 13, '#a59fc0', { wordWrap: { width: PW - 56 } }));
   y += 30;
 
