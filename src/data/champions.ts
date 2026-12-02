@@ -278,7 +278,7 @@ export const FIZZWICK: ChampionDef = {
     },
   ],
   skillGap: 1,
-  ult: { kind: 'boom', name: 'Big Boom', icon: '💥', charge: 120, chargePerAuto: 6, blast: 220, mult: 1, reseed: 3, ring: 90, stun: 1.5 },
+  ult: { kind: 'boom', name: 'Big Boom', icon: '💥', charge: 100, chargePerAuto: 6, blast: 220, mult: 1, reseed: 3, ring: 90, stun: 1.5 },
   starter: ['blasting_wand', 'glimmer_mote'],
 };
 
