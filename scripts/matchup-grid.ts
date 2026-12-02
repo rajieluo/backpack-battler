@@ -2,7 +2,7 @@
 import { simulate } from '../src/sim/combat';
 import { botBoard } from '../src/game/bot';
 const N = +(process.env.N ?? 200);
-const CH = ['brakka', 'pebble', 'kesh', 'lyra', 'wren'];
+const CH = (process.env.CH ?? 'brakka,pebble,kesh,lyra,wren,fizzwick').split(',');
 const ROUNDS = (process.env.ROUNDS ?? '1,5,9,13').split(',').map(Number);
 for (const round of ROUNDS) {
   console.log(`\nround ${round}  (row champ's win rate vs column)  avg fight length`);
