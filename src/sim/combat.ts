@@ -8,6 +8,8 @@ export const TICK = 0.05; // seconds
 /** Arena size in arena units. Champions bounce around inside it. */
 export const ARENA = { w: 600, h: 600 };
 export const MAX_TIME = 60;
+/** Every champion gains this much armor and magic resist each round after the first (keeps late fights from ending too fast). */
+export const DEFENSE_PER_ROUND = 3;
 export const FATIGUE_START = 30;
 export const BASE_CRIT_MULT = 1.75;
 /** Attack speed cap, in basic attacks per second. */
@@ -289,8 +291,8 @@ function buildFighter(f: FighterInput): FighterRt {
     ad: champ.baseAd,
     ap: 0,
     as: 0,
-    armor: champ.baseArmor,
-    mr: champ.baseMr,
+    armor: champ.baseArmor + DEFENSE_PER_ROUND * (f.round - 1),
+    mr: champ.baseMr + DEFENSE_PER_ROUND * (f.round - 1),
     crit: 0,
     critMult: BASE_CRIT_MULT,
     skillCritMult: BASE_CRIT_MULT,

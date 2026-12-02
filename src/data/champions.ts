@@ -110,7 +110,7 @@ export const PEBBLE: ChampionDef = {
   baseArmor: 10,
   baseMr: 8,
   mana: { start: 25, regen: 8, max: 100 },
-  growth: { maxStacks: 15, maxUltSize: 0.8, capStart: 4, capPerRound: 1.2, perSkill: 1, size: 0.07, hp: 0.02, ad: 0.035, speed: 0.015 },
+  growth: { maxStacks: 15, maxUltSize: 0.8, capStart: 4, capPerRound: 1, perSkill: 1, size: 0.07, hp: 0.02, ad: 0.035, speed: 0.015 },
   skills: [
     {
       name: 'Rockfist',
