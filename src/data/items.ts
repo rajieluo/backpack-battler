@@ -76,7 +76,7 @@ export const ITEMS: ItemDef[] = [
     desc: '+42 armor.', stats: { armor: 42 } },
   // Finished 2x4 items
   { kind: 'item', id: 'boundless_edge', name: 'Boundless Edge', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🔪', price: 12,
-    desc: '+25 attack damage. +25% crit chance. +20% attack speed. Your skills and ultimate can crit. Unique: skill crits don\'t stack.', stats: { ad: 25, crit: 0.25, as: 0.2 }, skillCrit: true },
+    desc: '+20 attack damage. +25% crit chance. +20% attack speed. Your skills and ultimate can crit. Unique: skill crits don\'t stack.', stats: { ad: 20, crit: 0.25, as: 0.2 }, skillCrit: true },
   { kind: 'item', id: 'crimson_drinker', name: 'Crimson Drinker', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🩸', price: 12,
     desc: '+35 attack damage. +16% lifesteal (heals only from basic attacks). Overhealing becomes shield (up to 60). Unique: the overheal shield doesn\'t stack.', stats: { ad: 35, lifesteal: 0.16 }, overhealShieldCap: 60 },
   { kind: 'item', id: 'angels_bargain', name: "Angel's Bargain", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Armor'], icon: '👼', price: 12,
