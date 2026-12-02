@@ -890,10 +890,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.hpOnHitAt = t;
     }
     // War Hammer / Colossus Maul: Crushing Blow, bonus damage from your own max HP (grows with Pebble's Growth) plus a stun, once per cooldown.
+    // The stun is melee only (Roger): ranged champions (projectile autos) keep the bonus damage but never stun.
+    const melee = !f.champ.auto?.projectile;
     let crushStun = 0;
     if (f.crushingBlow && t - f.crushingAt >= f.crushingBlow.cooldown - 1e-9) {
       bonus += f.maxHp * f.crushingBlow.maxHpPct;
-      crushStun = f.crushingBlow.stun;
+      if (melee) crushStun = f.crushingBlow.stun;
       f.crushingAt = t;
     }
     if (f.nthHit && f.autosLanded % f.nthHit.every === 0) bonus += f.nthHit.base + f.nthHit.ad * f.ad;
@@ -915,7 +917,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       }
     }
     reflectThorns(side, t);
-    const stun = Math.max(f.attackStun, crushStun);
+    const stun = Math.max(melee ? f.attackStun : 0, crushStun);
     if (stun > 0) {
       stunFoe(foe, stun, t);
       events.push({ t, kind: 'stun', side, uid: -1, duration: stun });
