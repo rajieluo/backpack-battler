@@ -21,7 +21,7 @@ describe('Pebble: Stonewall (boulder)', () => {
 
   it('a boulder is used up by blocking one enemy projectile', () => {
     let blocks = 0;
-    for (let s = 0; s < 20; s++) {
+    for (let s = 0; s < 40; s++) {
       const r = simulate(fighter('pebble', s * 3 + 1), fighter('wren', s * 5 + 2), s);
       for (const b of of(r.events, 'rockBlock')) {
         blocks++;

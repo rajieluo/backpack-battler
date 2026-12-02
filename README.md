@@ -33,7 +33,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
 | G.A. Sword | Nimble Cloak | Boundless Edge (skills and ultimate can crit) | Infinity Edge |
 | G.A. Sword | Leech Fang | Crimson Drinker (lifesteal, overheal shield) | Bloodthirster |
 | G.A. Sword | Iron Plate | Angel's Bargain (revive once) | Guardian Angel |
-| G.A. Sword | Hornbow | Galeshot Longbow (attack speed ramps each attack) | Yun Tal Wildarrows |
+| G.A. Sword | Hunter's Recurve | Leviathan Slayer (every 3rd hit deals bonus damage) | Kraken Slayer |
 | Unnecessarily Big Staff | Sparkcaster Wand | Wizard's Overhat (+35% magic damage) | Rabadon's Deathcap |
 | Unnecessarily Big Staff | Warded Bracer | Stillstone Hourglass (invulnerable at low HP) | Zhonya's Hourglass |
 | Unnecessarily Big Staff | Dark Shard | Gloomfire Staff (+60% magic damage below 50% HP) | Shadowflame |

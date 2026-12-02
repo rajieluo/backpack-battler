@@ -905,6 +905,11 @@ export class BattleScene extends Phaser.Scene {
         const ranged = !e.skill && !!this.champs[e.side].auto?.projectile;
         const hs: Sfx = e.crit ? (e.magic ? 'critMagic' : 'crit') : e.magic ? 'hitMagic' : ranged ? 'hitRanged' : 'hit';
         sfx.play(hs, e.side === 0 ? 1 : 0.9);
+        if (e.skill === 'Split Shot') {
+          // Tempest Bow's extra arrow lands with the main one: a smaller, paler number beside the target so the two don't stack (Roger, Dec 1).
+          floatText(this, p.x + this.rad(foe) * AS + 30, p.y - 8, `-${dmg}`, e.crit ? '#fef08a' : '#fecaca', 22);
+          break;
+        }
         floatText(this, p.x + (Math.random() - 0.5) * 40, p.y - 50, `${e.crit ? 'CRIT ' : ''}-${dmg}`, e.crit ? '#fde047' : e.magic ? '#d8b4fe' : '#fca5a5', e.crit || e.skill ? 34 : 28);
         this.burst(p.x, p.y, e.magic ? 0xa855f7 : 0xdc2626, e.skill ? 12 : 6);
         if (!e.skill && this.champs[e.side].auto?.look === 'dagger') this.daggerJab(e.side, e.crit);
