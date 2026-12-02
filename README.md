@@ -11,15 +11,15 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
   - **Seismic Slam** (40 mana, 7 s cooldown): 8 + 100% AP + 15% magic resist magic damage, enemy attacks 25% slower for 3 s.
 - **Lyra Vex, the Starcaller**, the mage: picked on the menu. Long range (240 vs Brakka's 130), 115 HP +8/round, AP from items +15%.
   - Basic attacks are homing star bolts: AD + 10% AP magic damage.
-  - **Arcane Lance** (Q, 40 mana, 5 s cooldown): a projectile, 14 + 25% AP magic damage.
-  - **Repulse** (W, 30 mana, 6 s cooldown, range 140): a blast, 5 + 15% AP magic damage, 0.25 s stun, knocks the enemy away.
+  - **Arcane Lance** (A1, 40 mana, 5 s cooldown): a projectile, 14 + 25% AP magic damage.
+  - **Repulse** (A2, 30 mana, 6 s cooldown, range 140): a blast, 5 + 15% AP magic damage, 0.25 s stun, knocks the enemy away.
   - **Starfall** (R, at 8 s): 5 homing stars over 2 s, each 3 + 8% AP magic damage.
   - Starts with Primer Tome and Garnet Shard. Shops only offer neutral items and your own champion's items. Bots play a random champion.
   - `npx vite-node scripts/matchups.ts` prints Lyra vs Brakka win rates and fight lengths by round.
 - **Pebble, the Rising Mountain**, the growing juggernaut: starts as the smallest ball (radius 22) and grows all fight. 82 HP +5/round. Starts with Garnet Shard + Glimmering Mote in the standard 4x3 Backpack like everyone else (no recipe between them, so no instant War Hammer). Basic attack: a boulder on a chain orbits him at 120 reach past his body (1.1 turns/s at base attack speed, faster with attack speed) and hits once per pass for magic damage (AD); the boulder and reach grow with Growth. No reach ring. Growth cap: 4 stacks in round 1, +1.2 per round, up to 15.
   - **Growth** (passive): +1 stack per skill, +5 per ultimate, up to 15. Each stack: 7% bigger, +2% max HP (healed), +3.5% AD, 1.5% slower. Bigger Pebble is pushed back less.
-  - **Rockfist** (Q, 25 mana, 4 s cooldown): 4 + 60% AD + 3% max HP physical damage.
-  - **Stonewall** (W, 35 mana, 6 s cooldown, range 240): slams for 3 + 50% AD + 3% max HP magic (attacks 20% slower 2 s) and drops a boulder (radius 30, +5% per Growth stack) in front of Pebble toward the enemy, kept a ball-wide lane from every wall. Pebble bounces off it freely; it stays until it blocks one enemy projectile or the enemy bounces off it (1 + 3% Pebble max HP magic). Max 2. `npx vite-node scripts/stonewall.ts` prints boulders, blocks and bounces per fight.
+  - **Rockfist** (A1, 25 mana, 4 s cooldown): 4 + 60% AD + 3% max HP physical damage.
+  - **Stonewall** (A2, 35 mana, 6 s cooldown, range 240): slams for 3 + 50% AD + 3% max HP magic (attacks 20% slower 2 s) and drops a boulder (radius 30, +5% per Growth stack) in front of Pebble toward the enemy, kept a ball-wide lane from every wall. Pebble bounces off it freely; it stays until it blocks one enemy projectile or the enemy bounces off it (1 + 3% Pebble max HP magic). Max 2. `npx vite-node scripts/stonewall.ts` prints boulders, blocks and bounces per fight.
   - **Landslide** (R, 70 charge): +5 Growth, +20% extra size on top (up to +80% a fight), heal 10% max HP, slam for 4 + 5% max HP physical if the enemy is within 160.
   - Items: **Seedstone** (Common 1x1, +20 HP, start with 1 Growth) builds with **Ogre's Sash** into **Mountainheart** (Epic 2x3, +75 HP, start with 2 Growth, each stack gives 50% more HP).
 - **HP items** for everyone (League's Ruby Crystal → Giant's Belt line): **Garnet Shard** (Common 1x1, +25 HP) and **Ogre's Sash** (Rare 1x3, +70 HP).

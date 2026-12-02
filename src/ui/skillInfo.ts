@@ -66,8 +66,8 @@ export function showSkillInfo(
     icon = SKILL_ICON[sk.fx];
     title = sk.name;
     const cd = Math.round(sk.cooldown * hasteMult(st.haste) * 10) / 10;
-    meta = `${['Q', 'W'][slot]} · ${sk.cost} mana · ${cd}s cooldown${st.haste > 0 ? ` (${sk.cooldown}s base, ${st.haste} haste)` : ''} · range ${sk.range}`;
-    body = clean(sk.desc) + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate Q, W, Q, W. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
+    meta = `${['A1', 'A2'][slot]} · ${sk.cost} mana · ${cd}s cooldown${st.haste > 0 ? ` (${sk.cooldown}s base, ${st.haste} haste)` : ''} · range ${sk.range}`;
+    body = clean(sk.desc) + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate A1, A2, A1, A2. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
     const d = sk.damage;
     if (d) {
       let sum = d.base;
@@ -85,7 +85,7 @@ export function showSkillInfo(
     icon = ult.icon;
     title = `${ult.name} (ultimate)`;
     meta = `R · ${ult.charge} charge · fires every time it fills${ult.kind === 'taunt' || ult.kind === 'grow' ? ` · range ${ult.range}` : ''}`;
-    body = clean(champ.ultimate) + `\n\nCharge: +1 for each mana spent on Q and W, and +${ult.chargePerAuto} for each basic attack that lands. More mana and more attack speed both mean more ultimates.`;
+    body = clean(champ.ultimate) + `\n\nCharge: +1 for each mana spent on A1 and A2, and +${ult.chargePerAuto} for each basic attack that lands. More mana and more attack speed both mean more ultimates.`;
     body += `\n\n${critNote(st)}`;
     body += `\n\nPassive: ${champ.passive}`;
     if (ult.kind === 'taunt') {

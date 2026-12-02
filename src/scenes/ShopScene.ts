@@ -377,7 +377,7 @@ export class ShopScene extends Phaser.Scene {
         bg.lineStyle(2, i === 2 ? C.accent : 0x5b4f8a, 1).strokeRoundedRect(x, y, bw, 56, 10);
         L(bg);
         L(text(this, x + 10, y + 28, icons[i], 26).setOrigin(0, 0.5));
-        L(text(this, x + 46, y + 8, `${['Q', 'W', 'R'][i]} · ${names[i]}`, 15, '#f3efe0', { fontStyle: 'bold' }));
+        L(text(this, x + 46, y + 8, `${['A1', 'A2', 'R'][i]} · ${names[i]}`, 15, '#f3efe0', { fontStyle: 'bold' }));
         L(text(this, x + 46, y + 30, scalingTag(champ, i), 13, '#fde68a'));
         const z = this.add.zone(x, y, bw, 56).setOrigin(0).setInteractive({ useHandCursor: true });
         z.on('pointerup', () => {

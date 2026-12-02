@@ -78,7 +78,7 @@ export function tutorialEnemy(round: number): { name: string; championId: string
 /** One line shown during each tutorial fight. */
 export const FIGHT_TIPS: Record<number, string> = {
   1: 'Fights play out on their own. Your items power Brakka.',
-  2: 'Tap Q, W or R below to see a skill\'s range.',
+  2: 'Tap A1, A2 or R below to see a skill\'s range.',
   3: "Angel's Bargain brings Brakka back once if he falls.",
 };
 

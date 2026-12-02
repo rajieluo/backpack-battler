@@ -237,7 +237,7 @@ export class BattleScene extends Phaser.Scene {
   private makeTiles(name: string, y: number, side: Side): SkillTiles {
     if (side === 0) text(this, 40, y + 58, 'tap to see\nits range', 12, '#6b6585');
     fitText(text(this, 40, y + 30, name, 18, hex(SIDE_COLOR[side]), { fontStyle: 'bold' }).setOrigin(0, 0.5), tileX(ATTACK) - 48);
-    const labels = ['Q', 'W', 'R'];
+    const labels = ['A1', 'A2', 'R'];
     const champ = this.champs[side];
     const icons = [SKILL_ICON[champ.skills[0].fx], SKILL_ICON[champ.skills[1].fx], champ.ult.icon];
     const g = this.add.graphics();

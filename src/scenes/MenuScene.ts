@@ -160,7 +160,7 @@ export class MenuScene extends Phaser.Scene {
     const sub = text(this, 70, 526, `${c.role} · ${c.baseHp} HP · ${reach} · starts with ${starter}`, 18, hex(C.accent), { wordWrap: { width: W - 140 } });
     root.add(sub);
     const kit = text(this, 70, 526 + sub.height + 16,
-      `Passive: ${c.passive}\n\nQ · ${c.skills[0].desc}\n\nW · ${c.skills[1].desc}\n\nR · ${c.ultimate}`,
+      `Passive: ${c.passive}\n\nA1 · ${c.skills[0].desc}\n\nA2 · ${c.skills[1].desc}\n\nR · ${c.ultimate}`,
       15, '#e7e2f7', { wordWrap: { width: W - 140 }, lineSpacing: 1 });
     root.add(kit);
     // Recommended stats and signature item: tap for the full tooltip.
