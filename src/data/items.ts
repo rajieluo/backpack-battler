@@ -80,7 +80,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'crimson_drinker', name: 'Crimson Drinker', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🩸', price: 12,
     desc: '+35 attack damage. +16% lifesteal (heals only from basic attacks). Overhealing becomes shield (up to 60). Unique: the overheal shield doesn\'t stack.', stats: { ad: 35, lifesteal: 0.16 }, overhealShieldCap: 60 },
   { kind: 'item', id: 'angels_bargain', name: "Angel's Bargain", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Armor'], icon: '👼', price: 12,
-    desc: '+25 attack damage. +15 armor. Once per battle, when you would die, revive with 30% HP. Unique: only one revive per battle.', stats: { ad: 25, armor: 15 }, revive: { hpPct: 0.3 } },
+    desc: '+20 attack damage. +15 armor. Once per battle, when you would die, revive with 30% HP. Unique: only one revive per battle.', stats: { ad: 20, armor: 15 }, revive: { hpPct: 0.3 } },
   { kind: 'item', id: 'galeshot_longbow', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🎯', price: 12,
     desc: '+30 attack damage, +40% attack speed. Every 3rd basic attack deals 3 + 30% AD bonus physical damage. Unique: this effect doesn\'t stack.', stats: { ad: 30, as: 0.4 }, nthHit: { every: 3, base: 3, ad: 0.3 } },
   { kind: 'item', id: 'wizards_overhat', name: "Wizard's Overhat", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🎩', price: 12,
