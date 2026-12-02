@@ -1390,9 +1390,18 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         if (ultReady) {
           const foe = F[foeSide];
           events.push({ t, kind: 'ult', side, amount: mines.filter((m) => m.side === side && m.look === 'mine').length });
+          let caught = false;
           for (const m of mines.filter((q) => q.side === side && q.look === 'mine')) {
             removeMine(m, t, 'big');
-            if (foe.hp > 0 && t > foe.itemStasisUntil && Math.hypot(foe.x - m.x, foe.y - m.y) <= ult.blast + foe.radius) m.land(t, ult.mult, 'ult', ult.name);
+            if (foe.hp > 0 && t > foe.itemStasisUntil && Math.hypot(foe.x - m.x, foe.y - m.y) <= ult.blast + foe.radius) {
+              m.land(t, ult.mult, 'ult', ult.name);
+              caught = true;
+            }
+          }
+          // The blasts stun (Roger): once per ultimate, however many mines caught the enemy.
+          if (caught && ult.stun > 0 && foe.hp > 0) {
+            stunFoe(foe, ult.stun, t);
+            events.push({ t, kind: 'stun', side, uid: -1, duration: ult.stun });
           }
           checkSaves(foeSide, t);
           checkSaves(side, t);

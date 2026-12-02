@@ -290,6 +290,8 @@ export interface UltBoomDef {
   mult: number;
   reseed: number;
   ring: number;
+  /** Stun on the enemy if any mine's blast catches it (once per ultimate, not per mine). */
+  stun: number;
 }
 
 export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef | UltBoomDef;
