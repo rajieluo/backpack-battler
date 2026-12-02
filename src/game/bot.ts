@@ -40,6 +40,7 @@ export const EXTRA_WEIGHT: Record<string, Partial<Record<keyof Stats, number>>> 
   pebble: { armor: 0.5, regen: 0.4 },
   wren: { as: 0.6, lifesteal: 0.4 },
   kesh: { manaRegen: 0.3, as: 0.2 },
+  fizzwick: { manaRegen: 0.5, mana: 0.3 },
 };
 
 /** Final say over a champion's weights where the recommended order alone builds badly. */

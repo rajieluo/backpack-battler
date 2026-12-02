@@ -12,6 +12,7 @@ const HI = 'rgba(255,255,255,0.35)';
 const path = (d: string, fill: string, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
 const circ = (cx: number, cy: number, r: number, fill: string, extra = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${extra}/>`;
 const ell = (cx: number, cy: number, rx: number, ry: number, fill: string, extra = '') => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" ${extra}/>`;
+const rect = (x: number, y: number, w: number, h: number, fill: string, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" ${extra}/>`;
 const line = (d: string, color: string, w: number, extra = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" ${extra}/>`;
 /** A 4-point sparkle. */
 const spark = (x: number, y: number, r: number, fill = '#fff6c9') => {
@@ -161,6 +162,37 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       path('M36 166 Q30 116 50 84 Q68 118 64 166Z', '#7ef0e4') +
       path('M50 96 Q58 122 56 162 L50 162Z', 'rgba(255,255,255,0.6)', NS) +
       spark(50, 74, 10, '#eafffb'),
+  },
+
+  // Fizzwick, the Sapper Gnome (Trapper): a tiny gnome with huge pointed ears, brass goggles pushed up on a leather cap,
+  // a wild orange beard, and a lit round bomb held up beside him.
+  fizzwick: {
+    bg: ['#e0812f', '#5a2410'],
+    art:
+      // body and apron
+      path('M34 204 Q40 150 100 144 Q160 150 166 204Z', '#5d7a3a') +
+      path('M70 204 L74 160 L126 160 L130 204Z', '#a0703f') + rect(90, 170, 20, 14, '#f2b631', 'stroke-width="3"') +
+      // ears
+      both(path('M58 104 Q8 84 2 54 Q34 70 64 86Z', '#f0b48a') + path('M54 96 Q26 82 18 68 Q38 78 60 88Z', '#d98a68', NS)) +
+      // face
+      path('M56 104 Q54 150 100 156 Q146 150 144 104 Q140 64 100 62 Q60 64 56 104Z', '#f0b48a') +
+      // beard
+      path('M54 112 Q50 170 100 184 Q150 170 146 112 Q138 140 120 138 Q100 150 80 138 Q62 140 54 112Z', '#e8682a') +
+      path('M80 146 Q100 154 120 146 Q112 136 100 138 Q88 136 80 146Z', '#c24d18', NS) +
+      // nose and grin
+      ell(100, 120, 14, 11, '#e89a74') + path('M84 136 Q100 148 116 136', 'none', `stroke="${O}" stroke-width="4"`) +
+      // eyes
+      both(circ(80, 104, 7, '#fff', 'stroke-width="3"') + circ(81, 105, 3.5, O, NS) + line('M68 92 L90 96', O, 5)) +
+      // cap
+      path('M52 92 Q48 40 100 34 Q152 40 148 92 Q100 76 52 92Z', '#7a4a26') +
+      path('M62 74 Q70 46 96 42 Q76 56 72 78Z', HI, NS) +
+      // goggles on the cap
+      rect(56, 62, 88, 10, '#3a2a1a', 'stroke-width="3"') +
+      both(circ(78, 62, 16, '#c9a24a') + circ(78, 62, 10, '#7fe0f0', 'stroke-width="3"') + circ(74, 58, 3.5, '#fff', NS)) +
+      // bomb with a lit fuse
+      circ(166, 156, 26, '#2a2a36') + circ(158, 147, 7, 'rgba(255,255,255,0.3)', NS) + path('M160 126 L172 126 L172 134 L160 134Z', '#8796a8', 'stroke-width="3"') +
+      line('M166 126 Q170 108 186 104', '#c9b48a', 4) +
+      spark(188, 102, 13, '#ffd84d') + spark(194, 94, 6, '#ff7a1a'),
   },
 };
 
