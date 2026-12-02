@@ -140,7 +140,7 @@ export const PEBBLE: ChampionDef = {
 
 export const WREN: ChampionDef = {
   id: 'wren',
-  name: 'Wren Halloway',
+  name: 'Wren Woodcrest',
   title: 'the Far-Sight',
   role: 'Marksman',
   baseHp: 70,

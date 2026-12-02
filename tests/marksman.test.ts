@@ -14,7 +14,7 @@ const only = (...ids: string[]): Board => {
   return b;
 };
 
-describe('Wren Halloway (marksman)', () => {
+describe('Wren Woodcrest (marksman)', () => {
   it('starts with her own starter items', () => {
     let u = 1;
     expect(starterBoard(() => u++, 'wren').items.map((i) => i.defId).sort()).toEqual([...WREN.starter].sort());
