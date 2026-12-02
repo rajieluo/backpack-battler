@@ -344,7 +344,7 @@ export class ShopScene extends Phaser.Scene {
       L(bg);
       L(text(this, bx + 75, by + 17, '⭐ Best build', 15, '#fde68a', { fontStyle: 'bold' }).setOrigin(0.5));
       const bz = this.add.zone(bx, by, 150, 34).setOrigin(0).setInteractive({ useHandCursor: true });
-      bz.on('pointerup', () => { sfx.play('click'); showBuildInfo(this, champ, 60); });
+      bz.on('pointerup', () => { sfx.play('click'); showBuildInfo(this, champ, 60, this.targetHook()); });
       L(bz);
       if (mergeNames.length)
         L(text(this, 36, INFO_Y + ih - 22, `✨ Ready to combine: ${mergeNames.join(', ')}. Drag one part onto the other.`, 14, '#fde68a'));
