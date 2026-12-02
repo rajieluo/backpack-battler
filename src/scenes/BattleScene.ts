@@ -1426,7 +1426,7 @@ export class BattleScene extends Phaser.Scene {
     this.elapsed = battle.result.duration;
     this.drawState();
     const won = battle.result.winner === 0;
-    applyResult(run, battle);
+    applyResult(run, battle, { record: false }); // the ghost was recorded when the fight started
     saveRun(run);
     if (!deathPlayed) {
       voice.stop();
