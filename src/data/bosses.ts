@@ -37,6 +37,8 @@ export const BOSSES: BossDef[] = [
     ['tempest_bow', 'hunters_recurve', 'leech_blade', 'warded_bracer']),
   boss('kesh', 5, 'Tempest Bow crits and a Runic Codex for fast Twin Fangs, Wraith Cowl against mages.',
     ['tempest_bow', 'runic_codex', 'wailing_mask', 'wraith_cowl', 'primer_tome']),
+  boss('fizzwick', 5, "Runic Codex mines behind a Rimeguard Buckler, with Ogre's Sash HP: step carefully.",
+    ['runic_codex', 'wailing_mask', 'ogre_sash', 'rimeguard_buckler', 'wraith_cowl']),
 
   // ---- Round 10: Warlords ----
   boss('brakka', 10, "Crimson Drinker sustain, Galeshot Longbow speed and Colossus Maul HP behind a Spiked Shield.",
@@ -49,6 +51,8 @@ export const BOSSES: BossDef[] = [
     ['colossus_maul', 'specter_waltz', 'leviathan_slayer', 'zephyr_charm', 'leech_blade', 'null_mantle', 'warded_bracer']),
   boss('kesh', 10, 'Boundless Orb lets her skills crit; Echoing Lantern and Runic Codex keep them coming.',
     ['boundless_orb', 'echoing_lantern', 'tempest_bow', 'runic_codex', 'wailing_mask', 'wraith_cowl', 'agility_cloak', 'agility_cloak']),
+  boss('fizzwick', 10, 'Hollowvoid Rod mines that pierce your MR, Echoing Lantern to lay them faster.',
+    ['hollowvoid_rod', 'echoing_lantern', 'frostcore_aegis', 'wailing_mask', 'primer_tome', 'blasting_wand']),
 
   // ---- Round 15: Tyrants ----
   boss('brakka', 15, "Berserker's Heart, Fallen King's Edge lifesteal and a Frostcore Aegis wall.",
@@ -61,4 +65,6 @@ export const BOSSES: BossDef[] = [
     ['trappers_snarebow', 'boundless_edge', 'specter_waltz', 'leviathan_slayer', 'sorrowveil', 'hunters_recurve', 'leech_blade']),
   boss('kesh', 15, "Wizard's Overhat, Frostwaltz Fan and Specter Waltz: skills that crit for double, Sorrowveil HP to survive yours.",
     ['wizards_overhat', 'frostwaltz_fan', 'specter_waltz', 'hollowvoid_rod', 'sorrowveil', 'wraith_cowl']),
+  boss('fizzwick', 15, 'Blast Powder Barrel and two Boundless Orbs: mines that crit, a minefield that ends fights.',
+    ['blast_powder_barrel', 'boundless_orb', 'boundless_orb', 'hollowvoid_rod', 'echoing_lantern', 'primer_tome']),
 ];
