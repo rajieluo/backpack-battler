@@ -140,7 +140,7 @@ export const PEBBLE: ChampionDef = {
 
 export const WREN: ChampionDef = {
   id: 'wren',
-  name: 'Wren Halloway',
+  name: 'Wren Woodcrest',
   title: 'the Far-Sight',
   role: 'Marksman',
   baseHp: 70,
@@ -234,5 +234,52 @@ export const KESH: ChampionDef = {
   starter: ['blasting_wand', 'agility_cloak'],
 };
 
-export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH };
-export const CHAMPION_LIST: ChampionDef[] = [BRAKKA, LYRA, PEBBLE, WREN, KESH];
+export const FIZZWICK: ChampionDef = {
+  id: 'fizzwick',
+  name: 'Fizzwick',
+  title: 'the Sapper Gnome',
+  role: 'Trapper',
+  baseHp: 104,
+  hpPerRound: 10,
+  baseAd: 9,
+  attackSpeed: 0.7,
+  body: { radius: 24, speed: 270, attackRange: 230, chase: 0 },
+  icon: '💣',
+  passive: 'Volatile: skills drop hidden traps where Fizzwick stands. They arm after 0.5s and last the whole fight (up to 6 mines and 2 tar pots; a new one pops the oldest). Basic attacks are blowdarts that deal 60% AD + 10% AP magic damage.',
+  ultimate: 'Big Boom: charges as you spend mana on skills and land basic attacks. Each time it fills, every mine blast range swells to 220 and they all go off at once for normal mine damage, stunning the enemy for 1.5s if any hit. Then 3 armed mines land around the enemy.',
+  armorMult: 1,
+  apMult: 1,
+  baseArmor: 14,
+  baseMr: 18,
+  mana: { start: 30, regen: 7, max: 100 },
+  auto: { projectile: { speed: 700 }, adRatio: 0.6, apRatio: 0.1, magic: true },
+  skills: [
+    {
+      name: 'Blast Mine',
+      desc: 'Blast Mine (20 mana, 3s cooldown): drop a mine at your feet. When the enemy touches it, it blows for 6 + 25% AP magic damage.',
+      cost: 20,
+      cooldown: 3,
+      range: 9999,
+      fx: 'mine',
+      damage: { base: 6, ap: 0.25, magic: true },
+      trap: { radius: 55, arm: 0.5, max: 6, look: 'mine' },
+    },
+    {
+      name: 'Tar Pot',
+      desc: 'Tar Pot (15 mana, 3s cooldown): drop a hidden tar puddle at your feet. The enemy stepping in moves 40% slower and attacks 20% slower for 2.5s, and its next mine hit deals 20% more (stacks per puddle).',
+      cost: 15,
+      cooldown: 3,
+      range: 9999,
+      fx: 'tar',
+      trap: { radius: 50, arm: 0.5, max: 2, look: 'tar' },
+      slow: { pct: 0.2, duration: 2.5 },
+      moveSlow: { pct: 0.4, duration: 2.5 },
+      mineAmp: 0.2,
+    },
+  ],
+  ult: { kind: 'boom', name: 'Big Boom', icon: '💥', charge: 80, chargePerAuto: 6, blast: 220, mult: 1, reseed: 3, ring: 90, stun: 1.5 },
+  starter: ['blasting_wand', 'glimmer_mote'],
+};
+
+export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH, fizzwick: FIZZWICK };
+export const CHAMPION_LIST: ChampionDef[] = [BRAKKA, LYRA, PEBBLE, WREN, KESH, FIZZWICK];

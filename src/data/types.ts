@@ -106,6 +106,9 @@ export interface ItemDef {
   /** Legendary (Wren): the volley ultimate drops a trap where the caster stands; the enemy touching it can't move for `root` s,
    * resets the caster's first skill (Piercing Arrow) and makes it next; that cast has unlimited range and deals `qBonus` more damage. Lasts `duration` s. */
   snareTrap?: { radius: number; root: number; duration: number; qBonus: number };
+  /** Legendary (Fizzwick): the mines the ultimate drops roll around the arena at `speed`, bouncing off walls, and the one that hits the enemy
+   * blasts it away (knockback at `knock.speed` for `knock.duration` s) on top of its damage. */
+  bouncingMines?: { speed: number; knock: { speed: number; duration: number } };
   /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */
   ultResetSkill?: 0 | 1;
   /** Each basic attack also fires a second arrow for this share of its damage (no further on-hit effects). */
@@ -152,7 +155,7 @@ export interface SkillDef {
   /** Casts only when the enemy is within this gap (edge to edge, arena units). */
   range: number;
   /** How the battle screen draws it. */
-  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist';
+  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist' | 'mine' | 'tar';
   /** maxHp is a share of the caster's current max HP (grows with Pebble's Growth). */
   damage?: { base: number; ad?: number; ap?: number; armor?: number; mr?: number; maxHp?: number; magic?: boolean };
   stun?: number;
@@ -174,6 +177,16 @@ export interface SkillDef {
    * radius grows by `growthSize` per Growth stack. At most `max` boulders per caster; a new one crumbles the oldest.
    * `damage` (and other on-land effects) apply only if the enemy is within `impact` of the boulder's edge where it lands (Infinity = always).
    */
+  /**
+   * Fizzwick: instead of landing at once, the skill drops a hidden trap where the caster stands. It arms after `arm` s and lasts
+   * the whole fight; the enemy touching an armed trap sets it off and the skill lands then (damage and effects worked out at drop).
+   * At most `max` of this skill's traps per caster: a new one pops the oldest (harmlessly). `look` is how the battle screen draws it.
+   */
+  trap?: { radius: number; arm: number; max: number; look: 'mine' | 'tar' };
+  /** The enemy moves this much slower for `duration` s (0.4 = 40%). */
+  moveSlow?: { pct: number; duration: number };
+  /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */
+  mineAmp?: number;
   rock?: {
     radius: number; duration: number; hits: number; impact: number; growthSize: number; max: number;
     /** An enemy that bounces off the boulder takes base + maxHp × caster's max HP physical damage, and the boulder is used up. */
@@ -261,7 +274,27 @@ export interface UltFlurryDef {
   damage: { base: number; ap: number };
 }
 
-export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef;
+/**
+ * Boom-style (Fizzwick's Big Boom): every one of the caster's mines goes off at once; each within `blast` of the enemy (centre to
+ * enemy edge) hits it for Blast Mine's damage × mult. Then `reseed` fresh, already armed mines land in a ring `ring` past the
+ * enemy's edge, so a repeat ultimate never leaves the field empty. Fires every time the ult charge fills.
+ */
+export interface UltBoomDef {
+  kind: 'boom';
+  name: string;
+  icon: string;
+  /** Charge needed to fill the ultimate: 1 per mana spent on skills, plus chargePerAuto per basic attack that lands. */
+  charge: number;
+  chargePerAuto: number;
+  blast: number;
+  mult: number;
+  reseed: number;
+  ring: number;
+  /** Stun on the enemy if any mine's blast catches it (once per ultimate, not per mine). */
+  stun: number;
+}
+
+export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef | UltBoomDef;
 
 /**
  * Growth (Pebble): each skill cast and each ultimate adds stacks for the rest of the fight.

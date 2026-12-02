@@ -30,7 +30,7 @@ describe('bruiser tree: War Hammer → Colossus Maul', () => {
       expect(d.champion).toBeUndefined();
       expect(d.stats!.ad).toBeGreaterThan(0);
       expect(d.stats!.hp).toBeGreaterThan(0);
-      for (const c of ['brakka', 'pebble', 'wren', 'lyra', 'kesh']) expect(itemPoolFor(c).some((i) => i.id === id)).toBe(true);
+      for (const c of ['brakka', 'pebble', 'wren', 'lyra', 'kesh', 'fizzwick']) expect(itemPoolFor(c).some((i) => i.id === id)).toBe(true);
     }
     expect(ITEM_BY_ID.colossus_maul.rarity).toBe('Epic');
     expect(cellCount('colossus_maul')).toBe(8);

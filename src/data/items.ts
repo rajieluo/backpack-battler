@@ -44,8 +44,10 @@ export const ITEMS: ItemDef[] = [
     desc: "+18 attack damage. +30% attack speed. Volley drops a snare trap (lasts 10s) that roots the enemy for 1.25s. Snaring makes Piercing Arrow your next skill: free, unlimited range, +50% damage. Unique: one trap per Volley.", stats: { ad: 18, as: 0.3 }, snareTrap: { radius: 72, root: 1.25, duration: 10, qBonus: 0.5 } },
   { kind: 'item', id: 'nightfall_kris', name: 'Nightfall Kris', rarity: 'Legendary', w: 2, h: 3, tags: ['Weapon', 'Magic'], icon: '🌘', champion: 'kesh',
     desc: "+15 ability power. +10% crit chance. Veil Flurry resets both skill cooldowns and makes Shadowstep your next skill, free of mana. Unique: no stacking.", stats: { ap: 15, crit: 0.1 }, ultResetSkill: 0 },
+  { kind: 'item', id: 'blast_powder_barrel', name: 'Blast Powder Barrel', rarity: 'Legendary', w: 2, h: 3, tags: ['Magic'], icon: '🧨', champion: 'fizzwick',
+    desc: "+30 ability power. +10 haste. After Big Boom, its 3 new mines become bouncing mines that roll around the arena. One that hits the enemy blasts it away. Unique: no stacking.", stats: { ap: 30, haste: 10 }, bouncingMines: { speed: 220, knock: { speed: 500, duration: 0.7 } } },
   // Big bases (2x4)
-  { kind: 'item', id: 'ga_sword', name: 'G.A. Sword', rarity: 'Rare', w: 2, h: 4, tags: ['Weapon'], icon: '⚔️', price: 7,
+  { kind: 'item', id: 'ga_sword', name: 'H.A. Sword', rarity: 'Rare', w: 2, h: 4, tags: ['Weapon'], icon: '⚔️', price: 7,
     desc: '+20 attack damage. A great big sword that builds into 4 finished swords.', stats: { ad: 20 } },
   { kind: 'item', id: 'big_staff', name: 'Unnecessarily Big Staff', rarity: 'Rare', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🪄', price: 7,
     desc: '+60 ability power. An unnecessarily big staff that builds into 5 finished staffs.', stats: { ap: 60 } },

@@ -3,7 +3,7 @@ import type { ChampionDef } from '../data';
 import { hasteMult, type FighterStats } from '../sim/combat';
 import { C, H, W, hex, text } from './theme';
 
-export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨', fist: '👊' };
+export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨', fist: '👊', mine: '💣', tar: '🛢️' };
 /** Ultimate icon for a champion. */
 export const ultIcon = (champ: ChampionDef) => champ.ult.icon;
 /** Short trigger label for the ultimate tile, e.g. "R · 50% HP" or "R · 8s". */
@@ -22,7 +22,7 @@ type ScaleKey = keyof typeof STAT_LABEL;
 const critNote = (st: FighterStats) =>
   st.skillCrit
     ? `Crits: yes, with this build (${Math.round(st.crit * 100)}% chance, ${st.skillCritMult}x damage).`
-    : `Crits: skills and ultimates only crit with Boundless Orb (Big Staff + Zephyr Blade), Boundless Edge (G.A. Sword + Zephyr Blade) or Frostwaltz Fan (Zephyr Blade + Rimeguard Buckler).`;
+    : `Crits: skills and ultimates only crit with Boundless Orb (Big Staff + Zephyr Blade), Boundless Edge (H.A. Sword + Zephyr Blade) or Frostwaltz Fan (Zephyr Blade + Rimeguard Buckler).`;
 
 /** Short "what does it scale with" label for a skill button, e.g. "AD · Armor". Slot 2 is the ultimate. */
 export function scalingTag(champ: ChampionDef, slot: number): string {
@@ -108,6 +108,12 @@ export function showSkillInfo(
       scales.push({ key: 'ap', label: `${Math.round(ult.damage.ap * 100)}% of AP (${st.ap}) per strike`, value: v });
       const each = ult.damage.base + v;
       total = `${ult.damage.base} base + scaling = ${Math.round(each)} magic damage per strike, ${Math.round(each * ult.strikes)} for all ${ult.strikes}, before crits and the target's MR`;
+    } else if (ult.kind === 'boom') {
+      const mine = champ.skills.find((k) => k.trap?.look === 'mine')?.damage ?? { base: 0, ap: 0 };
+      const v = (mine.ap ?? 0) * st.ap * ult.mult;
+      scales.push({ key: 'ap', label: `${Math.round((mine.ap ?? 0) * ult.mult * 100)}% of AP (${st.ap}) per mine`, value: v });
+      const each = mine.base * ult.mult + v;
+      total = `${Math.round(mine.base * ult.mult)} base + scaling = ${Math.round(each)} magic damage per mine within ${ult.blast} of the enemy, before the target's MR. More mines out means a bigger boom, so haste pays off. Then ${ult.reseed} fresh armed mines land around the enemy`;
     } else {
       const v = ult.damage.ap * st.ap;
       scales.push({ key: 'ap', label: `${Math.round(ult.damage.ap * 100)}% of AP (${st.ap}) per star`, value: v });
