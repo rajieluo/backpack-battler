@@ -1276,6 +1276,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           if (ultCharging(f, t)) f.ultCharge += cost;
           f.skillCd[slot] = sk.cooldown * hasteMult(f.haste);
           f.nextSkill = (1 - slot) as 0 | 1;
+          // Fizzwick: the other skill waits a beat so mine and tar don't stack on one spot.
+          if (f.champ.skillGap) f.skillCd[1 - slot] = Math.max(f.skillCd[1 - slot], f.champ.skillGap);
           castSkill(side, slot, sk, t);
           checkSaves(foeSide, t);
           grow(side, f.champ.growth?.perSkill ?? 0, t);
