@@ -3,7 +3,8 @@
  * - Bosses are hand-built signature boards (data/bosses.ts). Three are picked each UTC day, the same for everyone.
  * - Stakes: losing to a boss costs 2 lives; beating one gives a pick of 1 of 3 Epics or a free bag expansion.
  * - Scouting: the shop shows the next boss's board from round 1.
- * Rounds in between are normal fights (ghosts and bots). Gauntlet runs are never recorded as ghosts.
+ * Rounds in between are fights against other Gauntlet players' recorded boards (their own ghost pool,
+ * Roger, Dec 2), with bots filling empty slots. Gauntlet and normal runs never meet.
  */
 import { CHAMPION_LIST, ITEMS, ITEM_BY_ID, RARITY_MIN_ROUND } from '../data';
 import { BOSSES, type BossDef } from '../data/bosses';

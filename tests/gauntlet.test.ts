@@ -130,11 +130,20 @@ describe('gauntlet run', () => {
     expect(summarize(run).mode).toBe('gauntlet');
   });
 
-  it('is never recorded as a ghost', () => {
-    const before = ghosts.size;
-    const run = newRun(11, 'brakka', { mode: 'gauntlet' });
-    applyResult(run, fight(run, false));
-    expect(ghosts.size).toBe(before);
+  it('records into its own ghost pool, kept apart from normal runs', () => {
+    const g1 = newRun(11, 'brakka', { mode: 'gauntlet' });
+    applyResult(g1, fight(g1, false));
+    const n1 = newRun(14, 'lyra');
+    applyResult(n1, fight(n1, false));
+    expect(ghosts.all().find((r) => r.runId === g1.runId)?.mode).toBe('gauntlet');
+    expect(ghosts.all().find((r) => r.runId === n1.runId)?.mode).toBeUndefined();
+    // Round 1 opponents: another Gauntlet run only sees Gauntlet ghosts, a normal run only normal ones.
+    const g2 = newRun(15, 'kesh', { mode: 'gauntlet' });
+    const n2 = newRun(16, 'wren');
+    expect(ghosts.matchup(g2).ghosts.map((r) => r.runId)).toContain(g1.runId);
+    expect(ghosts.matchup(g2).ghosts.every((r) => r.mode === 'gauntlet')).toBe(true);
+    expect(ghosts.matchup(n2).ghosts.map((r) => r.runId)).toContain(n1.runId);
+    expect(ghosts.matchup(n2).ghosts.some((r) => r.mode === 'gauntlet')).toBe(false);
   });
 
   it('saves in its own slot, separate from a normal run', () => {

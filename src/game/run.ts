@@ -451,8 +451,8 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   });
   // Record the board this player fought with, so later players at this round can fight it.
   // Test runs (Legendary from round 1) stay out of the pool so they never face real players.
-  // Gauntlet runs stay out too: their boards carry boss rewards normal runs never get.
-  if (!run.test && !isGauntlet(run)) ghosts.record(run, run.round, setup.playerBoard, won, before);
+  // Gauntlet runs go to their own pool (Roger, Dec 2): their boards carry boss rewards normal runs never get.
+  if (!run.test) ghosts.record(run, run.round, setup.playerBoard, won, before, isOver(run));
   // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
   run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;

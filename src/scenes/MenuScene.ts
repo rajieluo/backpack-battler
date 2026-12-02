@@ -107,7 +107,7 @@ export class MenuScene extends Phaser.Scene {
     const showPool = () => {
       const where = ghosts.kind === 'shared' ? 'shared with everyone on this page' : ghosts.kind === 'local' ? 'on this device only' : '';
       poolText.setText(ghosts.loaded
-        ? `👻 ${ghosts.size} recorded ${ghosts.size === 1 ? 'run' : 'runs'} to fight (${where}) · 🤖 bots fill the gaps`
+        ? `👻 ${ghosts.sizeOf()} recorded ${ghosts.sizeOf() === 1 ? 'run' : 'runs'} + ${ghosts.sizeOf('gauntlet')} Gauntlet (${where}) · 🤖 bots fill gaps`
         : '👻 Loading recorded player runs…');
     };
     showPool();
