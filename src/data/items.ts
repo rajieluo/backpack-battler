@@ -99,6 +99,9 @@ export const ITEMS: ItemDef[] = [
     desc: '+60 ability power. +38 magic resist. +16 haste. Blocks the first enemy skill, then another every 12s. Unique: the shield doesn\'t stack.', stats: { ap: 60, mr: 38, haste: 16 }, spellShield: { cooldown: 12 } },
   { kind: 'item', id: 'boundless_orb', name: 'Boundless Orb', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🌑', price: 12,
     desc: '+60 ability power. +30% crit chance. Your skills and ultimate can crit. Unique: skill crits don\'t stack.', stats: { ap: 60, crit: 0.3 }, skillCrit: true },
+  // Mage crit damage (Roger, Dec 1): the spell-side Specter Waltz. Zephyr Blade + Rimeguard Buckler (Rimeguard's second path).
+  { kind: 'item', id: 'frostwaltz_fan', name: 'Frostwaltz Fan', rarity: 'Epic', w: 2, h: 3, tags: ['Magic'], icon: '🪭',
+    desc: '+20 ability power. +30% crit chance. +16 haste. +30 armor. Converted crit: your basic attacks can\'t crit; instead your skills and ultimate can, and their crits deal 2x damage. Unique: doesn\'t stack.', stats: { ap: 20, crit: 0.3, haste: 16, armor: 30 }, skillCrit: true, skillCritMult: 2, critToSkills: true },
   // Magic resist
   { kind: 'item', id: 'glimmer_mote', name: 'Glimmering Mote', rarity: 'Common', w: 1, h: 2, tags: ['Trinket'], icon: '💠',
     desc: '+12 haste: your skill cooldowns are about 11% shorter.', stats: { haste: 12 } },
@@ -113,7 +116,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'wraith_cowl', name: 'Wraith Cowl', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '👻',
     desc: '+28 magic resist. +25 max HP. +12 haste.', stats: { mr: 28, hp: 25, haste: 12 } },
   { kind: 'item', id: 'spirit_mantle', name: 'Spirit Mantle', rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🌫️',
-    desc: '+28 magic resist. +75 max HP. +2.5 HP regen per second. +12 haste.', stats: { mr: 28, hp: 75, regen: 2.5, haste: 12 } },
+    desc: '+40 magic resist. +75 max HP. +2.5 HP regen per second.', stats: { mr: 40, hp: 75, regen: 2.5 } },
   { kind: 'item', id: 'natures_bulwark', name: "Nature's Bulwark", rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🌿',
     desc: '+85 magic resist. +20 armor. +16 haste. +25 max HP.', stats: { mr: 85, armor: 20, haste: 16, hp: 25 } },
   // Bruiser (League's Giant's Belt + hammer → Titanic Hydra / Sterak's): HP + AD, hits harder the bigger you are
@@ -165,6 +168,7 @@ export const RECIPES: { a: string; b: string; result: string }[] = [
   { a: 'big_staff', b: 'chain_hauberk', result: 'stillstone_hourglass' },
   { a: 'big_staff', b: 'wraith_cowl', result: 'wardveil_scepter' },
   { a: 'big_staff', b: 'zephyr_charm', result: 'boundless_orb' },
+  { a: 'zephyr_charm', b: 'rimeguard_buckler', result: 'frostwaltz_fan' },
   { a: 'runic_codex', b: 'wraith_cowl', result: 'echoing_lantern' },
   { a: 'runic_codex', b: 'wailing_mask', result: 'hollowvoid_rod' },
   { a: 'wailing_mask', b: 'ogre_sash', result: 'sorrowveil' },
@@ -173,7 +177,7 @@ export const RECIPES: { a: string; b: string; result: string }[] = [
   { a: 'spiked_shield', b: 'troll_hide', result: 'giants_belt' },
   { a: 'ogre_sash', b: 'troll_hide', result: 'mountainheart' },
   { a: 'ogre_sash', b: 'war_hammer', result: 'colossus_maul' },
-  { a: 'wraith_cowl', b: 'troll_hide', result: 'spirit_mantle' },
+  { a: 'warding_cloak', b: 'troll_hide', result: 'spirit_mantle' },
   { a: 'warding_cloak', b: 'wraith_cowl', result: 'natures_bulwark' },
 ];
 

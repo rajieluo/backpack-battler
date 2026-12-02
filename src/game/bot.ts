@@ -81,6 +81,8 @@ export function itemFit(championId: string, id: string): number {
   if (RECOMMENDED[championId]?.item === id) fit += 1.5;
   if (d?.champion === championId) fit += 1.5;
   if (d?.skillCrit && (w.crit ?? 0) >= 0.5) fit += 1;
+  // Frostwaltz Fan turns off basic-attack crits: only AP champions want it.
+  if (d?.critToSkills && (w.ap ?? 0) < 0.5) fit -= 3;
   fitCache.set(k, fit);
   return fit;
 }

@@ -196,7 +196,7 @@ export const KESH: ChampionDef = {
   attackSpeed: 0.7,
   body: { radius: 26, speed: 300, attackRange: 120, chase: 0 },
   icon: '🗡️',
-  passive: 'Veilblade: basic attacks deal 60% AD + 12% AP magic damage. All damage is 25% higher against ranged champions. After each blink Kesh is untargetable for 1s. Each crit from a basic attack or skill adds 10 ultimate charge. Like everyone, Kesh needs Boundless Orb or Boundless Edge for skills and the ultimate to crit.',
+  passive: 'Veilblade: basic attacks deal 60% AD + 12% AP magic damage. All damage is 25% higher against ranged champions. After each blink Kesh is untargetable for 1s. Each crit from a basic attack or skill adds 10 ultimate charge. Like everyone, Kesh needs Boundless Orb, Boundless Edge or Frostwaltz Fan for skills and the ultimate to crit.',
   ultimate: 'Veil Flurry: charges as you spend mana on skills and land basic attacks. Each time it fills, blink past the enemy and strike 4 times in 0.6s. Each strike deals 3 + 6% AP magic damage.',
   armorMult: 1,
   apMult: 1,
