@@ -17,6 +17,8 @@ import { soundButton } from '../ui/soundButton';
 import { champIcon } from '../ui/championView';
 import { SECONDARY_TAP } from '../ui/singleTouch';
 import { setTarget, targetPlan, type TargetPlan } from '../game/target';
+import { BOSS_ROUNDS, GAUNTLET_ROUNDS, bossFor, bossName, dayKey, isGauntlet, nextBoss } from '../game/gauntlet';
+import { showBossInfo, showRewardPicker } from '../ui/gauntletView';
 
 const CELL = 72;
 const BX = (W - BOARD_W * CELL) / 2; // board left
@@ -79,6 +81,19 @@ export class ShopScene extends Phaser.Scene {
     // A second finger tapping while you drag rotates the dragged item (Roger, Dec 1); see ui/singleTouch.ts.
     this.input.on(SECONDARY_TAP, () => this.rotateDrag?.());
     this.render();
+    // Gauntlet: a boss reward waiting to be picked opens straight away.
+    if (this.run.reward) this.openReward();
+  }
+
+  private openReward() {
+    showRewardPicker(this, this.run, () => this.commit());
+  }
+
+  /** Gauntlet scouting popup for a boss (the next one by default), marking bosses already fought. */
+  private scout(boss = nextBoss(this.run)) {
+    if (!boss) return;
+    const hist = this.run.history.filter((h) => h.boss);
+    showBossInfo(this, this.run.day ?? dayKey(), boss, { beaten: hist.filter((h) => h.won).map((h) => h.round), lost: hist.filter((h) => !h.won).map((h) => h.round) });
   }
 
   private get run() {
@@ -104,10 +119,12 @@ export class ShopScene extends Phaser.Scene {
     // Laid out left to right so the 🔥 streak badge fits before the sound button.
     let hx = 20;
     const stat = (t: Phaser.GameObjects.Text, gap = 20) => { L(t.setPosition(hx, 40).setOrigin(0, 0.5)); hx += t.width + gap; };
-    stat(text(this, 0, 0, `Round ${run.round}`, 28, '#f3efe0', { fontStyle: 'bold' }), 24);
-    stat(text(this, 0, 0, `🪙 ${run.gold}`, 26, hex(C.gold), { fontStyle: 'bold' }));
-    stat(text(this, 0, 0, `❤️ ${run.lives}`, 26));
-    stat(text(this, 0, 0, `🏆 ${run.wins}/${WINS_TO_WIN}`, 26), 14);
+    const gauntlet = isGauntlet(run);
+    stat(text(this, 0, 0, gauntlet ? `Round ${run.round}/${GAUNTLET_ROUNDS}` : `Round ${run.round}`, gauntlet ? 26 : 28, '#f3efe0', { fontStyle: 'bold' }), gauntlet ? 18 : 24);
+    stat(text(this, 0, 0, `🪙 ${run.gold}`, 26, hex(C.gold), { fontStyle: 'bold' }), gauntlet ? 16 : 20);
+    stat(text(this, 0, 0, `❤️ ${run.lives}`, 26), gauntlet ? 16 : 20);
+    // Gauntlet shows bosses beaten instead of the 10-win goal.
+    stat(gauntlet ? text(this, 0, 0, `👑 ${run.bosses ?? 0}/${BOSS_ROUNDS.length}`, 26) : text(this, 0, 0, `🏆 ${run.wins}/${WINS_TO_WIN}`, 26), 14);
     // Win streak this run (Roger): fights won in a row, hidden until the first win and after a loss.
     streakBadge(this, hx, 40, winStreak(run)).forEach(L);
     L(soundButton(this, 544, 40, 46, 50));
@@ -189,7 +206,8 @@ export class ShopScene extends Phaser.Scene {
       this.commit();
     }, { size: 21 }).setEnabled(run.gold >= REROLL_COST);
     L(rr);
-    if (plan) this.renderTarget(plan, 190, SHOP_BOTTOM - 27, W - 16 - 190, 54);
+    if (run.reward) L(button(this, 190 + (W - 16 - 190) / 2, SHOP_BOTTOM, W - 16 - 190, 54, '🎁 Pick your boss reward', () => this.openReward(), { size: 22, fill: 0x92400e }));
+    else if (plan) this.renderTarget(plan, 190, SHOP_BOTTOM - 27, W - 16 - 190, 54);
     else L(text(this, 190, SHOP_BOTTOM, 'Drag a card into your bag or storage to buy it. 🔒 keeps it. Tap an item to rotate. Drop a part on its partner to combine. 📖 → 🎯 to pick an item to build.', 16, '#a59fc0', { wordWrap: { width: 510 } }).setOrigin(0, 0.5));
 
     // ---- board ----
@@ -259,9 +277,33 @@ export class ShopScene extends Phaser.Scene {
     // ---- fight ----
     // Fight sits beside this round's opponent pool (Roger, Dec 1: see which champions you might face).
     const POOL_W = 300;
-    this.renderPool(24, H - 14 - FIGHT_H, POOL_W, FIGHT_H);
+    // Gauntlet (Roger, Dec 2): the next boss instead, so you can scout it from round 1.
+    if (isGauntlet(run)) this.renderBoss(24, H - 14 - FIGHT_H, POOL_W, FIGHT_H);
+    else this.renderPool(24, H - 14 - FIGHT_H, POOL_W, FIGHT_H);
     const fx = 24 + POOL_W + 12;
-    L(button(this, (fx + W - 24) / 2, H - 14 - FIGHT_H / 2, W - 24 - fx, FIGHT_H, '⚔️  Fight!', () => this.startFight(), { fill: 0x9a3412, size: 34 }));
+    const bossNow = !!bossFor(run);
+    L(button(this, (fx + W - 24) / 2, H - 14 - FIGHT_H / 2, W - 24 - fx, FIGHT_H, bossNow ? '👑  Fight the boss!' : '⚔️  Fight!', () => this.startFight(), { fill: bossNow ? 0x7c2d12 : 0x9a3412, size: bossNow ? 28 : 34 }));
+  }
+
+  /** Gauntlet: the next boss (portrait, name, rounds to go); tap to scout its board. */
+  private renderBoss(x: number, y: number, w: number, h: number) {
+    const run = this.run;
+    const boss = nextBoss(run);
+    if (!boss) return;
+    const now = boss.round === run.round;
+    const box = this.add.container(x, y);
+    const g = this.add.graphics();
+    g.fillStyle(now ? 0x3b1d0f : 0x2a2414, 1).fillRoundedRect(0, 0, w, h, 14);
+    g.lineStyle(now ? 3 : 2, C.gold, now ? 1 : 0.7).strokeRoundedRect(0, 0, w, h, 14);
+    box.add(g);
+    box.add(champIcon(this, 38, h / 2, boss.championId, 52).root);
+    const left = boss.round - run.round;
+    box.add(text(this, 74, 10, now ? '👑 BOSS FIGHT' : `👑 Boss in ${left} ${left === 1 ? 'round' : 'rounds'} (R${boss.round})`, 15, now ? '#fdba74' : '#fde68a', { fontStyle: 'bold' }));
+    box.add(text(this, 74, 32, bossName(boss), 19, '#f3efe0', { fontStyle: 'bold' }));
+    box.add(text(this, w - 10, h - 8, 'Scout ›', 13, '#a59fc0').setOrigin(1, 1));
+    box.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
+    box.on('pointerup', () => { if (!this.dragging) { sfx.play('click'); this.scout(boss); } });
+    this.layer.add(box);
   }
 
   /** Small portraits of the champions in this round's opponent pool; tap for details. */

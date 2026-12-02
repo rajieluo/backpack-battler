@@ -10,6 +10,8 @@ import { champIcon } from '../ui/championView';
 import { buildSummary, showBuildInfo } from '../ui/buildInfo';
 import { getPlayerName, shouldAskName } from '../game/playerName';
 import { askPlayerName } from '../ui/nameDialog';
+import { bossName, dailyBosses, dayKey } from '../game/gauntlet';
+import { showBossInfo } from '../ui/gauntletView';
 
 const PICK_KEY = 'backpack-battler:champion';
 /** Test runs (Roger): `?legendary` in the URL starts new runs with the champion's Legendary in storage (never recorded as a ghost). */
@@ -39,7 +41,7 @@ export class MenuScene extends Phaser.Scene {
     // Past runs on this device (same screen as the end of a run, opened on the list).
     button(this, W - 100, 120, 170, 54, '📜 Past runs', () => this.scene.start('end', { browse: true }), { size: 20 });
     text(this, W / 2, 222, 'Backpack Battler', 56, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
-    text(this, W / 2, 278, 'Win 10 battles before you lose 5 lives · pick your champion', 22, '#a59fc0').setOrigin(0.5);
+    text(this, W / 2, 278, 'Win 10 battles before you lose 5 lives · or beat the 👑 Gauntlet', 22, '#a59fc0').setOrigin(0.5);
 
     // Champion cards side by side.
     const n = CHAMPION_LIST.length, gap = 16, cw = (W - 80 - gap * (n - 1)) / n, cy = 320, ch = 120;
@@ -54,21 +56,47 @@ export class MenuScene extends Phaser.Scene {
       g.setData('rect', [x, cy, cw, ch]);
       return g;
     });
+    // Two columns (Roger, Dec 2): the normal run on the left, the Gauntlet on the right, each with its own save.
     const saved = loadRun();
+    const savedG = loadRun('gauntlet');
+    const half = (W - 80 - 20) / 2, lx = 40 + half / 2, rx = W - 40 - half / 2;
+    const row = () => this.add.container(0, 0);
     this.runButtons = [];
-    if (saved) {
-      const sc = CHAMPION_LIST.find((c) => c.id === saved.championId);
-      this.runButtons.push(button(this, W / 2, 0, 500, 76, `Continue run (${sc?.name ?? 'Brakka'}, round ${saved.round})`, () => {
+    const resumeLabel = (r: NonNullable<typeof saved>) => `${CHAMPION_LIST.find((c) => c.id === r.championId)?.name.split(' ')[0] ?? 'Brakka'}, round ${r.round}`;
+    if (saved || savedG) {
+      const r = row();
+      if (saved) r.add(button(this, lx, 0, half, 66, `▶ Continue (${resumeLabel(saved)})`, () => {
         session.run = saved;
         this.scene.start('shop');
-      }, { size: 26, fill: 0x166534 }));
+      }, { size: 20, fill: 0x166534 }));
+      if (savedG) r.add(button(this, rx, 0, half, 66, `▶ Gauntlet (${resumeLabel(savedG)})`, () => {
+        session.run = savedG;
+        this.scene.start('shop');
+      }, { size: 20, fill: 0x92400e }));
+      this.runButtons.push(r);
     }
-    this.runButtons.push(button(this, W / 2, 0, 500, 76, 'New run', () => {
+    const r2 = row();
+    r2.add(button(this, lx, 0, half, 76, 'New run', () => {
       // Test run (Roger): open the game with ?legendary to start with your champion's Legendary in storage.
       session.run = newRun(undefined, this.picked, { legendary: TEST_LEGENDARY });
       saveRun(session.run);
       this.scene.start('shop');
-    }, { size: 30, fill: saved ? C.button : 0x166534 }));
+    }, { size: 28, fill: saved ? C.button : 0x166534 }));
+    // Gauntlet (Roger, Dec 2): 15 rounds, bosses at 5/10/15. Starting one replaces a Gauntlet in progress.
+    r2.add(button(this, rx, 0, half, 76, '👑 New Gauntlet', () => {
+      session.run = newRun(undefined, this.picked, { mode: 'gauntlet' });
+      saveRun(session.run);
+      this.scene.start('shop');
+    }, { size: 26, fill: savedG ? C.button : 0x92400e }));
+    this.runButtons.push(r2);
+    // Today's bosses, the same for everyone; tap to scout them.
+    const day = dayKey();
+    const today = dailyBosses(day);
+    const r3 = row();
+    const line = text(this, W / 2, 0, `👑 Today: ${today.map(bossName).join(' · ')}  ›`, 17, '#fde68a').setOrigin(0.5);
+    line.setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.play('click'); showBossInfo(this, day, today[0]); });
+    r3.add(line);
+    this.runButtons.push(r3);
     this.pick(this.picked);
     if (TEST_LEGENDARY) text(this, W / 2, H - 72, '🧪 Test mode: start with your Legendary + a Satchel · not saved as a ghost', 17, '#fbbf24').setOrigin(0.5);
     // Item index: every item's shape, price, effect and recipe (top left).
@@ -145,7 +173,8 @@ export class MenuScene extends Phaser.Scene {
       .on('pointerup', () => { sfx.play('click'); showBuildInfo(this, c); }));
     this.panelBottom = Math.max(900, ry + rh + 18);
     g.fillStyle(C.panel, 1).fillRoundedRect(40, 460, W - 80, this.panelBottom - 460, 20);
-    this.runButtons.forEach((b, i) => b.setY(this.panelBottom + 58 + i * 92));
+    const ys = this.runButtons.length === 3 ? [50, 132, 196] : [58, 122];
+    this.runButtons.forEach((b, i) => b.setY(this.panelBottom + ys[i]));
   }
 }
 

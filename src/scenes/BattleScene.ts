@@ -3,7 +3,8 @@ import { CHAMPIONS, ITEM_BY_ID, getDef, isConsumable, type ChampionDef } from '.
 import { BOARD_H, BOARD_W, size, type Board } from '../game/grid';
 import { drawItem } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
-import { applyResult, isOver, saveRun, winStreak, type BattleSetup } from '../game/run';
+import { applyResult, isOver, runWon, saveRun, winStreak, type BattleSetup } from '../game/run';
+import { BOSS_LOSS_LIVES, BOSS_ROUNDS, GAUNTLET_ROUNDS, isGauntlet } from '../game/gauntlet';
 import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
 import { ARENA, TICK, computeStats, hasteMult, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
@@ -107,11 +108,11 @@ export class BattleScene extends Phaser.Scene {
     this.champs = [CHAMPIONS[ids[0]] ?? CHAMPIONS.brakka, CHAMPIONS[ids[1]] ?? CHAMPIONS.brakka];
     voice.preload(this.champs.flatMap((c) => ULT_VOICE[c.id]?.lines ?? []));
 
-    const roundT = text(this, W / 2, 26, `Round ${run.round}`, 24, '#a59fc0', { fontStyle: 'bold' }).setOrigin(0.5);
+    const roundT = text(this, W / 2, 26, isGauntlet(run) ? `Round ${run.round}/${GAUNTLET_ROUNDS}` : `Round ${run.round}`, 24, '#a59fc0', { fontStyle: 'bold' }).setOrigin(0.5);
     // Win streak going into this fight (Roger: fights won in a row this run).
     streakBadge(this, W / 2 + roundT.width / 2 + 12, 26, winStreak(run), { size: 18 });
     // Who the opponent is: another player's recorded board (async PvP) or a generated bot.
-    text(this, 30, 26, opponentTag(battle), 18, battle.enemySource === 'ghost' ? '#c4b5fd' : '#6b6585', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    text(this, 30, 26, opponentTag(battle), 18, battle.enemySource === 'boss' ? '#fde68a' : battle.enemySource === 'ghost' ? '#c4b5fd' : '#6b6585', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.clock = text(this, W - 30, 26, '0.0s', 22, '#a59fc0').setOrigin(1, 0.5);
     // Enemy on top, you below (same order as the skill rows under the arena).
     this.bars = [this.makeBars('You', 150, 0), this.makeBars(battle.enemyName, 64, 1)];
@@ -1444,18 +1445,25 @@ export class BattleScene extends Phaser.Scene {
     g.lineStyle(4, won ? C.good : C.bad, 1).strokeRoundedRect(-330, top, 660, BH, 24);
     box.add(g);
     box.add(text(this, 0, top + 56, won ? 'Victory' : 'Defeat', 52, won ? hex(C.good) : hex(C.bad), { fontStyle: 'bold' }).setOrigin(0.5));
-    const rec = text(this, 0, top + 112, `${won ? '+1 trophy' : '-1 life'}    🏆 ${run.wins}/10    ❤️ ${run.lives}`, 24, '#e7e2f7').setOrigin(0.5);
+    const lost = battle.boss ? BOSS_LOSS_LIVES : 1;
+    const rec = text(this, 0, top + 112, isGauntlet(run)
+      ? `${won ? (battle.boss ? '👑 Boss down' : '+1 win') : `-${lost} ${lost === 1 ? 'life' : 'lives'}`}    👑 ${run.bosses ?? 0}/${BOSS_ROUNDS.length}    ❤️ ${run.lives}`
+      : `${won ? '+1 trophy' : '-1 life'}    🏆 ${run.wins}/10    ❤️ ${run.lives}`, 24, '#e7e2f7').setOrigin(0.5);
     box.add(rec);
     // Streak after this fight; a loss ends it, so the badge only shows on a win.
     box.add(streakBadge(this, rec.width / 2 + 16, top + 112, winStreak(run), { size: 20 }));
     let y = top + 150;
     {
       const g0 = battle.ghost;
-      const line = g0
+      const line = battle.boss
+        ? won
+          ? run.reward ? `👑 You beat ${battle.enemyName}! Pick your reward in the shop: 1 of 3 Epics or 2 Satchels.` : runWon(run) ? `👑 You beat ${battle.enemyName} and cleared the Gauntlet!` : `👑 You beat ${battle.enemyName}!`
+          : `👑 ${battle.enemyName} was too strong: bosses cost ${BOSS_LOSS_LIVES} lives.`
+        : g0
         ? `👻 You fought ${battle.enemyName}'s recorded board from round ${run.history[run.history.length - 1].round} (they had 🏆${g0.wins} ❤️${g0.lives})` +
           (g0.dropped.length ? `\nNo longer in the game, left out: ${g0.dropped.join(', ')}` : '')
         : '🤖 No player board recorded for this round yet, so you fought a bot';
-      box.add(text(this, 0, y, line, 16, g0 ? '#c4b5fd' : '#a59fc0', { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0));
+      box.add(text(this, 0, y, line, 16, battle.boss ? '#fde68a' : g0 ? '#c4b5fd' : '#a59fc0', { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0));
       y += g0?.dropped.length ? 50 : 28;
     }
     const used = battle.playerBoard.items.filter((i) => isConsumable(i.defId)).map((i) => ITEM_BY_ID[i.defId].name);
@@ -1557,6 +1565,7 @@ export class BattleScene extends Phaser.Scene {
 
 /** Short label for the opponent's source, shown at the top of the fight. */
 function opponentTag(battle: BattleSetup): string {
+  if (battle.enemySource === 'boss') return '👑 Gauntlet boss';
   if (battle.enemySource !== 'ghost' || !battle.ghost) return '🤖 Bot opponent';
   return `👻 Player ghost · 🏆${battle.ghost.wins} ❤️${battle.ghost.lives}`;
 }
