@@ -15,6 +15,7 @@ import { C, H, RARITY_COLOR, RARITY_FILL, W, button, floatText, hex, text } from
 import { sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { champIcon } from '../ui/championView';
+import { DAMAGE_TEXT, damageBadge, damageShort } from '../ui/damageBadge';
 import { SECONDARY_TAP } from '../ui/singleTouch';
 import { setTarget, targetPlan, type TargetPlan } from '../game/target';
 
@@ -281,6 +282,8 @@ export class ShopScene extends Phaser.Scene {
       box.add(ring);
       box.add(champIcon(this, cx, cy, s.championId, d - 4).root);
       box.add(text(this, cx + d / 2 - 2, cy + d / 2 - 4, s.kind === 'ghost' ? '👻' : '🤖', 13).setOrigin(0.5));
+      // Mostly physical or magic damage (Roger, Dec 2): tiny badge on the portrait's top-right.
+      box.add(damageBadge(this, cx + d / 2 - 2, cy - d / 2 + 5, s.damage, 10));
     });
     box.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
     box.on('pointerup', () => { if (!this.dragging) showPoolInfo(this, slots, this.run.round); });
@@ -818,7 +821,10 @@ function showPoolInfo(scene: Phaser.Scene, slots: PoolSlot[], round: number) {
     root.add(text(scene, PX + 104, y + 10, `${c?.name ?? s.championId}`, 20, '#f3efe0', { fontStyle: 'bold' }));
     root.add(text(scene, PX + 104, y + 38,
       s.kind === 'ghost' ? `👻 ${s.name} · 🏆 ${s.wins} ❤️ ${s.lives}` : '🤖 Bot', 15, s.kind === 'ghost' ? '#c4b5fd' : '#8f89aa'));
-    root.add(text(scene, PX + PW - 40, y + (ROW - 8) / 2, c?.role ?? '', 14, '#6b6585').setOrigin(1, 0.5));
+    root.add(text(scene, PX + PW - 40, y + 20, c?.role ?? '', 14, '#6b6585').setOrigin(1, 0.5));
+    const dl = text(scene, PX + PW - 40, y + 46, damageShort(s.damage), 14, DAMAGE_TEXT[s.damage.kind]).setOrigin(1, 0.5);
+    root.add(dl);
+    root.add(damageBadge(scene, dl.x - dl.width - 12, y + 46, s.damage, 9));
   });
   root.add(text(scene, W / 2, PY + PH - 26, 'Tap anywhere to close', 15, '#6b6585').setOrigin(0.5));
 }

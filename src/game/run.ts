@@ -3,7 +3,8 @@ import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './bot';
-import { POOL_SIZE, ghosts, newRunId } from './ghosts';
+import { POOL_SIZE, ghosts, newRunId, type GhostRun } from './ghosts';
+import { damageProfile, type DamageProfile } from '../sim/damageProfile';
 
 export const WINS_TO_WIN = 10;
 export const START_LIVES = 5;
@@ -314,6 +315,8 @@ export interface PoolSlot {
   name?: string;
   wins?: number;
   lives?: number;
+  /** Whether this opponent's board mostly deals physical or magic damage (from a quick mirror sim). */
+  damage: DamageProfile;
 }
 
 /** Champion a bot in pool slot `slot` plays this round (fixed per run, round and slot). */
@@ -324,14 +327,31 @@ const botSlotChampion = (run: RunState, slot: number) => botChampion(hashSeed(ru
  * each with the champion it will play. The fight picks one slot at random from exactly this list.
  */
 export function opponentPool(run: RunState): PoolSlot[] {
-  const { ghosts: gs } = ghosts.matchup(run);
+  const m = ghosts.matchup(run);
   const key = String(run.round);
-  return Array.from({ length: POOL_SIZE }, (_, i): PoolSlot => {
-    const r = gs[i];
-    if (!r) return { kind: 'bot', championId: botSlotChampion(run, i) };
+  // The shop redraws on every move; bot boards and damage sims only change with the round or the ghost pool.
+  const cacheKey = [run.runId, run.round, run.history.length, run.wins, run.lives, ...m.ghosts.map((r) => r.runId)].join('|');
+  if (poolCache?.key === cacheKey) return poolCache.slots;
+  const slots = Array.from({ length: POOL_SIZE }, (_, i): PoolSlot => {
+    const o = slotOpponent(run, m, i);
+    const damage = damageProfile(o.championId, o.board, run.round);
+    const r = m.ghosts[i];
+    if (!r) return { kind: 'bot', championId: o.championId, damage };
     const s = r.rounds[key];
-    return { kind: 'ghost', championId: r.championId, name: ghosts.nameOf(r), wins: s.wins, lives: s.lives };
+    return { kind: 'ghost', championId: r.championId, name: ghosts.nameOf(r), wins: s.wins, lives: s.lives, damage };
   });
+  poolCache = { key: cacheKey, slots };
+  return slots;
+}
+let poolCache: { key: string; slots: PoolSlot[] } | null = null;
+
+/** The opponent a pool slot stands for: the ghost's recorded board, else the bot that slot would field. Shared by the shop preview and fight(). */
+function slotOpponent(run: RunState, m: { ghosts: GhostRun[] } | null, slot: number) {
+  const enemySeed = hashSeed(run.seed, 'enemy', run.round, run.history.length);
+  const g = m && slot < m.ghosts.length ? ghosts.opponent(run, m.ghosts[slot]) : null;
+  const championId = g ? g.championId : m && slot >= m.ghosts.length ? botSlotChampion(run, slot) : botChampion(enemySeed);
+  const bot = g ? null : botBoard(run.round, enemySeed, undefined, championId, botPersona(enemySeed));
+  return { g, championId, board: g ? g.board : bot!.board, name: g ? g.name : bot!.name };
 }
 
 export interface BattleSetup {
@@ -355,13 +375,11 @@ export interface BattleSetup {
 export function fight(run: RunState, useGhosts = true): BattleSetup {
   const merged: { defId: string }[] = [];
   const toStorage: string[] = [];
-  const enemySeed = hashSeed(run.seed, 'enemy', run.round, run.history.length);
   // Async PvP: fight another player's board from this round if one is recorded, else a bot.
   // The same pool the shop shows (opponentPool): one slot at random, ghost or bot.
   const m = useGhosts ? ghosts.matchup(run) : null;
-  const g = m && m.slot < m.ghosts.length ? ghosts.opponent(run, m.ghosts[m.slot]) : null;
-  const enemyChampion = g ? g.championId : m && m.slot >= m.ghosts.length ? botSlotChampion(run, m.slot) : botChampion(enemySeed);
-  const enemy = g ? { name: g.name, board: g.board } : botBoard(run.round, enemySeed, undefined, enemyChampion, botPersona(enemySeed));
+  const { g, championId: enemyChampion, board: enemyBoard, name: enemyName } = slotOpponent(run, m, m ? m.slot : 0);
+  const enemy = { name: enemyName, board: enemyBoard };
   const playerBoard: Board = structuredClone(run.board);
   const result = simulate(
     { name: 'You', championId: run.championId, round: run.round, board: playerBoard },
