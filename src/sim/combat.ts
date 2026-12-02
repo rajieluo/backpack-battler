@@ -4,6 +4,8 @@ import { Rng } from './rng';
 
 /** Max random turn (radians) when a ball bounces off a wall. */
 export const WALL_JITTER = 0.35;
+/** Spread (radians) of the heading a ball leaves with when a taunt ends: roughly away from the taunter. */
+export const TAUNT_RELEASE_SPREAD = 0.8;
 export const TICK = 0.05; // seconds
 /** Arena size in arena units. Champions bounce around inside it. */
 export const ARENA = { w: 600, h: 600 };
@@ -214,6 +216,8 @@ interface FighterRt extends FighterStats {
   stunUntil: number;
   /** Taunted until this time (Brakka's ultimate). */
   tauntUntil: number;
+  /** True while a taunt is pulling this ball in; cleared when the taunt ends and the ball is sent away. */
+  tauntPulled: boolean;
   /** Stun that landed during a taunt: it waits and applies when the taunt ends (taunt takes priority). */
   pendingStun: number;
   /** Ultimate Thorns (Brakka) and how much, until this time. */
@@ -379,6 +383,7 @@ function buildFighter(f: FighterInput): FighterRt {
     slowUntil: -1,
     stunUntil: -1,
     tauntUntil: -1,
+    tauntPulled: false,
     pendingStun: 0,
     ultThornsUntil: -1,
     ultThorns: 0,
@@ -614,6 +619,15 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         const d = Math.hypot(dx, dy) || 1;
         // Taunted: charge straight at the taunter.
         const taunted = !knocked && t < f.tauntUntil;
+        if (taunted) f.tauntPulled = true;
+        else if (f.tauntPulled) {
+          // Taunt over: turn the ball away from the taunter so it doesn't keep running into the
+          // spinning sword on its old heading (Roger, Dec 2).
+          f.tauntPulled = false;
+          const a = Math.atan2(-dy, -dx) + (rng.next() - 0.5) * TAUNT_RELEASE_SPREAD;
+          f.vx = Math.cos(a) * sp;
+          f.vy = Math.sin(a) * sp;
+        }
         const c = knocked ? 0 : taunted ? 1e6 : f.champ.body.chase * TICK * 4;
         let vx = f.vx + (dx / d) * sp * c, vy = f.vy + (dy / d) * sp * c;
         const v = Math.hypot(vx, vy) || 1;

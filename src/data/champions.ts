@@ -40,7 +40,7 @@ export const BRAKKA: ChampionDef = {
     },
   ],
   ult: {
-    kind: 'taunt', name: 'Ironclad Challenge', icon: '⛓️', charge: 75, chargePerAuto: 8,
+    kind: 'taunt', name: 'Ironclad Challenge', icon: '⛓️', charge: 85, chargePerAuto: 8,
     range: 220, taunt: 1.5, shieldMaxHp: 0.04, thorns: { base: 3, armor: 0.03, duration: 4 },
   },
   starter: ['iron_plate', 'wooden_sword'],
