@@ -14,7 +14,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
   - **Arcane Lance** (Q, 40 mana, 5 s cooldown): a projectile, 14 + 25% AP magic damage.
   - **Repulse** (W, 30 mana, 6 s cooldown, range 140): a blast, 5 + 15% AP magic damage, 0.25 s stun, knocks the enemy away.
   - **Starfall** (R, at 8 s): 5 homing stars over 2 s, each 3 + 8% AP magic damage.
-  - Starts with Sparkcaster Wand and Garnet Shard. Shops only offer neutral items and your own champion's items. Bots play a random champion.
+  - Starts with Primer Tome and Garnet Shard. Shops only offer neutral items and your own champion's items. Bots play a random champion.
   - `npx vite-node scripts/matchups.ts` prints Lyra vs Brakka win rates and fight lengths by round.
 - **Pebble, the Rising Mountain**, the growing juggernaut: starts as the smallest ball (radius 22) and grows all fight. 82 HP +5/round. Starts with Garnet Shard + Glimmering Mote in the standard 4x3 Backpack like everyone else (no recipe between them, so no instant War Hammer). Basic attack: a boulder on a chain orbits him at 120 reach past his body (1.1 turns/s at base attack speed, faster with attack speed) and hits once per pass for magic damage (AD); the boulder and reach grow with Growth. No reach ring. Growth cap: 4 stacks in round 1, +1.2 per round, up to 15.
   - **Growth** (passive): +1 stack per skill, +5 per ultimate, up to 15. Each stack: 7% bigger, +2% max HP (healed), +3.5% AD, 1.5% slower. Bigger Pebble is pushed back less.

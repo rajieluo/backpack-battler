@@ -90,7 +90,7 @@ export const LYRA: ChampionDef = {
     },
   ],
   ult: { kind: 'barrage', name: 'Starfall', icon: '🌠', charge: 90, chargePerAuto: 8, bolts: 5, interval: 0.5, speed: 700, damage: { base: 3, ap: 0.08 } },
-  starter: ['blasting_wand', 'garnet_shard'],
+  starter: ['primer_tome', 'garnet_shard'],
 };
 
 export const PEBBLE: ChampionDef = {
@@ -182,7 +182,7 @@ export const WREN: ChampionDef = {
     },
   ],
   ult: { kind: 'volley', name: 'Volley', icon: '🎯', charge: 90, chargePerAuto: 5, arrows: 6, interval: 0.15, speed: 950, damage: { base: 2, ad: 0.2 } },
-  starter: ['quill_dagger', 'wooden_sword'],
+  starter: ['quill_dagger', 'warded_bracer'],
 };
 
 export const KESH: ChampionDef = {
