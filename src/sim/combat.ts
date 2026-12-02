@@ -226,6 +226,7 @@ interface FighterRt extends FighterStats {
   echo: { base: number; ap: number } | null;
   burn: { pctMaxHp: number; duration: number } | null;
   magicPen: number;
+  armorPen: number;
   chillAura: number;
   spellShieldCd: number;
   spellShieldReadyAt: number;
@@ -390,6 +391,8 @@ function buildFighter(f: FighterInput): FighterRt {
     burn: items.map((i) => i.def.skillBurn).find((e) => e) ?? null,
     chillAura: Math.min(0.4, items.reduce((s, i) => s + (i.def.chillAura ?? 0), 0)),
     magicPen: Math.min(0.8, items.reduce((s, i) => s + (i.def.magicPen ?? 0), 0)),
+    // Unique (armor pen doesn't stack): highest applies.
+    armorPen: Math.max(0, ...items.map((i) => i.def.armorPen ?? 0)),
     spellShieldCd: Math.min(Infinity, ...items.map((i) => i.def.spellShield?.cooldown ?? Infinity)),
     spellShieldReadyAt: 0,
     burnUntil: -1,
@@ -790,8 +793,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       amount *= 1 + Math.min(GIANT_SLAYER_CAP, (attacker.giantSlayer * (f.maxHp - attacker.maxHp)) / 100);
     // Berserker's Heart: Berserk raises all damage the attacker deals.
     if (t <= attacker.berserkUntil) amount *= 1 + attacker.berserkAmp;
-    const pen = magic ? attacker.magicPen : 0;
-    const stat = Math.max(0, magic ? f.mr * (1 - pen) : f.armor);
+    const pen = magic ? attacker.magicPen : src === 'thorns' ? 0 : attacker.armorPen;
+    const stat = Math.max(0, (magic ? f.mr : f.armor) * (1 - pen));
     const landed = (amount * 100) / (100 + stat);
     const fromShield = Math.min(f.shield, landed);
     f.shield -= fromShield;
