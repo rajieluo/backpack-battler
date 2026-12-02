@@ -303,10 +303,10 @@ export const ITEM_ART: Record<string, string> = {
     path('M88 196 Q92 188 100 190', 'none', `stroke="${HI}" stroke-width="5" stroke-linecap="round"`),
 
   // ---- 2x4 bases (Roger's named items) ----
-  ga_sword: // G.A. Sword: comically huge
+  ga_sword: // H.A. Sword: comically huge
     poly([100, 6, 152, 60, 148, 284, 52, 284, 48, 60], steel) +
     poly([100, 14, 124, 60, 120, 278, 100, 278], HI, NS) + line('M100 60 V270', steelD, 6) +
-    `<text x="100" y="252" font-family="Georgia,serif" font-size="30" font-weight="900" text-anchor="middle" fill="${steelD}" stroke="none" transform="rotate(-90 100 252)" dx="0">G.A.</text>` +
+    `<text x="100" y="252" font-family="Georgia,serif" font-size="30" font-weight="900" text-anchor="middle" fill="${steelD}" stroke="none" transform="rotate(-90 100 252)" dx="0">H.A.</text>` +
     rect(12, 282, 176, 24, gold, 10) + rect(86, 306, 28, 66, '#5b3a29', 4) +
     line('M86 318 L114 328 M86 338 L114 348 M86 358 L114 368', '#3b2418', 4) + circ(100, 382, 14, gold),
 

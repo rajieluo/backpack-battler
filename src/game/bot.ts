@@ -198,7 +198,7 @@ function rollBotShop(rng: Rng, championId: string, round: number): string[] {
 
 /** Filler (off-plan) items must give at least this much fit per gold. */
 const FILLER_MIN = 0.12;
-/** Gold a bot holds back for goal parts (a G.A. Sword or Big Staff costs 7) until its last shop. */
+/** Gold a bot holds back for goal parts (a H.A. Sword or Big Staff costs 7) until its last shop. */
 const GOAL_RESERVE = 7;
 /** Rerolls a bot will pay for per round while hunting for goal parts. */
 const MAX_REROLLS = 2;

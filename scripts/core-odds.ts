@@ -1,9 +1,9 @@
-// Core component odds: `npx vite-node scripts/core-odds.ts` prints the chance that an item offer is a G.A. Sword or Big Staff, per round.
+// Core component odds: `npx vite-node scripts/core-odds.ts` prints the chance that an item offer is a H.A. Sword or Big Staff, per round.
 import { CHAMPION_LIST, ITEM_BY_ID } from '../src/data';
 import { newRun, rollShop } from '../src/game/run';
 const N = 20000;
 const ids = ['ga_sword', 'big_staff'];
-console.log('round | G.A. Sword | Big Staff | of Rare offers   (per item offer, averaged over champions)');
+console.log('round | H.A. Sword | Big Staff | of Rare offers   (per item offer, averaged over champions)');
 for (const round of [1, 3, 5, 6, 8, 10, 12]) {
   const c: Record<string, number> = { ga_sword: 0, big_staff: 0 };
   let n = 0, rare = 0;
