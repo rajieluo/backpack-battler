@@ -106,7 +106,7 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       both(path('M2 178 Q0 150 24 148 Q46 150 46 176 Q44 204 20 204Z', '#aba094') + line('M14 168 Q24 162 34 168', '#5a5048', 3.5)),
   },
 
-  // Wren Halloway, the Far-Sight (Marksman): green ranger hood with a red feather, auburn hair, bow and quiver.
+  // Wren Woodcrest, the Far-Sight (Marksman): green ranger hood with a red feather, auburn hair, bow and quiver.
   wren: {
     bg: ['#f4d67a', '#b0762a'],
     art:
