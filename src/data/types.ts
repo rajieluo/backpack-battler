@@ -184,7 +184,7 @@ export interface SkillDef {
   trap?: { radius: number; arm: number; max: number; look: 'mine' | 'tar' };
   /** The enemy moves this much slower for `duration` s (0.4 = 40%). */
   moveSlow?: { pct: number; duration: number };
-  /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%). */
+  /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */
   mineAmp?: number;
   rock?: {
     radius: number; duration: number; hits: number; impact: number; growthSize: number; max: number;

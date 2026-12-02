@@ -266,7 +266,7 @@ export const FIZZWICK: ChampionDef = {
     },
     {
       name: 'Tar Pot',
-      desc: 'Tar Pot (15 mana, 3s cooldown): drop a hidden tar puddle at your feet. The enemy stepping in moves 40% slower and attacks 20% slower for 2.5s, and its next mine hit deals 20% more.',
+      desc: 'Tar Pot (15 mana, 3s cooldown): drop a hidden tar puddle at your feet. The enemy stepping in moves 40% slower and attacks 20% slower for 2.5s, and its next mine hit deals 20% more (stacks per puddle).',
       cost: 15,
       cooldown: 3,
       range: 9999,

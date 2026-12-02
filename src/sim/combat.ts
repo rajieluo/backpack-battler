@@ -1063,7 +1063,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, sk.moveSlow.pct);
         foe.moveSlowUntil = t + sk.moveSlow.duration;
       }
-      if (sk.mineAmp) foe.mineAmp = Math.max(foe.mineAmp, sk.mineAmp);
+      // Tar stacks (Roger): each puddle the enemy steps in adds its bonus until a mine hit uses them all up.
+      if (sk.mineAmp) foe.mineAmp += sk.mineAmp;
       if (sk.slow) {
         foe.slowPct = Math.max(foe.slowPct, sk.slow.pct);
         foe.slowUntil = t + sk.slow.duration;
