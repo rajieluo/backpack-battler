@@ -95,7 +95,7 @@ describe('Wren Halloway (marksman)', () => {
   it('Tempest Bow fires a second arrow; crit chance is capped at 100%', () => {
     const r = simulate({ name: 'w', championId: 'wren', round: 5, board: only('tempest_bow') }, brakka(2), 7);
     expect(r.events.some((e) => e.kind === 'hit' && e.side === 0 && e.skill === 'Split Shot')).toBe(true);
-    expect(computeStats('wren', 5, only('agility_cloak', 'agility_cloak', 'specter_waltz', 'zephyr_charm', 'tempest_bow')).crit).toBe(1);
+    expect(computeStats('wren', 5, only('agility_cloak', 'agility_cloak', 'specter_waltz', 'zephyr_charm', 'tempest_bow', 'boundless_edge')).crit).toBe(1);
   });
 
   it("the shop never offers another champion's items", () => {
