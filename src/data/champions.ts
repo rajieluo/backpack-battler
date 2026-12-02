@@ -99,7 +99,7 @@ export const PEBBLE: ChampionDef = {
   title: 'the Rising Mountain',
   role: 'Juggernaut',
   baseHp: 82,
-  hpPerRound: 5,
+  hpPerRound: 7,
   baseAd: 5,
   attackSpeed: 1.1,
   body: { radius: 22, speed: 290, attackRange: 120, chase: 0 },
