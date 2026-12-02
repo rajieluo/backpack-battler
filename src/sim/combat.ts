@@ -47,6 +47,8 @@ export type BattleEvent =
   | { t: number; kind: 'taunt'; side: Side; duration: number }
   | { t: number; kind: 'slow'; side: Side; duration: number }
   | { t: number; kind: 'ult'; side: Side; amount: number }
+  /** Angel's Bargain: `side` fell and lies down for `duration` s before reviving (Roger, Dec 2). */
+  | { t: number; kind: 'down'; side: Side; uid: number; duration: number }
   | { t: number; kind: 'revive'; side: Side; uid: number; amount: number }
   | { t: number; kind: 'stasis'; side: Side; uid: number; duration: number }
   | { t: number; kind: 'veil'; side: Side; duration: number }
@@ -233,6 +235,10 @@ interface FighterRt extends FighterStats {
   burnAcc: { amount: number; blocked: number };
   execute: { threshold: number; bonus: number } | null;
   revive: ItemRt | null;
+  /** Angel's Bargain: down (can't act, untargetable, timers paused) until this time, then revives. -1 = not down. */
+  downUntil: number;
+  /** Velocity and knockback left when the champion fell, restored on revive (same direction and momentum). */
+  downVel: [number, number];
   stasis: ItemRt | null;
   stasisUntil: number;
   /** Untargetable (Kesh's Veil) until this time: the enemy holds its attacks and skills. */
@@ -395,6 +401,8 @@ function buildFighter(f: FighterInput): FighterRt {
     burnAcc: { amount: 0, blocked: 0 },
     execute: items.map((i) => i.def.executeMagic).filter((e) => e).sort((a, b) => b!.bonus - a!.bonus)[0] ?? null,
     revive: items.find((i) => i.def.revive) ?? null,
+    downUntil: -1,
+    downVel: [0, 0],
     stasis: items.find((i) => i.def.stasis) ?? null,
     stasisUntil: -1,
     veilUntil: -1,
@@ -604,6 +612,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     for (const side of [0, 1] as const) {
       const f = F[side];
       const foe = F[1 - side];
+      // Down (Angel's Bargain): the body lies still and the enemy passes through it.
+      if (isDown(f, t)) continue;
       const knocked = t <= f.knockUntil;
       // Stunned or snared (Trapper's Snarebow's trap): can't move.
       const frozen = !knocked && (t <= f.stunUntil || t <= f.rootUntil);
@@ -642,7 +652,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         [f.vx, f.vy] = [f.vx * c - f.vy * s, f.vx * s + f.vy * c];
       }
     }
-    for (const f of F) bounceOffRocks(f, t);
+    for (const f of F) if (!isDown(f, t)) bounceOffRocks(f, t);
+    if (F.some((f) => isDown(f, t))) return;
     const [A, B] = F;
     const dx = B.x - A.x, dy = B.y - A.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -776,6 +787,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   const takeDamage = (f: FighterRt, amount: number, t: number, magic = false, src: 'auto' | 'skill' | 'ult' | 'thorns' = 'auto') => {
     const me = totals[F.indexOf(f)];
     const them = totals[1 - F.indexOf(f)];
+    // Down (Angel's Bargain): nothing can hurt the fallen body.
+    if (isDown(f, t)) return { dealt: 0, hpLost: 0, blocked: amount };
     if (t <= f.stasisUntil) {
       me.invulnerable += amount;
       return { dealt: 0, hpLost: 0, blocked: amount };
@@ -839,11 +852,32 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
     if (f.revive && !f.revive.used && f.hp <= 0) {
       f.revive.used = true;
-      const before = Math.max(0, f.hp);
-      f.hp = Math.round(f.maxHp * f.revive.def.revive!.hpPct);
-      totals[side].healed.revive += f.hp - before;
-      events.push({ t, kind: 'revive', side, uid: f.revive.p.uid, amount: f.hp });
+      // Angel's Bargain (Roger, Dec 2): fall first, revive `delay` s later. While down the champion can't act or be
+      // hit, and its own clock stops (cooldowns, mana, regen, ult charge); the enemy keeps going.
+      const delay = f.revive.def.revive!.delay ?? 0;
+      f.hp = 0;
+      f.downUntil = t + delay;
+      f.downVel = [f.vx, f.vy];
+      f.stasisUntil = Math.max(f.stasisUntil, f.downUntil);
+      // Anything running on the champion's own clock is pushed back, so it resumes where it was.
+      f.knockUntil = f.knockUntil >= t ? f.knockUntil + delay : f.knockUntil;
+      f.nextUltBolt += delay;
+      f.spellShieldReadyAt += delay;
+      f.crushingAt += delay;
+      f.hpOnHitAt += delay;
+      events.push({ t, kind: 'down', side, uid: f.revive.p.uid, duration: delay });
+      if (delay <= 0) standUp(side, t);
     }
+  };
+  const isDown = (f: FighterRt, t: number) => f.downUntil >= 0 && t < f.downUntil - 1e-9;
+  /** Angel's Bargain: back up with the item's share of max HP, moving the way it was when it fell. */
+  const standUp = (side: Side, t: number) => {
+    const f = F[side];
+    f.downUntil = -1;
+    f.hp = Math.round(f.maxHp * f.revive!.def.revive!.hpPct);
+    [f.vx, f.vy] = f.downVel;
+    totals[side].healed.revive += f.hp;
+    events.push({ t, kind: 'revive', side, uid: f.revive!.p.uid, amount: f.hp });
   };
 
   const magicMult = (f: FighterRt, foe: FighterRt) => {
@@ -1094,6 +1128,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   let winner: Side | null = null;
   while (t < MAX_TIME - 1e-9 && winner === null) {
     t = round1(t + TICK);
+    for (const side of [0, 1] as Side[]) if (F[side].downUntil >= 0 && !isDown(F[side], t)) standUp(side, t);
     for (const k of rocks.filter((r) => t >= r.until - 1e-9)) removeRock(k, t, false);
     physics(t);
     if (traps.length) checkTraps(t);
@@ -1103,6 +1138,11 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     for (const side of [0, 1] as Side[]) {
       const f = F[side];
       const foeSide = (1 - side) as Side;
+      // Down (Angel's Bargain): nothing on this side advances (cooldowns, mana, regen, ult); only Berserk can run out.
+      if (isDown(f, t)) {
+        if (f.berserkUntil >= 0 && t >= f.berserkUntil - 1e-9) endBerserk(side, t);
+        continue;
+      }
       // Taunt takes priority over stuns: stuns that land during it wait and apply in full once it ends.
       const taunted = t < f.tauntUntil - 1e-9;
       if (!taunted && f.pendingStun > 0) {
@@ -1116,7 +1156,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.skillCd[1] = Math.max(0, f.skillCd[1] - TICK);
 
       // An untargetable enemy (Veil) can't be attacked or targeted by skills; the swing and skills wait.
-      const canTarget = t > F[foeSide].veilUntil;
+      const canTarget = t > F[foeSide].veilUntil && !isDown(F[foeSide], t);
       if (!stunned) {
         // Basic attacks
         let as = 1 + f.as * (f.champ.asRatio ?? 1) + f.rampStacks * (f.rampAs?.perAttack ?? 0);
@@ -1197,7 +1237,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const ult = f.champ.ult;
       // Fills from mana spent on skills; fires every time it is full.
       // Ironclad Challenge (Brakka) waits, fully charged, until the enemy is within its range (Roger).
-      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && (ult.kind !== 'taunt' || g <= ult.range);
+      // It also waits while the enemy is down (Angel's Bargain), rather than firing into the fallen body.
+      const ultReady = f.hp > 0 && !isDown(F[foeSide], t) && f.ultCharge >= ult.charge - 1e-9 && (ult.kind !== 'taunt' || g <= ult.range);
       if (ultReady) {
         f.ultCharge -= ult.charge;
         f.ultUsed = true;
@@ -1329,6 +1370,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       fatigueDmg += 2;
       nextFatigue += 1;
       for (const sd of [0, 1] as Side[]) {
+        if (isDown(F[sd], t)) continue;
         if (t > F[sd].stasisUntil) {
           F[sd].hp -= fatigueDmg;
           totals[sd].taken.fatigue += fatigueDmg;
@@ -1340,8 +1382,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
 
     snap(t);
-    const dead0 = F[0].hp <= 0;
-    const dead1 = F[1].hp <= 0;
+    const dead0 = F[0].hp <= 0 && !isDown(F[0], t);
+    const dead1 = F[1].hp <= 0 && !isDown(F[1], t);
     if (dead0 && dead1) winner = F[0].hp > F[1].hp ? 0 : 1;
     else if (dead0) winner = 1;
     else if (dead1) winner = 0;

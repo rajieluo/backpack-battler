@@ -58,6 +58,9 @@ export class BattleScene extends Phaser.Scene {
   /** Ball parts per side, redrawn when the body radius changes (Pebble's Growth). */
   private ballParts: { aura: Phaser.GameObjects.Graphics; body: Phaser.GameObjects.Graphics; icon: ChampIcon; r: number }[] = [];
   private ultCount: [number, number] = [0, 0];
+  /** Angel's Bargain: when each fallen champion lies down (fight time) and when it revives. */
+  private downs: { side: Side; t0: number; t1: number }[] = [];
+  private angelG!: Phaser.GameObjects.Graphics;
   /** Taunt (Brakka's ultimate): when each side's taunt on the enemy ends, and the chain drawn between them. */
   private tauntEnd: [number, number] = [-1, -1];
   private chain?: Phaser.GameObjects.Graphics;
@@ -122,10 +125,13 @@ export class BattleScene extends Phaser.Scene {
     this.wpnG = this.add.graphics().setDepth(9);
     this.balls = [0, 1].map((s) => this.makeBall(s as Side));
     this.projG = this.add.graphics().setDepth(15);
+    this.angelG = this.add.graphics().setDepth(13);
+    this.downs = battle.result.events.flatMap((e) => (e.kind === 'down' ? [{ side: e.side, t0: e.t, t1: e.t + e.duration }] : []));
     // Keep the reach circles inside the arena.
     const clip = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(AX, AY, ARENA.w * AS, ARENA.h * AS);
     const mask = clip.createGeometryMask();
     this.balls.forEach((b) => b.setMask(mask));
+    this.angelG.setMask(mask);
     this.rangeG.setMask(mask);
     this.tiles = [this.makeTiles('You', 930, 0), this.makeTiles(battle.enemyName, 1032, 1)];
 
@@ -307,6 +313,7 @@ export class BattleScene extends Phaser.Scene {
       const sel = this.rangeSel;
       if (sel?.side === side) t.g.lineStyle(4, 0xffffff, 1).strokeRoundedRect(tileX(sel.slot) - 4, t.y - 4, TILE_W + 8, 68, 12);
     }
+    this.drawAngels();
     this.drawRange(pos);
     this.drawChain(pos);
     this.drawWeapons(pos, wpn);
@@ -314,6 +321,60 @@ export class BattleScene extends Phaser.Scene {
     this.drawProjectiles();
     this.drawRocks();
     this.drawTraps();
+  }
+
+  /**
+   * Angel's Bargain: while a champion is down, its ball greys out, a beam of light falls on it and an angel glides
+   * down to it; a gold ring fills to show the revive coming. Drawn from fight time, so it follows the speed setting.
+   */
+  private drawAngels() {
+    const g = this.angelG;
+    g.clear();
+    for (const side of [0, 1] as Side[]) {
+      const d = this.downs.find((x) => x.side === side && this.elapsed >= x.t0 - 1e-6 && this.elapsed < x.t1);
+      this.balls[side].setAlpha(d ? 0.4 : 1);
+      if (!d) continue;
+      const k = (this.elapsed - d.t0) / (d.t1 - d.t0);
+      const { x, y } = this.ballPos(side);
+      const r = this.rad(side) * AS;
+      const fadeIn = Math.min(1, k / 0.25);
+      // Light beam from the top of the arena onto the body.
+      g.fillStyle(0xfff3c4, 0.16 * fadeIn).fillPoints([
+        new Phaser.Math.Vector2(x - 26, AY), new Phaser.Math.Vector2(x + 26, AY),
+        new Phaser.Math.Vector2(x + r + 14, y), new Phaser.Math.Vector2(x - r - 14, y),
+      ], true);
+      g.fillStyle(0xfde68a, 0.18 * fadeIn).fillCircle(x, y, r + 10);
+      // Revive countdown: a gold ring that fills clockwise.
+      g.lineStyle(5, 0x3b2f12, 0.7).strokeCircle(x, y, r + 9);
+      g.lineStyle(5, 0xfde047, 1).beginPath().arc(x, y, r + 9, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * k).strokePath();
+      // The angel glides down from above and settles just over the ball.
+      const ease = 1 - Math.pow(1 - Math.min(1, k / 0.8), 3);
+      // Kept inside the arena: near the top wall it settles lower, over the ball.
+      const ay = Math.max(AY + 46, y - r - 46) - (1 - ease) * 150;
+      this.drawAngel(g, x, ay, fadeIn, this.elapsed);
+    }
+  }
+
+  /** A small winged figure with a halo, wings flapping with fight time `t`. */
+  private drawAngel(g: Phaser.GameObjects.Graphics, x: number, y: number, a: number, t: number) {
+    const S = 1.25;
+    const flap = Math.sin(t * 14) * 0.3;
+    const V = (px: number, py: number) => new Phaser.Math.Vector2(x + px * S, y + py * S);
+    g.fillStyle(0xfef9c3, 0.22 * a).fillCircle(x, y, 44 * S);
+    // Wings: a fan of feathers each side, tips lifting and dropping with the flap.
+    const wing = [[6, -4], [26, -26 - 14 * flap], [44, -30 - 18 * flap], [50, -16 - 10 * flap], [44, -8], [48, 2], [38, 6], [40, 14], [26, 12], [8, 8]];
+    for (const m of [1, -1]) {
+      g.fillStyle(0xffffff, 0.95 * a).fillPoints(wing.map(([px, py]) => V(px * m, py)), true);
+      g.lineStyle(2, 0xd6c7a1, a).strokePoints(wing.map(([px, py]) => V(px * m, py)), true);
+      g.lineStyle(1.5, 0xe7dcc0, a);
+      for (const [px, py] of [[44, -8], [38, 6], [26, 12]]) g.lineBetween(x + 10 * m * S, y, x + px * m * S, y + py * S);
+    }
+    // Robe and head.
+    g.fillStyle(0xfffbeb, a).fillPoints([V(0, -8), V(13, 28), V(-13, 28)], true);
+    g.lineStyle(2, 0xd6c7a1, a).strokePoints([V(0, -8), V(13, 28), V(-13, 28)], true);
+    g.fillStyle(0xfde2c4, a).fillCircle(x, y - 15 * S, 7.5 * S);
+    // Halo.
+    g.lineStyle(3.5, 0xfacc15, a).strokeEllipse(x, y - 27 * S, 22 * S, 7 * S);
   }
 
   /** Trapper's Snarebow snare traps: a toothed ring in the owner's colour. */
@@ -1083,10 +1144,22 @@ export class BattleScene extends Phaser.Scene {
         }
         break;
       }
+      case 'down': {
+        // Angel's Bargain: the champion falls; drawAngels shows the angel until the revive.
+        sfx.play('death', 0.7);
+        const p = this.ballPos(e.side);
+        this.cameras.main.shake(120, 0.004);
+        floatText(this, p.x, p.y + 60, 'FALLEN…', '#e5e7eb', 24);
+        break;
+      }
       case 'revive': {
         sfx.play('revive');
         const p = this.ballPos(e.side);
-        this.wave(e.side, 120, 0xfde68a, true);
+        this.balls[e.side].setAlpha(1);
+        this.wave(e.side, 140, 0xfde68a, true);
+        this.burst(p.x, p.y, 0xfde68a, 14);
+        this.burst(p.x, p.y, 0xffffff, 8);
+        this.cameras.main.flash(160, 255, 244, 200);
         floatText(this, p.x, p.y - 80, `REVIVED! ${e.amount} HP`, '#fde68a', 30);
         break;
       }
