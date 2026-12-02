@@ -28,7 +28,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'troll_hide', name: 'Troll Hide', rarity: 'Rare', w: 2, h: 2, tags: ['Armor'], icon: '🧌',
     desc: '+2.5 HP regen per second. +30 max HP.', stats: { regen: 2.5, hp: 30 } },
   { kind: 'item', id: 'war_hammer', name: 'War Hammer', rarity: 'Rare', w: 2, h: 3, tags: ['Weapon'], icon: '🔨',
-    desc: '+8 attack damage. +28 max HP. Your basic attacks stun for 0.2s, at most once per second. Unique: the stun doesn\'t stack.', stats: { ad: 8, hp: 28 }, crushingBlow: { maxHpPct: 0, stun: 0.2, cooldown: 1 } },
+    desc: '+8 attack damage. +28 max HP. Melee only: your basic attacks stun for 0.2s, at most once per second. Unique: the stun doesn\'t stack.', stats: { ad: 8, hp: 28 }, crushingBlow: { maxHpPct: 0, stun: 0.2, cooldown: 1 } },
   { kind: 'item', id: 'bramble_mail', name: 'Thornweave Mail', rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🥀',
     desc: '+67 armor. Thorns 4: whenever the enemy hits you (basic attacks, skills and ultimates), it takes 4 physical damage.', stats: { armor: 67, thorns: 4 } },
   { kind: 'item', id: 'giants_belt', name: "Titan's Girdle", rarity: 'Epic', w: 1, h: 3, tags: ['Armor'], icon: '🎗️',
@@ -123,7 +123,7 @@ export const ITEMS: ItemDef[] = [
     desc: '+85 magic resist. +20 armor. +16 haste. +25 max HP.', stats: { mr: 85, armor: 20, haste: 16, hp: 25 } },
   // Bruiser (League's Giant's Belt + hammer → Titanic Hydra / Sterak's): HP + AD, hits harder the bigger you are
   { kind: 'item', id: 'colossus_maul', name: 'Colossus Maul', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Armor'], icon: '🪓',
-    desc: "+10 attack damage. +95 max HP. Crushing Blow: at most once every 2s, a basic attack deals 2% of your max HP as bonus physical damage and stuns for 0.2s. Unique: Crushing Blow doesn't stack.", stats: { ad: 10, hp: 95 }, crushingBlow: { maxHpPct: 0.02, stun: 0.2, cooldown: 2 } },
+    desc: "+10 attack damage. +95 max HP. Crushing Blow: at most once every 2s, a basic attack deals 2% of your max HP as bonus physical damage and (melee only) stuns for 0.2s. Unique: Crushing Blow doesn't stack.", stats: { ad: 10, hp: 95 }, crushingBlow: { maxHpPct: 0.02, stun: 0.2, cooldown: 2 } },
   // Pebble's items: HP that feeds Growth
   { kind: 'item', id: 'mountainheart', name: 'Mountainheart', rarity: 'Epic', w: 2, h: 3, tags: ['Gem', 'Armor'], icon: '🏔️',
     desc: "+100 max HP. +2.5 HP regen per second. Pebble: start each battle with 2 Growth stacks, and each Growth stack gives 50% more max HP. Other champions: +50 more max HP instead. Unique: the Growth effects don't stack with another Mountainheart.", stats: { hp: 100, regen: 2.5 }, startGrowth: 2, growthHp: 0.5, noGrowthHp: 50 },
