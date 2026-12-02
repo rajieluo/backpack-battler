@@ -10,6 +10,8 @@ import { champIcon } from '../ui/championView';
 import { buildSummary, showBuildInfo } from '../ui/buildInfo';
 import { getPlayerName, shouldAskName } from '../game/playerName';
 import { askPlayerName } from '../ui/nameDialog';
+import { avgWins, champStats, loadStats, type PlayerStats } from '../game/playerStats';
+import { streakColors } from '../game/runHistory';
 
 const PICK_KEY = 'backpack-battler:champion';
 /** Test runs (Roger): `?legendary` in the URL starts new runs with the champion's Legendary in storage (never recorded as a ghost). */
@@ -22,6 +24,7 @@ export class MenuScene extends Phaser.Scene {
   /** Run buttons sit just under the champion panel, whose height depends on the champion. */
   private runButtons: Phaser.GameObjects.Container[] = [];
   private panelBottom = 950;
+  private stats!: PlayerStats;
 
   constructor() {
     super('menu');
@@ -33,23 +36,27 @@ export class MenuScene extends Phaser.Scene {
       const saved = localStorage.getItem(PICK_KEY);
       if (saved && CHAMPION_LIST.some((c) => c.id === saved)) this.picked = saved;
     } catch { /* storage blocked: keep the default */ }
-    text(this, W / 2, 120, '🎒', 90).setOrigin(0.5);
+    this.stats = loadStats();
+    this.streakChip();
     volumeSlider(this, W - 250, 44, 180);
     this.nameChip();
     // Past runs on this device (same screen as the end of a run, opened on the list).
     button(this, W - 100, 120, 170, 54, '📜 Past runs', () => this.scene.start('end', { browse: true }), { size: 20 });
-    text(this, W / 2, 222, 'Backpack Battler', 56, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
+    text(this, W / 2, 222, '🎒 Backpack Battler', 56, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
     text(this, W / 2, 278, 'Win 10 battles before you lose 5 lives · pick your champion', 22, '#a59fc0').setOrigin(0.5);
 
     // Champion cards side by side.
-    const n = CHAMPION_LIST.length, gap = 16, cw = (W - 80 - gap * (n - 1)) / n, cy = 320, ch = 120;
+    const n = CHAMPION_LIST.length, gap = 16, cw = (W - 80 - gap * (n - 1)) / n, cy = 318, ch = 130;
     this.cards = CHAMPION_LIST.map((c, i) => {
       const x = 40 + i * (cw + gap);
       const g = this.add.graphics();
       // Icon on top, short name and role below, so four or more cards still fit across.
-      champIcon(this, x + cw / 2, cy + 34, c.id, 58);
-      text(this, x + cw / 2, cy + 76, c.name.split(' ')[0], 20, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
-      text(this, x + cw / 2, cy + 102, c.role, 15, hex(C.accent)).setOrigin(0.5);
+      champIcon(this, x + cw / 2, cy + 32, c.id, 52);
+      text(this, x + cw / 2, cy + 69, c.name.split(' ')[0], 20, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
+      text(this, x + cw / 2, cy + 92, c.role, 15, hex(C.accent)).setOrigin(0.5);
+      // Your fight record with this champion (wins–losses), or "No runs" yet.
+      const cs = champStats(this.stats, c.id);
+      text(this, x + cw / 2, cy + 115, cs.runs ? `${cs.fightWins}–${cs.fightLosses}` : 'No runs', 15, cs.runs ? '#c7f9d4' : '#7c7598', { fontStyle: cs.runs ? 'bold' : 'normal' }).setOrigin(0.5);
       this.add.zone(x, cy, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.play('click'); this.pick(c.id); });
       g.setData('rect', [x, cy, cw, ch]);
       return g;
@@ -105,6 +112,33 @@ export class MenuScene extends Phaser.Scene {
     if (shouldAskName()) void edit(true);
   }
 
+  /** One line of your lifetime stats with a champion, for the champion panel. */
+  private statsText(id: string, short: string): string {
+    const cs = champStats(this.stats, id);
+    if (!cs.runs) return `📊 No finished runs with ${short} yet`;
+    const fights = cs.fightWins + cs.fightLosses;
+    const pct = fights ? Math.round((cs.fightWins / fights) * 100) : 0;
+    const runs = `${cs.runs} ${cs.runs === 1 ? 'run' : 'runs'}`;
+    // 10-win runs if you have any, otherwise your best run so far (Roger, Dec 2).
+    const top = cs.perfectRuns ? `🏆 ${cs.perfectRuns}× 10-win ${cs.perfectRuns === 1 ? 'run' : 'runs'}` : `best run ${cs.bestRun} ${cs.bestRun === 1 ? 'win' : 'wins'}`;
+    return `📊 ${cs.fightWins}–${cs.fightLosses} fights (${pct}%) · ${runs} · avg ${avgWins(cs).toFixed(1)} wins/run · ${top}`;
+  }
+
+  /**
+   * Overall streak (Roger, Dec 2): 10-win runs in a row with any champion, top centre of the home screen.
+   * Not the in-run 🔥 fight streak, which lives on the shop and battle screens.
+   */
+  private streakChip() {
+    const { streak, bestStreak } = this.stats;
+    const w = 300, h = 58, x = W / 2 - w / 2, y = 120 - h / 2;
+    const [fill, line] = streak > 0 ? streakColors(streak) : [C.panel, C.panelLine];
+    const g = this.add.graphics();
+    g.fillStyle(fill, 1).fillRoundedRect(x, y, w, h, 16);
+    g.lineStyle(2, line, 1).strokeRoundedRect(x, y, w, h, 16);
+    text(this, W / 2, 120 - 11, `🏆 10-win streak: ${streak}`, 20, streak > 0 ? '#ffffff' : '#e7e2f7', { fontStyle: 'bold' }).setOrigin(0.5);
+    text(this, W / 2, 120 + 14, bestStreak > 0 ? `best ${bestStreak} in a row` : 'win 10 fights in a run to start one', 14, streak > 0 ? '#fff7ed' : '#a59fc0').setOrigin(0.5);
+  }
+
   private pick(id: string) {
     this.picked = id;
     try { localStorage.setItem(PICK_KEY, id); } catch { /* ignore */ }
@@ -129,7 +163,9 @@ export class MenuScene extends Phaser.Scene {
     const reach = c.auto?.orbit ? (c.auto.orbit.look === 'boulder' ? 'swinging boulder' : 'spinning sword') : c.body.attackRange >= 200 ? 'long range' : 'melee range';
     const sub = text(this, 70, 526, `${c.role} · ${c.baseHp} HP · ${reach} · starts with ${starter}`, 18, hex(C.accent), { wordWrap: { width: W - 140 } });
     root.add(sub);
-    const kit = text(this, 70, 526 + sub.height + 16,
+    const statsLine = text(this, 70, 526 + sub.height + 10, this.statsText(c.id, c.name.split(' ')[0]), 17, '#c7f9d4', { wordWrap: { width: W - 140 } });
+    root.add(statsLine);
+    const kit = text(this, 70, statsLine.y + statsLine.height + 14,
       `Passive: ${c.passive}\n\nQ · ${c.skills[0].desc}\n\nW · ${c.skills[1].desc}\n\nR · ${c.ultimate}`,
       15, '#e7e2f7', { wordWrap: { width: W - 140 }, lineSpacing: 1 });
     root.add(kit);
