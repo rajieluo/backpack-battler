@@ -3,11 +3,12 @@ import { simulate } from '../src/sim/combat';
 import { botBoard } from '../src/game/bot';
 import { BRAKKA } from '../src/data';
 const N = +(process.env.N ?? 300);
-// Tuning knobs: CH (charge), TA (taunt s), SH (shield % max HP), TB/TR/TD (thorns base / armor ratio / duration).
+// Tuning knobs: CH (charge), CPA (charge per auto), TA (taunt s), SH (shield % max HP), TB/TR/TD (thorns base / armor ratio / duration).
 const U = BRAKKA.ult;
 if (U.kind === 'taunt') {
   const e = process.env;
   if (e.CH) U.charge = +e.CH;
+  if (e.CPA) U.chargePerAuto = +e.CPA;
   if (e.TA) U.taunt = +e.TA;
   if (e.SH) U.shieldMaxHp = +e.SH;
   if (e.TB) U.thorns.base = +e.TB;
