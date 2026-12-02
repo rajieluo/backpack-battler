@@ -24,16 +24,16 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
   - Items: **Seedstone** (Common 1x1, +20 HP, start with 1 Growth) builds with **Ogre's Sash** into **Mountainheart** (Epic 2x3, +75 HP, start with 2 Growth, each stack gives 50% more HP).
 - **HP items** for everyone (League's Ruby Crystal → Giant's Belt line): **Garnet Shard** (Common 1x1, +25 HP) and **Ogre's Sash** (Rare 1x3, +70 HP).
   - `npx vite-node scripts/pebble.ts` prints Pebble's win rates, fight lengths and end-of-fight Growth by round.
-- **35 items**: 7 neutral, Brakka's 8, a League-style tree (**G.A. Sword** and **Unnecessarily Big Staff** 2x4 bases, 6 components, 7 finished 2x4 items) and 5 magic resist items. Plus the **Pouch** and **Satchel** bags.
+- **35 items**: 7 neutral, Brakka's 8, a League-style tree (**H.A. Sword** and **Unnecessarily Big Staff** 2x4 bases, 6 components, 7 finished 2x4 items) and 5 magic resist items. Plus the **Pouch** and **Satchel** bags.
 - **Armor and magic resist work like League**: physical damage (basic attacks, Shield Bash) is multiplied by 100 / (100 + armor), magic damage (Seismic Slam) by 100 / (100 + magic resist). Every fighter starts with 10 of each. Shield is a separate flat pool that soaks damage after the reduction.
 - **11 recipes** merge when the pair is adjacent at the start of a fight:
 
 | Base | + Component | = Finished item (2x4) | League inspiration |
 | --- | --- | --- | --- |
-| G.A. Sword | Nimble Cloak | Boundless Edge (skills and ultimate can crit) | Infinity Edge |
-| G.A. Sword | Leech Fang | Crimson Drinker (lifesteal, overheal shield) | Bloodthirster |
-| G.A. Sword | Iron Plate | Angel's Bargain (revive once) | Guardian Angel |
-| G.A. Sword | Hunter's Recurve | Leviathan Slayer (every 3rd hit deals bonus damage) | Kraken Slayer |
+| H.A. Sword | Nimble Cloak | Boundless Edge (skills and ultimate can crit) | Infinity Edge |
+| H.A. Sword | Leech Fang | Crimson Drinker (lifesteal, overheal shield) | Bloodthirster |
+| H.A. Sword | Iron Plate | Angel's Bargain (revive once) | Guardian Angel |
+| H.A. Sword | Hunter's Recurve | Leviathan Slayer (every 3rd hit deals bonus damage) | Kraken Slayer |
 | Unnecessarily Big Staff | Sparkcaster Wand | Wizard's Overhat (+35% magic damage) | Rabadon's Deathcap |
 | Unnecessarily Big Staff | Warded Bracer | Stillstone Hourglass (invulnerable at low HP) | Zhonya's Hourglass |
 | Unnecessarily Big Staff | Dark Shard | Gloomfire Staff (+60% magic damage below 50% HP) | Shadowflame |

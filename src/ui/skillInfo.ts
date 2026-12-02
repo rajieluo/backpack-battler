@@ -22,7 +22,7 @@ type ScaleKey = keyof typeof STAT_LABEL;
 const critNote = (st: FighterStats) =>
   st.skillCrit
     ? `Crits: yes, with this build (${Math.round(st.crit * 100)}% chance, ${st.skillCritMult}x damage).`
-    : `Crits: skills and ultimates only crit with Boundless Orb (Big Staff + Zephyr Blade), Boundless Edge (G.A. Sword + Zephyr Blade) or Frostwaltz Fan (Zephyr Blade + Rimeguard Buckler).`;
+    : `Crits: skills and ultimates only crit with Boundless Orb (Big Staff + Zephyr Blade), Boundless Edge (H.A. Sword + Zephyr Blade) or Frostwaltz Fan (Zephyr Blade + Rimeguard Buckler).`;
 
 /** Short "what does it scale with" label for a skill button, e.g. "AD · Armor". Slot 2 is the ultimate. */
 export function scalingTag(champ: ChampionDef, slot: number): string {
