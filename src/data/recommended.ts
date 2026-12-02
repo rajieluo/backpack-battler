@@ -78,7 +78,7 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
       { stat: 'haste', why: 'Blast Mine has a short cooldown, so haste means more mines on the field for Big Boom.' },
       { stat: 'hp', why: 'He is small and squishy. Extra HP keeps him alive while the enemy walks into his mines.' },
     ],
-    item: 'echoing_lantern',
-    why: 'AP, haste and mana regen, and every mine that goes off fires a bonus echo bolt.',
+    item: 'hollowvoid_rod',
+    why: 'His core item: AP, mana regen for more mines, and 45% magic pen so every mine and Big Boom hits through magic resist.',
   },
 };
