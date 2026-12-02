@@ -72,4 +72,13 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
     item: 'boundless_orb',
     why: 'His core item: AP and crit chance, and his skills and Veil Flurry can crit.',
   },
+  fizzwick: {
+    stats: [
+      { stat: 'ap', why: 'Blast Mine, Big Boom and his blowdarts scale with AP.' },
+      { stat: 'haste', why: 'Blast Mine has a short cooldown, so haste means more mines on the field for Big Boom.' },
+      { stat: 'hp', why: 'He is small and squishy. Extra HP keeps him alive while the enemy walks into his mines.' },
+    ],
+    item: 'echoing_lantern',
+    why: 'AP, haste and mana regen, and every mine that goes off fires a bonus echo bolt.',
+  },
 };

@@ -71,6 +71,10 @@ export type BattleEvent =
   | { t: number; kind: 'berserk'; side: Side; amp: number; duration: number }
   /** Nightfall Kris: `side`'s ultimate reset skill `slot`. */
   | { t: number; kind: 'reset'; side: Side; slot: 0 | 1 }
+  /** Fizzwick: `side` dropped trap `id` (a Blast Mine or a Tar Pot puddle) at x, y, radius r. */
+  | { t: number; kind: 'mine'; side: Side; id: number; x: number; y: number; r: number; look: 'mine' | 'tar' }
+  /** `side`'s trap `id` is gone: the enemy set it off (`boom`), the ultimate blew it (`big`), or a newer one popped it (`pop`). */
+  | { t: number; kind: 'mineGone'; side: Side; id: number; x: number; y: number; look: 'mine' | 'tar'; how: 'boom' | 'big' | 'pop' }
   | { t: number; kind: 'fatigue'; amount: number };
 
 export interface Snapshot {
@@ -94,6 +98,8 @@ export interface Snapshot {
   rocks?: [number, number, number, Side, number][];
   /** Snare traps (Trapper's Snarebow): x, y, radius, owner. */
   traps?: [number, number, number, Side][];
+  /** Fizzwick's traps: x, y, radius, owner, armed (1) or not yet (0), look (0 mine, 1 tar). */
+  mines?: [number, number, number, Side, 0 | 1, 0 | 1][];
   /** Spinning Galaxy stars (Starcaller's Galaxy): x, y, owner. */
   stars?: [number, number, Side][];
   /** Orbiting weapon angle per side in radians, ever increasing (null for champions without one). */
@@ -277,6 +283,12 @@ interface FighterRt extends FighterStats {
   ultResetSkill: 0 | 1 | null;
   /** Nightfall Kris: the next cast of this skill slot costs no mana. */
   freeSkill: 0 | 1 | null;
+  /** Tar Pot on this fighter: moves this much slower until moveSlowUntil, and its next mine hit takes mineAmp more damage. */
+  moveSlowPct: number;
+  moveSlowUntil: number;
+  mineAmp: number;
+  /** Sapper's Powderkeg (Fizzwick legendary). */
+  mineBuff: { extraMax: number; armNow: boolean; stun: number } | null;
 }
 
 /** Champion stats for a board, before the fight starts. Also used by the shop to show totals. */
@@ -437,6 +449,10 @@ function buildFighter(f: FighterInput): FighterRt {
     snareQ: false,
     ultResetSkill: items.find((i) => i.def.ultResetSkill !== undefined)?.def.ultResetSkill ?? null,
     freeSkill: null,
+    moveSlowPct: 0,
+    moveSlowUntil: -1,
+    mineAmp: 0,
+    mineBuff: items.map((i) => i.def.mineBuff).filter((b) => !!b).sort((a, b) => b!.extraMax - a!.extraMax)[0] ?? null,
   };
 }
 
@@ -523,6 +539,43 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       traps = traps.filter((q) => q !== k);
       events.push({ t, kind: 'trapGone', side: k.side, id: k.id, sprung: true });
       events.push({ t, kind: 'snare', side: k.side, duration: root });
+    }
+  };
+
+  /** Fizzwick's traps (Blast Mine, Tar Pot): hidden until the enemy touches an armed one, then the skill lands. */
+  interface Mine { id: number; side: Side; x: number; y: number; r: number; armAt: number; look: 'mine' | 'tar'; land: (t: number, mult?: number, src?: 'skill' | 'ult', name?: string) => void }
+  let mines: Mine[] = [];
+  let mineIds = 0;
+  const removeMine = (m: Mine, t: number, how: 'boom' | 'big' | 'pop') => {
+    mines = mines.filter((q) => q !== m);
+    events.push({ t, kind: 'mineGone', side: m.side, id: m.id, x: Math.round(m.x), y: Math.round(m.y), look: m.look, how });
+  };
+  const placeMine = (side: Side, sk: SkillDef, t: number, x: number, y: number, armed: boolean, land: Mine['land']) => {
+    const tr = sk.trap!;
+    const f = F[side];
+    const max = tr.max + (tr.look === 'mine' ? f.mineBuff?.extraMax ?? 0 : 0);
+    const mine = mines.filter((m) => m.side === side && m.look === tr.look);
+    // Volatile: a new trap pops the oldest of its kind once the limit is reached.
+    for (let n = mine.length; n >= max; n--) removeMine(mine[mine.length - n], t, 'pop');
+    const m: Mine = {
+      id: mineIds++, side, look: tr.look, r: tr.radius, land,
+      x: Math.min(ARENA.w - tr.radius, Math.max(tr.radius, x)), y: Math.min(ARENA.h - tr.radius, Math.max(tr.radius, y)),
+      armAt: armed || f.mineBuff?.armNow ? t : t + tr.arm,
+    };
+    mines.push(m);
+    events.push({ t, kind: 'mine', side, id: m.id, x: Math.round(m.x), y: Math.round(m.y), r: m.r, look: m.look });
+  };
+  /** The enemy touching an armed trap sets it off. */
+  const checkMines = (t: number) => {
+    for (const m of [...mines]) {
+      if (t < m.armAt - 1e-9) continue;
+      const foe = F[1 - m.side];
+      if (foe.hp <= 0 || F[m.side].hp <= 0 || t <= foe.stasisUntil) continue;
+      if (Math.hypot(foe.x - m.x, foe.y - m.y) > foe.radius + m.r) continue;
+      removeMine(m, t, 'boom');
+      m.land(t);
+      checkSaves(0, t);
+      checkSaves(1, t);
     }
   };
 
@@ -613,7 +666,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       // Stunned or snared (Trapper's Snarebow's trap): can't move.
       const frozen = !knocked && (t <= f.stunUntil || t <= f.rootUntil);
       // Knockback starts fast and eases off, so the shove reads as a push rather than a launch.
-      const sp = knocked ? f.knockSpeed * Math.max(0.2, (f.knockUntil - t) / f.knockDur) : f.speed * (frozen ? 0 : 1);
+      // Tar Pot: moves slower for a while.
+      const tarred = t <= f.moveSlowUntil ? 1 - f.moveSlowPct : 1;
+      const sp = knocked ? f.knockSpeed * Math.max(0.2, (f.knockUntil - t) / f.knockDur) : f.speed * (frozen ? 0 : tarred);
       if (sp > 0) {
         const dx = foe.x - f.x, dy = foe.y - f.y;
         const d = Math.hypot(dx, dy) || 1;
@@ -770,6 +825,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       ...(galaxies.length
         ? { stars: galaxies.flatMap((o) => o.alive.flatMap((a, i) => (a ? [[...starPos(o, i, t).map(Math.round), o.side] as [number, number, Side]] : []))) }
         : {}),
+      ...(mines.length ? { mines: mines.map((m) => [Math.round(m.x), Math.round(m.y), m.r, m.side, t >= m.armAt - 1e-9 ? 1 : 0, m.look === 'tar' ? 1 : 0] as [number, number, number, Side, 0 | 1, 0 | 1]) } : {}),
       ...(traps.length ? { traps: traps.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side] as [number, number, number, Side]) } : {}),
       ...(rocks.length ? { rocks: rocks.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side, k.hits] as [number, number, number, Side, number]) } : {}),
     });
@@ -922,11 +978,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
   };
 
-  const castSkill = (side: Side, slot: 0 | 1, sk: SkillDef, t: number) => {
+  /** `drop` (Big Boom's reseed): place this trap skill's trap at x, y, already armed, without a cast. */
+  const castSkill = (side: Side, slot: 0 | 1, sk: SkillDef, t: number, drop?: { x: number; y: number }) => {
     const f = F[side];
     const foeSide = (1 - side) as Side;
     const foe = F[foeSide];
-    events.push({ t, kind: 'cast', side, skill: sk.name, slot });
+    if (!drop) events.push({ t, kind: 'cast', side, skill: sk.name, slot });
     // Damage is worked out when cast; it applies when the skill lands.
     let dmg = 0;
     if (sk.damage) {
@@ -960,7 +1017,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.knockUntil = t + sk.dash.duration;
       f.knockDur = sk.dash.duration;
     }
-    const land = (t: number) => {
+    const isMine = sk.trap?.look === 'mine';
+    const land = (t: number, mult = 1, src: 'skill' | 'ult' = 'skill', name = sk.name) => {
       // A spell shield (Wardveil Scepter) eats the whole skill.
       if (Number.isFinite(foe.spellShieldCd) && t >= foe.spellShieldReadyAt && t > foe.stasisUntil) {
         foe.spellShieldReadyAt = t + foe.spellShieldCd;
@@ -981,8 +1039,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         foe.burnPct = f.burn.pctMaxHp;
       }
       if (sk.damage) {
-        const { blocked } = takeDamage(foe, dmg, t, sk.damage.magic, 'skill');
-        events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit: skillCrit, magic: !!sk.damage.magic, skill: sk.name });
+        // Tar Pot: the next mine hit on a tarred enemy is stronger.
+        if (isMine && foe.mineAmp > 0) {
+          mult *= 1 + foe.mineAmp;
+          foe.mineAmp = 0;
+        }
+        const amount = Math.round(dmg * mult);
+        const { blocked } = takeDamage(foe, amount, t, sk.damage.magic, src);
+        events.push({ t, kind: 'hit', side, uid: -1, amount, blocked, crit: skillCrit, magic: !!sk.damage.magic, skill: name });
         reflectThorns(side, t);
         if (skillCrit && ultCharging(f, t)) f.ultCharge += f.champ.critCharge ?? 0;
       }
@@ -990,6 +1054,16 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         stunFoe(foe, sk.stun, t);
         events.push({ t, kind: 'stun', side, uid: -1, duration: sk.stun });
       }
+      // Sapper's Powderkeg: every mine hit stuns.
+      if (isMine && f.mineBuff && f.mineBuff.stun > 0 && t > foe.stasisUntil) {
+        stunFoe(foe, f.mineBuff.stun, t);
+        events.push({ t, kind: 'stun', side, uid: -1, duration: f.mineBuff.stun });
+      }
+      if (sk.moveSlow && t > foe.stasisUntil) {
+        foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, sk.moveSlow.pct);
+        foe.moveSlowUntil = t + sk.moveSlow.duration;
+      }
+      if (sk.mineAmp) foe.mineAmp = Math.max(foe.mineAmp, sk.mineAmp);
       if (sk.slow) {
         foe.slowPct = Math.max(foe.slowPct, sk.slow.pct);
         foe.slowUntil = t + sk.slow.duration;
@@ -1013,6 +1087,11 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         events.push({ t, kind: 'knock', side });
       }
     };
+    if (sk.trap) {
+      // Volatile (Fizzwick): the skill waits in a trap at the caster's feet until the enemy walks into it.
+      placeMine(side, sk, t, drop?.x ?? f.x, drop?.y ?? f.y, !!drop, land);
+      return;
+    }
     if (sk.blink && t > foe.stasisUntil) blinkBehind(side, t);
     // Stonewall: the boulder always drops; its crush (damage and on-land effects) only if the enemy is close to it.
     if (sk.rock) {
@@ -1102,6 +1181,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     for (const k of rocks.filter((r) => t >= r.until - 1e-9)) removeRock(k, t, false);
     physics(t);
     if (traps.length) checkTraps(t);
+    if (mines.length) checkMines(t);
     if (galaxies.length) stepOrreries(t);
     stepProjectiles(t);
     const g = gap();
@@ -1274,6 +1354,27 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
             events.push({ t: t2, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: ult.name });
             reflectThorns(side, t2);
           });
+        }
+      } else if (ult.kind === 'boom') {
+        // Big Boom (Fizzwick): every mine blows at once (the ones near the enemy hit it harder), then fresh armed mines land around the enemy.
+        if (ultReady) {
+          const foe = F[foeSide];
+          events.push({ t, kind: 'ult', side, amount: mines.filter((m) => m.side === side && m.look === 'mine').length });
+          for (const m of mines.filter((q) => q.side === side && q.look === 'mine')) {
+            removeMine(m, t, 'big');
+            if (foe.hp > 0 && t > foe.stasisUntil && Math.hypot(foe.x - m.x, foe.y - m.y) <= ult.blast + foe.radius) m.land(t, ult.mult, 'ult', ult.name);
+          }
+          checkSaves(foeSide, t);
+          checkSaves(side, t);
+          const slot = f.champ.skills.findIndex((k) => k.trap?.look === 'mine');
+          if (slot >= 0 && foe.hp > 0) {
+            const a0 = rng.next() * 2 * Math.PI;
+            for (let n = 0; n < ult.reseed; n++) {
+              const a = a0 + (n / ult.reseed) * 2 * Math.PI;
+              const d = foe.radius + ult.ring;
+              castSkill(side, slot as 0 | 1, f.champ.skills[slot], t, { x: foe.x + Math.cos(a) * d, y: foe.y + Math.sin(a) * d });
+            }
+          }
         }
       } else if (ult.kind === 'flurry') {
         // Flurry (Kesh): blink past the enemy, then a quick run of magic strikes that crit with a skillCrit item.
