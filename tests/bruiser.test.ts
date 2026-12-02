@@ -13,9 +13,10 @@ const bigBag = (): Placed[] => [
 const p = (uid: number, defId: string): Placed => ({ uid, defId, x: 40 + uid * 5, y: 40, rot: 0 });
 const f = (championId: string, ids: string[]) =>
   ({ name: 'x', championId, round: 8, board: { bags: bigBag(), items: ids.map((id, i) => p(i + 1, id)) } as Board });
-const stunTimes = (ids: string[], champ = 'wren') =>
-  simulate(f(champ, ids), f('brakka', ['spirit_mantle', 'bramble_mail']), 3)
-    .events.filter((e) => e.kind === 'stun' && e.side === 0 && e.uid === -1).map((e) => e.t);
+// Hammer stuns are the 0.2s ones (skill stuns like Repulse 0.25s or Shield Bash 0.5s are longer).
+const stunTimes = (ids: string[], champ = 'kesh', seed = 3) =>
+  simulate(f(champ, ids), f('brakka', ['spirit_mantle', 'bramble_mail']), seed)
+    .events.filter((e) => e.kind === 'stun' && e.side === 0 && e.uid === -1 && Math.abs(e.duration - 0.2) < 1e-9).map((e) => e.t);
 
 describe('bruiser tree: War Hammer → Colossus Maul', () => {
   it('Garnet Shard + Wooden Sword build the War Hammer; Ogre\'s Sash + War Hammer build the Colossus Maul', () => {
@@ -42,8 +43,17 @@ describe('bruiser tree: War Hammer → Colossus Maul', () => {
       for (let i = 1; i < ts.length; i++) expect(ts[i] - ts[i - 1], id).toBeGreaterThanOrEqual(cd - 1e-6);
     }
   });
+  it('the stun is melee only: Brakka, Pebble and Kesh stun, ranged Lyra and Wren never do', () => {
+    const quick = ['quill_dagger', 'quill_dagger', 'quill_dagger', 'zephyr_charm'];
+    for (const id of ['war_hammer', 'colossus_maul']) {
+      for (const c of ['brakka', 'pebble', 'kesh']) expect(stunTimes([id, ...quick], c).length, `${c} ${id}`).toBeGreaterThan(0);
+      for (const c of ['lyra', 'wren'])
+        for (let seed = 1; seed <= 5; seed++) expect(stunTimes([id, ...quick], c, seed), `${c} ${id}`).toEqual([]);
+    }
+  });
   it('Crushing Blow adds 2% of your own max HP to the hit', () => {
     // Wren with fast attacks: the first basic attack is a Crushing Blow, the next one (under 2s later) is not.
+    // Ranged champions keep the bonus damage, only the stun is melee only.
     // Use the first seed where nothing (e.g. a stun) delays the second auto past the 2s window.
     for (let seed = 1; seed <= 20; seed++) {
       const r = simulate(f('wren', ['colossus_maul', 'quill_dagger', 'quill_dagger']), f('brakka', []), seed);
