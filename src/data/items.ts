@@ -136,7 +136,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'leviathan_slayer', name: 'Galeshot Longbow', rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '🏹',
     desc: '+16 attack damage. +70% attack speed. Each basic attack: +5% attack speed (max 10). Unique: the attack speed ramp doesn\'t stack.', stats: { ad: 16, as: 0.7 }, rampAs: { perAttack: 0.05, max: 10 } },
   { kind: 'item', id: 'fallen_kings_edge', name: "Fallen King's Edge", rarity: 'Epic', w: 2, h: 3, tags: ['Weapon'], icon: '👑',
-    desc: "+24 attack damage. +30% attack speed. +11% lifesteal (heals only from basic attacks). Basic attacks deal 6% of the enemy's current HP as bonus physical damage. Your physical damage is 30% higher for every 100 max HP the enemy has above yours (up to +50%).", stats: { ad: 24, as: 0.3, lifesteal: 0.11 }, currentHpOnHit: 0.06, giantSlayer: 0.3 },
+    desc: "+24 attack damage. +30% attack speed. +11% lifesteal (heals only from basic attacks). Basic attacks deal 3% of the enemy's current HP as bonus physical damage. Your physical damage is 10% higher for every 100 max HP the enemy has above yours (up to +50%).", stats: { ad: 24, as: 0.3, lifesteal: 0.11 }, currentHpOnHit: 0.03, giantSlayer: 0.1 },
 ];
 
 export const RECIPES: { a: string; b: string; result: string }[] = [
