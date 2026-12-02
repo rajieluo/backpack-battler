@@ -339,12 +339,18 @@ export class BattleScene extends Phaser.Scene {
     for (const [x, y, r, side, armed, look] of ms) {
       if (look) continue;
       const p = this.screen([x, y]);
-      if (armed) g.lineStyle(2, SIDE_COLOR[side as Side], 0.25).strokeCircle(p.x, p.y, r * AS);
-      g.fillStyle(0x000000, 0.3).fillEllipse(p.x + 2, p.y + 8, 30, 10);
-      g.fillStyle(0x2a2a36, armed ? 0.95 : 0.55).fillCircle(p.x, p.y, 13);
-      g.lineStyle(2, 0x8796a8, armed ? 1 : 0.5).strokeCircle(p.x, p.y, 13);
-      g.fillStyle(0x8796a8, 1).fillRect(p.x - 4, p.y - 18, 8, 6);
-      g.fillStyle(armed ? (blink ? 0xff3b30 : 0x7f1d1d) : 0x6b7280, 1).fillCircle(p.x, p.y, 4);
+      // Body is about 40% of the trigger reach (Roger: bigger mines); the faint ring shows the full reach once armed.
+      const B = Math.round(r * AS * 0.4);
+      if (armed) {
+        g.fillStyle(SIDE_COLOR[side as Side], 0.06).fillCircle(p.x, p.y, r * AS);
+        g.lineStyle(2, SIDE_COLOR[side as Side], 0.3).strokeCircle(p.x, p.y, r * AS);
+      }
+      g.fillStyle(0x000000, 0.3).fillEllipse(p.x + 3, p.y + B * 0.65, B * 2.3, B * 0.75);
+      g.fillStyle(0x2a2a36, armed ? 0.95 : 0.55).fillCircle(p.x, p.y, B);
+      g.lineStyle(3, 0x8796a8, armed ? 1 : 0.5).strokeCircle(p.x, p.y, B);
+      g.fillStyle(0xffffff, armed ? 0.25 : 0.12).fillCircle(p.x - B * 0.35, p.y - B * 0.35, B * 0.28);
+      g.fillStyle(0x8796a8, 1).fillRect(p.x - B * 0.3, p.y - B - 7, B * 0.6, 9);
+      g.fillStyle(armed ? (blink ? 0xff3b30 : 0x7f1d1d) : 0x6b7280, 1).fillCircle(p.x, p.y, B * 0.3);
     }
   }
 
@@ -1088,7 +1094,7 @@ export class BattleScene extends Phaser.Scene {
         } else {
           sfx.play('mineBoom');
           const ult = this.champs[e.side].ult;
-          this.explosion(p.x, p.y, (e.how === 'big' && ult.kind === 'boom' ? ult.blast : 50) * AS, e.how === 'big');
+          this.explosion(p.x, p.y, (e.how === 'big' && ult.kind === 'boom' ? ult.blast : 70) * AS, e.how === 'big');
         }
         break;
       }
