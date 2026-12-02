@@ -46,7 +46,7 @@ export const ITEMS: ItemDef[] = [
     desc: "+15 ability power. +10% crit chance. Veil Flurry resets both skill cooldowns and makes Shadowstep your next skill, free of mana. Unique: no stacking.", stats: { ap: 15, crit: 0.1 }, ultResetSkill: 0 },
   // Big bases (2x4)
   { kind: 'item', id: 'ga_sword', name: 'G.A. Sword', rarity: 'Rare', w: 2, h: 4, tags: ['Weapon'], icon: '⚔️', price: 7,
-    desc: '+24 attack damage. A great big sword that builds into 4 finished swords.', stats: { ad: 24 } },
+    desc: '+20 attack damage. A great big sword that builds into 4 finished swords.', stats: { ad: 20 } },
   { kind: 'item', id: 'big_staff', name: 'Unnecessarily Big Staff', rarity: 'Rare', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🪄', price: 7,
     desc: '+60 ability power. An unnecessarily big staff that builds into 5 finished staffs.', stats: { ap: 60 } },
   // Components
