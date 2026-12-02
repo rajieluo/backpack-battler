@@ -239,8 +239,8 @@ export const FIZZWICK: ChampionDef = {
   name: 'Fizzwick',
   title: 'the Sapper Gnome',
   role: 'Trapper',
-  baseHp: 96,
-  hpPerRound: 8,
+  baseHp: 104,
+  hpPerRound: 7,
   baseAd: 9,
   attackSpeed: 0.7,
   body: { radius: 24, speed: 270, attackRange: 230, chase: 0 },
@@ -256,12 +256,12 @@ export const FIZZWICK: ChampionDef = {
   skills: [
     {
       name: 'Blast Mine',
-      desc: 'Blast Mine (20 mana, 3s cooldown): drop a mine at your feet. When the enemy touches it, it blows for 9 + 21% AP magic damage.',
+      desc: 'Blast Mine (20 mana, 3s cooldown): drop a mine at your feet. When the enemy touches it, it blows for 6 + 25% AP magic damage.',
       cost: 20,
       cooldown: 3,
       range: 9999,
       fx: 'mine',
-      damage: { base: 9, ap: 0.21, magic: true },
+      damage: { base: 6, ap: 0.25, magic: true },
       trap: { radius: 55, arm: 0.5, max: 6, look: 'mine' },
     },
     {
@@ -277,7 +277,7 @@ export const FIZZWICK: ChampionDef = {
       mineAmp: 0.2,
     },
   ],
-  ult: { kind: 'boom', name: 'Big Boom', icon: '💥', charge: 90, chargePerAuto: 6, blast: 220, mult: 1, reseed: 3, ring: 90, stun: 1.5 },
+  ult: { kind: 'boom', name: 'Big Boom', icon: '💥', charge: 100, chargePerAuto: 6, blast: 220, mult: 1, reseed: 3, ring: 90, stun: 1.5 },
   starter: ['blasting_wand', 'glimmer_mote'],
 };
 
