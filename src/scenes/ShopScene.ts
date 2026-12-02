@@ -29,6 +29,8 @@ const SHOP_BOTTOM = 372;
 const SELL_BOTTOM = SHOP_Y + CARD_H + 10;
 const BENCH_Y = BY + BOARD_H * CELL + 44;
 const SLOT = 74;
+/** Depth of an item while it is dragged; see makeDraggable. */
+const DRAG_DEPTH = 22;
 const SLOT_GAP = 5;
 const BENCH_X = (W - (BENCH_SIZE * SLOT + (BENCH_SIZE - 1) * SLOT_GAP)) / 2;
 const INFO_Y = BENCH_Y + SLOT + 14;
@@ -460,8 +462,12 @@ export class ShopScene extends Phaser.Scene {
       offX = (p.x - v.x) * scale;
       offY = (p.y - v.y) * scale;
       v.setScale(scale);
-      this.children.bringToTop(this.layer);
-      this.layer.bringToTop(v);
+      // Lift the dragged item out of the layer onto its own depth: above the board, shop cards and
+      // placement glow (20), below the combine hint (25) and result panel (26). Bringing the whole
+      // layer to the top used to leave the shop cards drawn over the combine tooltip.
+      this.layer.remove(v);
+      this.add.existing(v);
+      v.setDepth(DRAG_DEPTH);
       v.setAlpha(0.9);
       const f = find(this.run, uid);
       if (!f) return;
@@ -499,6 +505,7 @@ export class ShopScene extends Phaser.Scene {
       } else sfx.play(target && move(this.run, uid, target) ? 'place' : 'deny');
       this.time.delayedCall(0, () => {
         this.dragging = false;
+        v.destroy(); // render() rebuilt the layer; the lifted item is no longer part of it
       });
       this.commit();
     });
