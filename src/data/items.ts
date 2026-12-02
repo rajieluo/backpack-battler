@@ -14,7 +14,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'whetstone', name: 'Whetstone', rarity: 'Common', w: 1, h: 1, tags: ['Trinket'], icon: '🪨', price: 6,
     desc: '+3 attack damage for each adjacent Weapon.', adjWeaponAd: 3, synergy: { needs: 'weapon', max: 4 } },
   { kind: 'item', id: 'stamina_tonic', name: 'Stamina Tonic', rarity: 'Common', w: 1, h: 1, tags: ['Potion'], icon: '🥤',
-    desc: '+25 starting mana. Start of battle: +100% attack speed for 20s. Unique: the attack speed boost doesn\'t stack. Consumable: used up after the fight.', stats: { mana: 25 }, haste: { as: 1, duration: 20 } },
+    desc: '+25 starting mana. Start of battle: +100% attack speed for 10s. Unique: the attack speed boost doesn\'t stack. Consumable: used up after the fight.', stats: { mana: 25 }, haste: { as: 1, duration: 10 } },
   { kind: 'item', id: 'lucky_coin', name: 'Lucky Coin', rarity: 'Rare', w: 1, h: 1, tags: ['Trinket'], icon: '🪙',
     desc: '+1 gold each round. +5% crit chance.', goldPerRound: 1, stats: { crit: 0.05 } },
   // Health (League's Ruby Crystal → Giant's Belt line)
