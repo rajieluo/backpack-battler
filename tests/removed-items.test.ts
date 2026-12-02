@@ -15,7 +15,7 @@ describe('removed items (Rally Banner)', () => {
     for (const id of Object.keys(REMOVED_IDS)) {
       expect(ITEM_BY_ID[id]).toBeUndefined();
       expect(RECIPES.some((r) => r.a === id || r.b === id || r.result === id)).toBe(false);
-      for (const ch of ['brakka', 'lyra', 'pebble', 'wren', 'kesh']) expect(itemPoolFor(ch).some((i) => i.id === id)).toBe(false);
+      for (const ch of ['brakka', 'lyra', 'pebble', 'wren', 'kesh', 'fizzwick']) expect(itemPoolFor(ch).some((i) => i.id === id)).toBe(false);
     }
   });
 

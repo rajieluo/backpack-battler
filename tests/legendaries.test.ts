@@ -17,6 +17,7 @@ const LEGENDARY: Record<string, string> = {
   pebble: 'worldspine_core',
   wren: 'trappers_snarebow',
   kesh: 'nightfall_kris',
+  fizzwick: 'blast_powder_barrel',
 };
 
 describe('Legendary items: one per champion', () => {

@@ -320,6 +320,67 @@ export class BattleScene extends Phaser.Scene {
     this.drawProjectiles();
     this.drawRocks();
     this.drawTraps();
+    this.drawMines();
+  }
+
+  /**
+   * Fizzwick's traps. Mines: a small dark disc with a fuse cap; once armed a red light blinks and a faint ring shows how close
+   * the enemy must come. Tar Pot puddles: a glossy dark-brown blob. Drawn half see-through, since they are hidden traps.
+   */
+  private drawMines() {
+    const snaps = session.battle!.result.snapshots;
+    const i = Math.min(snaps.length - 1, Math.floor(this.elapsed / TICK + 1e-6));
+    const g = this.rockG;
+    const ms = snaps[i].mines ?? [];
+    for (const [x, y, r, side, armed, look] of ms) {
+      if (look !== 1) continue;
+      const p = this.screen([x, y]);
+      const R = r * AS * 0.85;
+      g.fillStyle(0x2b1a0e, armed ? 0.6 : 0.35).fillEllipse(p.x, p.y, R * 2.1, R * 1.6);
+      g.fillStyle(0x4a2d16, armed ? 0.55 : 0.3).fillEllipse(p.x - R * 0.25, p.y - R * 0.1, R * 1.1, R * 0.7);
+      g.fillStyle(0xffffff, 0.25).fillEllipse(p.x - R * 0.35, p.y - R * 0.3, R * 0.5, R * 0.2);
+      g.lineStyle(2, SIDE_COLOR[side as Side], 0.4).strokeEllipse(p.x, p.y, R * 2.1, R * 1.6);
+    }
+    const blink = Math.sin(this.elapsed * 12) > 0;
+    for (const [x, y, r, side, armed, look] of ms) {
+      if (look === 1) continue;
+      const p = this.screen([x, y]);
+      // Blast Powder Barrel: bouncing mines glow orange and pulse as they roll.
+      if (look === 2) {
+        g.fillStyle(0xff7a1a, 0.4 + 0.2 * Math.sin(this.elapsed * 14)).fillCircle(p.x, p.y, r * AS * 0.65);
+        g.lineStyle(4, 0xffb347, 0.9).strokeCircle(p.x, p.y, r * AS * 0.65);
+      }
+      // Body is about 40% of the trigger reach (Roger: bigger mines); the faint ring shows the full reach once armed.
+      const B = Math.round(r * AS * 0.4);
+      if (armed) {
+        g.fillStyle(SIDE_COLOR[side as Side], 0.06).fillCircle(p.x, p.y, r * AS);
+        g.lineStyle(2, SIDE_COLOR[side as Side], 0.3).strokeCircle(p.x, p.y, r * AS);
+      }
+      g.fillStyle(0x000000, 0.3).fillEllipse(p.x + 3, p.y + B * 0.65, B * 2.3, B * 0.75);
+      g.fillStyle(0x2a2a36, armed ? 0.95 : 0.55).fillCircle(p.x, p.y, B);
+      g.lineStyle(3, 0x8796a8, armed ? 1 : 0.5).strokeCircle(p.x, p.y, B);
+      g.fillStyle(0xffffff, armed ? 0.25 : 0.12).fillCircle(p.x - B * 0.35, p.y - B * 0.35, B * 0.28);
+      g.fillStyle(0x8796a8, 1).fillRect(p.x - B * 0.3, p.y - B - 7, B * 0.6, 9);
+      g.fillStyle(armed ? (blink ? 0xff3b30 : 0x7f1d1d) : 0x6b7280, 1).fillCircle(p.x, p.y, B * 0.3);
+    }
+  }
+
+  /** A mine blowing up: an orange fireball that swells and fades, with sparks and a small shake. */
+  private explosion(x: number, y: number, radius: number, big: boolean) {
+    const g = this.add.graphics().setDepth(17).setPosition(x, y);
+    const o = { r: 10, a: 1 };
+    this.tweens.add({
+      targets: o, r: radius, a: 0, duration: big ? 520 : 380, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        g.clear();
+        g.fillStyle(0xff7a1a, o.a * 0.55).fillCircle(0, 0, o.r);
+        g.fillStyle(0xffd84d, o.a * 0.8).fillCircle(0, 0, o.r * 0.55);
+        g.lineStyle(5, 0xfff1c2, o.a).strokeCircle(0, 0, o.r);
+      },
+      onComplete: () => g.destroy(),
+    });
+    this.burst(x, y, 0xff9a3d, big ? 12 : 8);
+    this.cameras.main.shake(big ? 160 : 90, big ? 0.006 : 0.003);
   }
 
   /** Trapper's Snarebow snare traps: a toothed ring in the owner's colour. */
@@ -938,6 +999,7 @@ export class BattleScene extends Phaser.Scene {
         else if (sk.fx === 'blink') this.wave(e.side, this.rad(e.side) * AS + 50, 0x6d28d9, true); // Shadowstep: a dark burst where Kesh lands
         else if (sk.fx === 'fist') this.rockfist(e.side); // Rockfist: a punch lands on the enemy
         else if (sk.fx === 'rock') { /* Stonewall: the boulder's landing ('rock' event) is the effect */ }
+        else if (sk.fx === 'mine' || sk.fx === 'tar') this.wave(e.side, this.rad(e.side) * AS + 22, sk.fx === 'mine' ? 0xff9a3d : 0x6b4423, false); // traps: a small ring where it is set
         else if (sk.fx === 'buff') this.wave(e.side, this.rad(e.side) * AS + 40, 0xfacc15, true); // Quickdraw: a yellow pulse on the caster
         else this.wave(e.side, this.rad(e.side) * AS + 24, 0xe879f9, false); // bolt: a small flash; the bolt itself flies
         const p = this.ballPos(e.side);
@@ -1026,6 +1088,27 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'trapGone':
         break;
+      case 'mine': {
+        sfx.play('mineSet');
+        break;
+      }
+      case 'mineGone': {
+        const p = this.screen([e.x, e.y]);
+        if (e.how === 'pop') {
+          sfx.play('minePop');
+          this.burst(p.x, p.y, 0x9ca3af, 4);
+        } else if (e.look === 'tar') {
+          sfx.play('slow');
+          this.burst(p.x, p.y, 0x4a2d16, 10);
+          const foe = this.ballPos((1 - e.side) as Side);
+          floatText(this, foe.x, foe.y + 56, 'Tarred!', '#d6a56b', 22);
+        } else {
+          sfx.play('mineBoom');
+          const ult = this.champs[e.side].ult;
+          this.explosion(p.x, p.y, (e.how === 'big' && ult.kind === 'boom' ? ult.blast : 70) * AS, e.how === 'big');
+        }
+        break;
+      }
       case 'snare': {
         sfx.play('stun');
         const p = this.ballPos((1 - e.side) as Side);
@@ -1082,6 +1165,10 @@ export class BattleScene extends Phaser.Scene {
           this.wave(e.side, 170, 0xef4444, true);
           this.cameras.main.shake(160, 0.006);
           floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} +${e.amount} 🔷 🌵`, hex(C.accent), 30);
+        } else if (ult.kind === 'boom') {
+          // Big Boom: each mine's own explosion ('mineGone' big) is the show; a warm flash ties them together.
+          this.cameras.main.flash(200, 120, 60, 10);
+          floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} ×${e.amount}`, '#fb923c', 30);
         } else {
           this.wave(e.side, 200, 0xfde047, false);
           this.cameras.main.flash(180, 60, 40, 120);
