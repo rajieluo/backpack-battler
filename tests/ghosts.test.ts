@@ -128,6 +128,9 @@ describe('opponent pool shown in the shop', () => {
       const setup = fight(run);
       expect(setup.champions[1]).toBe(pool[slot].championId);
       expect(setup.enemySource).toBe(pool[slot].kind);
+      // The damage icon in the shop describes the exact board the fight uses.
+      const { damageProfile } = await import('../src/sim/damageProfile');
+      expect(damageProfile(setup.champions[1], setup.enemyBoard, run.round)).toEqual(pool[slot].damage);
     }
   });
 });
