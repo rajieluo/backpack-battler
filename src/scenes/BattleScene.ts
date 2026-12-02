@@ -12,6 +12,8 @@ import { sfx, voice, type Sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { ULT_VOICE } from '../data/voiceLines';
 import { champIcon, type ChampIcon } from '../ui/championView';
+import { DAMAGE_TEXT, damageBadge, damageTip } from '../ui/damageBadge';
+import { damageProfile } from '../sim/damageProfile';
 
 // Arena on screen
 const AX = 40;
@@ -155,10 +157,25 @@ export class BattleScene extends Phaser.Scene {
     badge.fillStyle(0x2a2440, 1).fillCircle(84, y + 46, 15).lineStyle(2, 0xc8a24a, 1).strokeCircle(84, y + 46, 15);
     text(this, 84, y + 46, '🎒', 17).setOrigin(0.5);
     this.add.zone(14, y - 16, 90, 80).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.showBackpack(side));
-    text(this, 104, y - 14, `${name} · ${this.champs[side].name}`, 18, '#f3efe0', { fontStyle: 'bold' });
+    const nameT = text(this, 104, y - 14, `${name} · ${this.champs[side].name}`, 18, '#f3efe0', { fontStyle: 'bold' });
+    // Opponent only: mostly physical or magic damage (Roger, Dec 2). Tap for the split.
+    if (side === 1 && session.battle?.enemyBoard) this.damageIcon(nameT.x + nameT.width + 16, nameT.y + nameT.height / 2);
     const hpText = text(this, W - 30, y - 14, '', 18, '#f3efe0', { fontStyle: 'bold' }).setOrigin(1, 0);
     const statText = text(this, 104, y + 46, '', 15, '#a59fc0');
     return { g: this.add.graphics(), hpText, statText, y };
+  }
+
+  private damageIcon(x: number, y: number) {
+    const p = damageProfile(this.champs[1].id, session.battle!.enemyBoard, session.run!.round);
+    damageBadge(this, x, y, p, 11);
+    let tip: Phaser.GameObjects.Text | undefined;
+    this.add.zone(x - 20, y - 20, 40, 40).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+      tip?.destroy();
+      const t = text(this, x - 12, y + 18, damageTip(p), 16, DAMAGE_TEXT[p.kind], { backgroundColor: '#14121c', padding: { x: 10, y: 6 } }).setDepth(60);
+      if (t.x + t.width > W - 12) t.setX(W - 12 - t.width);
+      tip = t;
+      this.time.delayedCall(2500, () => t.destroy());
+    });
   }
 
   private drawArena() {
