@@ -38,15 +38,15 @@ describe('build target', () => {
   });
 
   it('uses the backpack and storage, and survives save/load', () => {
-    const run = newRun(9); // starts with Warded Bracer in the backpack
-    setTarget(run, 'chain_hauberk');
+    const run = newRun(9); // starts with Iron Plate in the backpack
+    setTarget(run, 'rimeguard_buckler');
     const plan = targetPlan(run)!;
-    expect(plan.missing).toEqual(['iron_plate']);
+    expect(plan.missing).toEqual(['glimmer_mote']);
     const store: Record<string, string> = {};
     (globalThis as { localStorage?: unknown }).localStorage = {
       getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => (store[k] = v), removeItem: (k: string) => delete store[k],
     };
     saveRun(run);
-    expect(loadRun()!.target).toBe('chain_hauberk');
+    expect(loadRun()!.target).toBe('rimeguard_buckler');
   });
 });
