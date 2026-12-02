@@ -256,12 +256,12 @@ export const FIZZWICK: ChampionDef = {
   skills: [
     {
       name: 'Blast Mine',
-      desc: 'Blast Mine (20 mana, 3s cooldown): drop a mine at your feet. When the enemy touches it, it blows for 6 + 25% AP magic damage.',
+      desc: 'Blast Mine (20 mana, 3s cooldown): drop a mine at your feet. When the enemy touches it, it blows for 6 + 20% AP magic damage.',
       cost: 20,
       cooldown: 3,
       range: 9999,
       fx: 'mine',
-      damage: { base: 6, ap: 0.25, magic: true },
+      damage: { base: 6, ap: 0.2, magic: true },
       trap: { radius: 55, arm: 0.5, max: 6, look: 'mine' },
     },
     {
