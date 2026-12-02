@@ -43,7 +43,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'trappers_snarebow', name: "Trapper's Snarebow", rarity: 'Legendary', w: 2, h: 3, tags: ['Weapon'], icon: '🦅', champion: 'wren',
     desc: "+18 attack damage. +30% attack speed. Volley drops a snare trap (lasts 10s) that roots the enemy for 1.25s. Snaring makes Piercing Arrow your next skill: free, unlimited range, +50% damage. Unique: one trap per Volley.", stats: { ad: 18, as: 0.3 }, snareTrap: { radius: 72, root: 1.25, duration: 10, qBonus: 0.5 } },
   { kind: 'item', id: 'nightfall_kris', name: 'Nightfall Kris', rarity: 'Legendary', w: 2, h: 3, tags: ['Weapon', 'Magic'], icon: '🌘', champion: 'kesh',
-    desc: "+15 ability power. +10% crit chance. Veil Flurry resets both skill cooldowns and makes Shadowstep your next skill, free of mana. Unique: no stacking.", stats: { ap: 15, crit: 0.1 }, ultResetSkill: 0 },
+    desc: "+10% crit chance. Veil Flurry resets both skill cooldowns and makes Shadowstep your next skill, free of mana. Unique: no stacking.", stats: { crit: 0.1 }, ultResetSkill: 0 },
   // Big bases (2x4)
   { kind: 'item', id: 'ga_sword', name: 'G.A. Sword', rarity: 'Rare', w: 2, h: 4, tags: ['Weapon'], icon: '⚔️', price: 7,
     desc: '+20 attack damage. A great big sword that builds into 4 finished swords.', stats: { ad: 20 } },
