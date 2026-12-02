@@ -4,6 +4,8 @@ import { botBoard, starterBoard } from '../src/game/bot';
 import { ITEMS, priceOf, ITEM_BY_ID, getDef } from '../src/data';
 import { cellCount, type Board, type Placed } from '../src/game/grid';
 
+// PATCH='id:field=json;...' tweaks item defs for what-if runs
+for (const p of (process.env.PATCH ?? '').split(';').filter(Boolean)) { const [id, kv] = p.split(':'); const [k, v] = kv.split('='); (ITEM_BY_ID[id] as any)[k] = JSON.parse(v); }
 const N = Number(process.env.N ?? 400);
 /** Champion both sides play (CHAMP=lyra to score items on the mage). */
 const CH = process.env.CHAMP ?? 'brakka';

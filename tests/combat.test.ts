@@ -77,3 +77,22 @@ describe('combat', () => {
     expect(late).toBeGreaterThan(early);
   });
 });
+
+describe('armor pen (Leviathan Slayer)', () => {
+  // Share of the enemy's incoming damage removed by armor/MR. Wren deals only physical damage.
+  const mitigatedShare = (slayers: number) => {
+    const wren: Board = { bags: [bag], items: Array.from({ length: slayers }, (_, i) => ({ uid: 10 + i, defId: 'galeshot_longbow', x: 40 + i * 6, y: 40, rot: 0 as const })) };
+    const tank: Board = { bags: [bag], items: [0, 1, 2].map((i) => ({ uid: 50 + i, defId: 'iron_plate', x: 60 + i * 3, y: 60, rot: 0 as const })) };
+    const r = simulate({ name: 'a', championId: 'wren', round: 5, board: wren }, fighter(tank, 5), 7);
+    const t = r.totals[1];
+    return t.mitigated / (t.mitigated + t.taken.enemy);
+  };
+  it('ignores 30% of armor on physical damage, and a second copy adds nothing', () => {
+    const none = mitigatedShare(0), one = mitigatedShare(1), two = mitigatedShare(2);
+    expect(one).toBeLessThan(none);
+    expect(two).toBeCloseTo(one, 6);
+    // armor A mitigates A/(100+A); with 30% pen it's 0.7A/(100+0.7A)
+    const armor = (100 * none) / (1 - none);
+    expect(one).toBeCloseTo((0.7 * armor) / (100 + 0.7 * armor), 2);
+  });
+});

@@ -76,6 +76,8 @@ export interface ItemDef {
   chillAura?: number;
   /** Your magic damage ignores this share of the enemy's magic resist. */
   magicPen?: number;
+  /** Your physical damage ignores this share of the enemy's armor. Unique: highest applies. */
+  armorPen?: number;
   /** Blocks the first enemy skill, then again every `cooldown` s. */
   spellShield?: { cooldown: number };
   /** Once per battle at this HP share: heal. */
