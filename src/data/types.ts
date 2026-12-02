@@ -106,8 +106,9 @@ export interface ItemDef {
   /** Legendary (Wren): the volley ultimate drops a trap where the caster stands; the enemy touching it can't move for `root` s,
    * resets the caster's first skill (Piercing Arrow) and makes it next; that cast has unlimited range and deals `qBonus` more damage. Lasts `duration` s. */
   snareTrap?: { radius: number; root: number; duration: number; qBonus: number };
-  /** Legendary (Fizzwick): `extraMax` more mines allowed, mines arm at once, and each mine hit (Blast Mine or the ultimate) stuns for `stun` s. */
-  mineBuff?: { extraMax: number; armNow: boolean; stun: number };
+  /** Legendary (Fizzwick): the mines the ultimate drops roll around the arena at `speed`, bouncing off walls, and the one that hits the enemy
+   * blasts it away (knockback at `knock.speed` for `knock.duration` s) on top of its damage. */
+  bouncingMines?: { speed: number; knock: { speed: number; duration: number } };
   /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */
   ultResetSkill?: 0 | 1;
   /** Each basic attack also fires a second arrow for this share of its damage (no further on-hit effects). */

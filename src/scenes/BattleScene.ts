@@ -327,7 +327,7 @@ export class BattleScene extends Phaser.Scene {
     const g = this.rockG;
     const ms = snaps[i].mines ?? [];
     for (const [x, y, r, side, armed, look] of ms) {
-      if (!look) continue;
+      if (look !== 1) continue;
       const p = this.screen([x, y]);
       const R = r * AS * 0.85;
       g.fillStyle(0x2b1a0e, armed ? 0.6 : 0.35).fillEllipse(p.x, p.y, R * 2.1, R * 1.6);
@@ -337,8 +337,13 @@ export class BattleScene extends Phaser.Scene {
     }
     const blink = Math.sin(this.elapsed * 12) > 0;
     for (const [x, y, r, side, armed, look] of ms) {
-      if (look) continue;
+      if (look === 1) continue;
       const p = this.screen([x, y]);
+      // Blast Powder Barrel: bouncing mines glow orange and pulse as they roll.
+      if (look === 2) {
+        g.fillStyle(0xff7a1a, 0.4 + 0.2 * Math.sin(this.elapsed * 14)).fillCircle(p.x, p.y, r * AS * 0.65);
+        g.lineStyle(4, 0xffb347, 0.9).strokeCircle(p.x, p.y, r * AS * 0.65);
+      }
       // Body is about 40% of the trigger reach (Roger: bigger mines); the faint ring shows the full reach once armed.
       const B = Math.round(r * AS * 0.4);
       if (armed) {

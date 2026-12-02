@@ -542,7 +542,7 @@ export const ITEM_ART: Record<string, string> = {
     path('M286 480 A30 30 0 1 1 256 446 A22 22 0 1 0 286 480Z', '#e8dcff') +
     star(96, 112, 7, '#e8dcff', 0.5) + star(168, 266, 6, '#e8dcff', 0.5) + spark(244, 290, 10, '#d9c2ff'),
 
-  sappers_powderkeg: // Legendary, Fizzwick. 2x3: a banded powder keg with a skull label, three bombs and a lit fuse
+  blast_powder_barrel: // Legendary, Fizzwick. 2x3: a banded powder keg with a skull label, three bombs and a lit fuse
     circ(100, 170, 110, 'rgba(255,140,40,0.14)', NS) +
     path('M40 110 Q30 190 40 270 Q100 290 160 270 Q170 190 160 110 Q100 92 40 110Z', '#8a5a32') +
     line('M44 140 Q100 156 156 140 M38 190 Q100 206 162 190 M44 240 Q100 256 156 240', '#5a3a1f', 5) +

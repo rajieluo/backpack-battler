@@ -98,8 +98,8 @@ export interface Snapshot {
   rocks?: [number, number, number, Side, number][];
   /** Snare traps (Trapper's Snarebow): x, y, radius, owner. */
   traps?: [number, number, number, Side][];
-  /** Fizzwick's traps: x, y, radius, owner, armed (1) or not yet (0), look (0 mine, 1 tar). */
-  mines?: [number, number, number, Side, 0 | 1, 0 | 1][];
+  /** Fizzwick's traps: x, y, radius, owner, armed (1) or not yet (0), look (0 mine, 1 tar, 2 bouncing mine). */
+  mines?: [number, number, number, Side, 0 | 1, 0 | 1 | 2][];
   /** Spinning Galaxy stars (Starcaller's Galaxy): x, y, owner. */
   stars?: [number, number, Side][];
   /** Orbiting weapon angle per side in radians, ever increasing (null for champions without one). */
@@ -287,8 +287,8 @@ interface FighterRt extends FighterStats {
   moveSlowPct: number;
   moveSlowUntil: number;
   mineAmp: number;
-  /** Sapper's Powderkeg (Fizzwick legendary). */
-  mineBuff: { extraMax: number; armNow: boolean; stun: number } | null;
+  /** Blast Powder Barrel (Fizzwick legendary): the ultimate's mines bounce around and blast the enemy away. */
+  bouncingMines: { speed: number; knock: { speed: number; duration: number } } | null;
 }
 
 /** Champion stats for a board, before the fight starts. Also used by the shop to show totals. */
@@ -452,7 +452,7 @@ function buildFighter(f: FighterInput): FighterRt {
     moveSlowPct: 0,
     moveSlowUntil: -1,
     mineAmp: 0,
-    mineBuff: items.map((i) => i.def.mineBuff).filter((b) => !!b).sort((a, b) => b!.extraMax - a!.extraMax)[0] ?? null,
+    bouncingMines: items.map((i) => i.def.bouncingMines).find((b) => !!b) ?? null,
   };
 }
 
@@ -543,7 +543,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   };
 
   /** Fizzwick's traps (Blast Mine, Tar Pot): hidden until the enemy touches an armed one, then the skill lands. */
-  interface Mine { id: number; side: Side; x: number; y: number; r: number; armAt: number; look: 'mine' | 'tar'; land: (t: number, mult?: number, src?: 'skill' | 'ult', name?: string) => void }
+  /** vx/vy: Blast Powder Barrel's bouncing mines roll around the arena. */
+  interface Mine { id: number; side: Side; x: number; y: number; r: number; armAt: number; look: 'mine' | 'tar'; vx?: number; vy?: number; land: (t: number, mult?: number, src?: 'skill' | 'ult', name?: string) => void }
   let mines: Mine[] = [];
   let mineIds = 0;
   const removeMine = (m: Mine, t: number, how: 'boom' | 'big' | 'pop') => {
@@ -553,20 +554,34 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   const placeMine = (side: Side, sk: SkillDef, t: number, x: number, y: number, armed: boolean, land: Mine['land']) => {
     const tr = sk.trap!;
     const f = F[side];
-    const max = tr.max + (tr.look === 'mine' ? f.mineBuff?.extraMax ?? 0 : 0);
+    const max = tr.max;
     const mine = mines.filter((m) => m.side === side && m.look === tr.look);
     // Volatile: a new trap pops the oldest of its kind once the limit is reached.
     for (let n = mine.length; n >= max; n--) removeMine(mine[mine.length - n], t, 'pop');
     const m: Mine = {
       id: mineIds++, side, look: tr.look, r: tr.radius, land,
       x: Math.min(ARENA.w - tr.radius, Math.max(tr.radius, x)), y: Math.min(ARENA.h - tr.radius, Math.max(tr.radius, y)),
-      armAt: armed || f.mineBuff?.armNow ? t : t + tr.arm,
+      armAt: armed ? t : t + tr.arm,
     };
+    // Blast Powder Barrel: Big Boom's mines roll off away from the enemy and bounce around the arena.
+    if (armed && tr.look === 'mine' && f.bouncingMines) {
+      const foe = F[1 - side];
+      const a = Math.atan2(m.y - foe.y, m.x - foe.x);
+      m.vx = Math.cos(a) * f.bouncingMines.speed;
+      m.vy = Math.sin(a) * f.bouncingMines.speed;
+    }
     mines.push(m);
     events.push({ t, kind: 'mine', side, id: m.id, x: Math.round(m.x), y: Math.round(m.y), r: m.r, look: m.look });
   };
   /** The enemy touching an armed trap sets it off. */
   const checkMines = (t: number) => {
+    for (const m of mines) {
+      if (m.vx === undefined || m.vy === undefined) continue;
+      m.x += m.vx * TICK;
+      m.y += m.vy * TICK;
+      if (m.x < m.r || m.x > ARENA.w - m.r) { m.vx = -m.vx; m.x = Math.min(ARENA.w - m.r, Math.max(m.r, m.x)); }
+      if (m.y < m.r || m.y > ARENA.h - m.r) { m.vy = -m.vy; m.y = Math.min(ARENA.h - m.r, Math.max(m.r, m.y)); }
+    }
     for (const m of [...mines]) {
       if (t < m.armAt - 1e-9) continue;
       const foe = F[1 - m.side];
@@ -574,6 +589,19 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (Math.hypot(foe.x - m.x, foe.y - m.y) > foe.radius + m.r) continue;
       removeMine(m, t, 'boom');
       m.land(t);
+      // Blast Powder Barrel: a bouncing mine blasts the enemy away from it.
+      const bm = F[m.side].bouncingMines;
+      if (bm && m.vx !== undefined && foe.hp > 0 && t > foe.stasisUntil) {
+        const dx = foe.x - m.x, dy = foe.y - m.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const kb = bm.knock.speed * (foe.champ.body.radius / foe.radius);
+        foe.vx = (dx / d) * kb;
+        foe.vy = (dy / d) * kb;
+        foe.knockSpeed = kb;
+        foe.knockUntil = t + bm.knock.duration;
+        foe.knockDur = bm.knock.duration;
+        events.push({ t, kind: 'knock', side: m.side });
+      }
       checkSaves(0, t);
       checkSaves(1, t);
     }
@@ -825,7 +853,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       ...(galaxies.length
         ? { stars: galaxies.flatMap((o) => o.alive.flatMap((a, i) => (a ? [[...starPos(o, i, t).map(Math.round), o.side] as [number, number, Side]] : []))) }
         : {}),
-      ...(mines.length ? { mines: mines.map((m) => [Math.round(m.x), Math.round(m.y), m.r, m.side, t >= m.armAt - 1e-9 ? 1 : 0, m.look === 'tar' ? 1 : 0] as [number, number, number, Side, 0 | 1, 0 | 1]) } : {}),
+      ...(mines.length ? { mines: mines.map((m) => [Math.round(m.x), Math.round(m.y), m.r, m.side, t >= m.armAt - 1e-9 ? 1 : 0, m.look === 'tar' ? 1 : m.vx !== undefined ? 2 : 0] as [number, number, number, Side, 0 | 1, 0 | 1 | 2]) } : {}),
       ...(traps.length ? { traps: traps.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side] as [number, number, number, Side]) } : {}),
       ...(rocks.length ? { rocks: rocks.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side, k.hits] as [number, number, number, Side, number]) } : {}),
     });
@@ -1053,11 +1081,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (sk.stun && t > foe.stasisUntil) {
         stunFoe(foe, sk.stun, t);
         events.push({ t, kind: 'stun', side, uid: -1, duration: sk.stun });
-      }
-      // Sapper's Powderkeg: every mine hit stuns.
-      if (isMine && f.mineBuff && f.mineBuff.stun > 0 && t > foe.stasisUntil) {
-        stunFoe(foe, f.mineBuff.stun, t);
-        events.push({ t, kind: 'stun', side, uid: -1, duration: f.mineBuff.stun });
       }
       if (sk.moveSlow && t > foe.stasisUntil) {
         foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, sk.moveSlow.pct);

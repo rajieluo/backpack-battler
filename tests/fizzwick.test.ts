@@ -92,16 +92,23 @@ describe('Fizzwick, the Sapper Gnome', () => {
     expect(reseeded).toBeGreaterThan(5);
   });
 
-  it("Sapper's Powderkeg: mines arm at once and every mine hit stuns", () => {
-    expect(ITEM_BY_ID.sappers_powderkeg.champion).toBe('fizzwick');
-    let stuns = 0;
+  it('Blast Powder Barrel: Big Boom\'s mines roll around the arena and blast the enemy away', () => {
+    expect(ITEM_BY_ID.blast_powder_barrel.champion).toBe('fizzwick');
+    let rolled = 0, knocks = 0;
     for (let seed = 1; seed <= 20; seed++) {
-      const r = simulate(fighter('fizzwick', ['sappers_powderkeg']), fighter('brakka'), seed);
-      stuns += r.events.filter((e) => e.kind === 'stun' && e.side === 0 && e.duration === 0.25).length;
-      const placed = new Map(r.events.filter(mine).map((e) => [e.id, e.t]));
-      // some mine goes off on the very tick it was dropped's next ticks (no 0.5s wait)
-      for (const g of r.events.filter(gone).filter((e) => e.how === 'boom')) expect(g.t).toBeGreaterThanOrEqual(placed.get(g.id)!);
+      const r = simulate(fighter('fizzwick', ['blast_powder_barrel', 'big_staff'], 9), fighter('brakka', [], 9), seed);
+      const a = r.snapshots.findIndex((s) => s.mines?.some((m) => m[5] === 2));
+      if (a >= 0 && a + 4 < r.snapshots.length) {
+        const m0 = r.snapshots[a].mines!.find((m) => m[5] === 2)!;
+        const later = r.snapshots[a + 4].mines?.filter((m) => m[5] === 2) ?? [];
+        if (later.length && later.every((m) => m[0] !== m0[0] || m[1] !== m0[1])) rolled++;
+      }
+      knocks += r.events.filter((e) => e.kind === 'knock' && e.side === 0).length;
+      // without the Barrel, no mine ever rolls
+      const plain = simulate(fighter('fizzwick', ['big_staff'], 9), fighter('brakka', [], 9), seed);
+      expect(plain.snapshots.some((s) => s.mines?.some((m) => m[5] === 2))).toBe(false);
     }
-    expect(stuns).toBeGreaterThan(10);
+    expect(rolled).toBeGreaterThan(5);
+    expect(knocks).toBeGreaterThan(5);
   });
 });
