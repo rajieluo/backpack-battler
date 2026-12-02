@@ -82,7 +82,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'angels_bargain', name: "Angel's Bargain", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Armor'], icon: '👼', price: 12,
     desc: '+12 attack damage. +15 armor. Once per battle, when you would die, revive with 30% HP. Unique: only one revive per battle.', stats: { ad: 12, armor: 15 }, revive: { hpPct: 0.3 } },
   { kind: 'item', id: 'galeshot_longbow', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🎯', price: 12,
-    desc: '+20 attack damage, +35% attack speed. Every 3rd basic attack deals 3 + 30% AD bonus physical damage. Unique: this effect doesn\'t stack.', stats: { ad: 20, as: 0.35 }, nthHit: { every: 3, base: 3, ad: 0.3 } },
+    desc: '+20 attack damage, +40% attack speed. Every 3rd basic attack deals 3 + 30% AD bonus physical damage. Unique: this effect doesn\'t stack.', stats: { ad: 20, as: 0.4 }, nthHit: { every: 3, base: 3, ad: 0.3 } },
   { kind: 'item', id: 'wizards_overhat', name: "Wizard's Overhat", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🎩', price: 12,
     desc: '+80 ability power. All your magic damage +35%.', stats: { ap: 80 }, magicAmp: 0.35 },
   { kind: 'item', id: 'stillstone_hourglass', name: 'Stillstone Hourglass', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic', 'Armor'], icon: '⏳', price: 12,
