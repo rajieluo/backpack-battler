@@ -7,6 +7,7 @@
  */
 import { CHAMPION_LIST, ITEMS, ITEM_BY_ID, RARITY_MIN_ROUND } from '../data';
 import { BOSSES, type BossDef } from '../data/bosses';
+import { BOSS_LAYOUTS } from '../data/bossLayouts';
 import { Rng, hashSeed } from '../sim/rng';
 import { BOARD_H, BOARD_W, ROTS, canPlaceBag, canPlaceItem, cellCount, findBagSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { itemFit, itemPoolFor } from './bot';
@@ -54,14 +55,37 @@ export function nextBoss(run: RunState): BossDef | null {
 export const bossName = (b: BossDef) => `${b.title} ${CHAMPION_LIST.find((c) => c.id === b.championId)?.name.split(' ')[0] ?? b.championId}`;
 
 const boardCache = new Map<string, Board>();
-/** A boss's board (cached; callers get a copy). See packBoard. */
+/** A boss's board (cached; callers get a copy): its stored layout, or packed now if the layout is stale. */
 export function bossBoard(b: BossDef): Board {
   let hit = boardCache.get(b.id);
   if (!hit) {
-    hit = packBoard(b.items);
+    hit = storedLayout(b) ?? packBoard(b.items);
     boardCache.set(b.id, hit);
   }
   return structuredClone(hit);
+}
+
+/** The pre-packed layout from data/bossLayouts.ts, if it still holds exactly the boss's items and fits. */
+export function storedLayout(b: BossDef): Board | null {
+  const raw = BOSS_LAYOUTS[b.id];
+  if (!raw) return null;
+  const [bags, items] = raw.split(' | ').map((part) => part.split(' ').filter(Boolean).map((tok) => {
+    const [defId, at] = tok.split('@');
+    const [x, y, rot] = at.split(',').map(Number);
+    return { defId, x, y, rot: (rot & 3) as Rot };
+  }));
+  if ([...items.map((i) => i.defId)].sort().join() !== [...b.items].sort().join()) return null;
+  const board: Board = { bags: [], items: [] };
+  let uid = 1;
+  for (const p of bags) {
+    if (!canPlaceBag(board, p)) return null;
+    board.bags.push({ ...p, uid: uid++ });
+  }
+  for (const p of items) {
+    if (!canPlaceItem(board, p)) return null;
+    board.items.push({ ...p, uid: uid++ });
+  }
+  return board;
 }
 
 /**

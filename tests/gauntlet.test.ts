@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyResult, claimReward, fight, isOver, loadRun, newRun, runWon, saveRun, type BattleSetup } from '../src/game/run';
 import { BOSSES } from '../src/data/bosses';
-import { BAG_REWARD_ID, BOSS_ROUNDS, GAUNTLET_LIVES, GAUNTLET_ROUNDS, bossBoard, bossFor, dailyBosses, nextBoss } from '../src/game/gauntlet';
+import { BAG_REWARD_ID, BOSS_ROUNDS, GAUNTLET_LIVES, GAUNTLET_ROUNDS, bossBoard, bossFor, dailyBosses, nextBoss, storedLayout } from '../src/game/gauntlet';
 import { CHAMPION_LIST, ITEM_BY_ID } from '../src/data';
 import { canPlaceItem } from '../src/game/grid';
 import { ghosts } from '../src/game/ghosts';
@@ -22,6 +22,8 @@ describe('gauntlet bosses', () => {
     for (const c of CHAMPION_LIST) for (const r of BOSS_ROUNDS) {
       const b = BOSSES.filter((x) => x.championId === c.id && x.round === r);
       expect(b.length, `${c.id} r${r}`).toBe(1);
+      // Stored layouts must match the item lists (run scripts/gauntlet-layouts.ts after changing a boss).
+      expect(storedLayout(b[0]), `${b[0].id} layout is stale`).not.toBeNull();
       const board = bossBoard(b[0]);
       expect(board.items.map((i) => i.defId).sort()).toEqual([...b[0].items].sort());
       for (const it of board.items) {

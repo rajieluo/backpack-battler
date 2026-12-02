@@ -4,7 +4,8 @@
  *
  * Item lists are hand-picked, starting from the strongest boards of thousands of simulated runs
  * (`npx vite-node scripts/gauntlet-search.ts`), then tuned with `npx vite-node scripts/gauntlet.ts`
- * so an average full-income board wins roughly 45% / 40% / 35% against them.
+ * so an average full-income bot board (plus the earlier boss rewards) wins roughly 45% / 40% / 35% against them.
+ * A player who plans a build should do better than that.
  * Boards are packed automatically from the lists (just enough Satchels and Pouches for the items), so item shape changes never break a boss.
  */
 export interface BossDef {
@@ -25,39 +26,39 @@ const boss = (championId: string, round: 5 | 10 | 15, plan: string, items: strin
 });
 
 export const BOSSES: BossDef[] = [
-  // ---- Round 5: Gatekeepers (Rare parts, no Epics yet) ----
-  boss('brakka', 5, 'Two War Hammers stun you while Chain Hauberk soaks hits.',
-    ['war_hammer', 'war_hammer', 'chain_hauberk', 'troll_hide']),
-  boss('lyra', 5, 'Runic Codex and Wailing Mask burst from range behind a Rimeguard Buckler.',
-    ['runic_codex', 'wailing_mask', 'rimeguard_buckler', 'primer_tome', 'garnet_shard']),
-  boss('pebble', 5, 'Hammers and HP: grows fast and shrugs off early damage.',
+  // ---- Round 5: Gatekeepers (Rare parts, at most one Epic) ----
+  boss('brakka', 5, 'Three War Hammers: every hit can stun, and Chain Hauberk soaks the rest.',
+    ['war_hammer', 'war_hammer', 'war_hammer', 'chain_hauberk']),
+  boss('lyra', 5, "An early Nature's Bulwark makes her hard to burst while Runic Codex and Wailing Mask fire away.",
+    ['natures_bulwark', 'wailing_mask', 'runic_codex', 'primer_tome', 'rimeguard_buckler']),
+  boss('pebble', 5, 'Two War Hammers and plenty of HP: grows fast and shrugs off early damage.',
     ['war_hammer', 'war_hammer', 'iron_plate', 'null_mantle', 'garnet_shard']),
-  boss('wren', 5, 'Fast arrows: two Hunter\'s Recurves and a Leech Blade to heal.',
-    ['hunters_recurve', 'hunters_recurve', 'leech_blade', 'warded_bracer']),
-  boss('kesh', 5, 'Zephyr Blade crits and a Runic Codex for fast Twin Fangs.',
-    ['zephyr_charm', 'runic_codex', 'wraith_cowl', 'primer_tome', 'garnet_shard']),
+  boss('wren', 5, "A Tempest Bow already: fast crit arrows, with a Leech Blade to heal.",
+    ['tempest_bow', 'hunters_recurve', 'leech_blade', 'warded_bracer']),
+  boss('kesh', 5, 'Tempest Bow crits and a Runic Codex for fast Twin Fangs, Wraith Cowl against mages.',
+    ['tempest_bow', 'runic_codex', 'wailing_mask', 'wraith_cowl', 'primer_tome']),
 
-  // ---- Round 10: Warlords (two or three Epics) ----
-  boss('brakka', 10, 'Crimson Drinker sustain, Colossus Maul HP and an Angel\'s Bargain revive.',
-    ['crimson_drinker', 'colossus_maul', 'angels_bargain', 'spiked_shield', 'garnet_shard']),
-  boss('lyra', 10, 'Hollowvoid Rod pierces your MR while Echoing Lantern keeps the spells coming.',
-    ['hollowvoid_rod', 'echoing_lantern', 'wailing_mask', 'rimeguard_buckler', 'primer_tome', 'garnet_shard']),
-  boss('pebble', 10, 'Mountainheart and Colossus Maul: a wall of HP that only gets bigger.',
-    ['mountainheart', 'colossus_maul', 'chain_hauberk', 'wraith_cowl', 'war_hammer', 'garnet_shard']),
-  boss('wren', 10, 'Boundless Edge crits on every Volley arrow, Specter Waltz for speed.',
-    ['boundless_edge', 'specter_waltz', 'leech_blade', 'hunters_recurve', 'null_mantle', 'warded_bracer']),
-  boss('kesh', 10, 'Boundless Orb crits on skills, Echoing Lantern for haste and MR.',
-    ['boundless_orb', 'echoing_lantern', 'wailing_mask', 'agility_cloak', 'agility_cloak', 'primer_tome']),
+  // ---- Round 10: Warlords ----
+  boss('brakka', 10, "Crimson Drinker sustain, Galeshot Longbow speed and Colossus Maul HP behind a Spiked Shield.",
+    ['crimson_drinker', 'colossus_maul', 'leviathan_slayer', 'ga_sword', 'war_hammer', 'spiked_shield']),
+  boss('lyra', 10, 'Hollowvoid Rod pierces your MR; Spirit Mantle, Frostcore and Rimeguard keep her alive.',
+    ['hollowvoid_rod', 'echoing_lantern', 'spirit_mantle', 'frostcore_aegis', 'rimeguard_buckler', 'wraith_cowl', 'primer_tome']),
+  boss('pebble', 10, "Colossus Maul HP, a fast-spinning boulder from Specter Waltz, and Angel's Bargain to get back up.",
+    ['angels_bargain', 'colossus_maul', 'specter_waltz', 'war_hammer', 'wraith_cowl']),
+  boss('wren', 10, 'Specter Waltz and Galeshot Longbow for a storm of arrows, Colossus Maul so you cannot just dive her.',
+    ['colossus_maul', 'specter_waltz', 'leviathan_slayer', 'zephyr_charm', 'leech_blade', 'null_mantle', 'warded_bracer']),
+  boss('kesh', 10, 'Boundless Orb lets her skills crit; Echoing Lantern and Runic Codex keep them coming.',
+    ['boundless_orb', 'echoing_lantern', 'tempest_bow', 'runic_codex', 'wailing_mask', 'wraith_cowl', 'agility_cloak', 'agility_cloak']),
 
-  // ---- Round 15: Tyrants (their Legendary and a full bag of Epics) ----
-  boss('brakka', 15, 'Berserker\'s Heart, Fallen King\'s Edge lifesteal and a Frostcore Aegis wall.',
-    ['berserkers_heart', 'fallen_kings_edge', 'colossus_maul', 'frostcore_aegis', 'wailing_mask', 'warded_bracer']),
-  boss('lyra', 15, 'Starcaller\'s Galaxy, Hollowvoid Rod and Echoing Lantern: the full mage.',
-    ['starcallers_galaxy', 'hollowvoid_rod', 'echoing_lantern', 'natures_bulwark', 'wailing_mask', 'ogre_sash']),
-  boss('pebble', 15, 'Worldspine Core and three HP Epics: the mountain at full size.',
-    ['worldspine_core', 'colossus_maul', 'mountainheart', 'natures_bulwark', 'giants_belt', 'garnet_shard']),
-  boss('wren', 15, 'Trapper\'s Snarebow, Boundless Edge and Specter Waltz: crit arrows everywhere.',
-    ['trappers_snarebow', 'boundless_edge', 'specter_waltz', 'fallen_kings_edge', 'null_mantle', 'chain_hauberk']),
-  boss('kesh', 15, 'Nightfall Kris, Wizard\'s Overhat and Frostwaltz Fan: skills that crit for double.',
-    ['nightfall_kris', 'wizards_overhat', 'frostwaltz_fan', 'gloomfire_staff', 'wraith_cowl', 'garnet_shard']),
+  // ---- Round 15: Tyrants ----
+  boss('brakka', 15, "Berserker's Heart, Fallen King's Edge lifesteal and a Frostcore Aegis wall.",
+    ['berserkers_heart', 'fallen_kings_edge', 'colossus_maul', 'frostcore_aegis', 'ga_sword']),
+  boss('lyra', 15, "Starcaller's Galaxy, two Hollowvoid Rods and a Stillstone Hourglass to dodge your burst.",
+    ['starcallers_galaxy', 'hollowvoid_rod', 'hollowvoid_rod', 'stillstone_hourglass', 'boundless_orb', 'wraith_cowl']),
+  boss('pebble', 15, 'Worldspine Core, Mountainheart and Thornweave Mail: the mountain at full size, and it hits back.',
+    ['worldspine_core', 'colossus_maul', 'mountainheart', 'bramble_mail', 'crimson_drinker', 'gloomfire_staff']),
+  boss('wren', 15, "Trapper's Snarebow, Boundless Edge and Specter Waltz: crit arrows everywhere, Sorrowveil HP behind them.",
+    ['trappers_snarebow', 'boundless_edge', 'specter_waltz', 'leviathan_slayer', 'sorrowveil', 'hunters_recurve', 'leech_blade']),
+  boss('kesh', 15, "Wizard's Overhat, Frostwaltz Fan and Specter Waltz: skills that crit for double, Sorrowveil HP to survive yours.",
+    ['wizards_overhat', 'frostwaltz_fan', 'specter_waltz', 'hollowvoid_rod', 'sorrowveil', 'wraith_cowl']),
 ];

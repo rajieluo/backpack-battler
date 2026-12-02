@@ -66,7 +66,8 @@ export function showBossInfo(scene: Phaser.Scene, day: string, focus: BossDef, o
   root.add(scene.add.graphics().fillStyle(0x12101b, 1).fillRoundedRect(PX + 20, y, PW - 40, boardH, 14));
   root.add(miniBoard(scene, board, PX + 32, y + 12, PW - 64, boardH - 24));
   y += boardH + 16;
-  const ids = [...board.items].sort((a, b) => (ITEM_BY_ID[b.defId].rarity > ITEM_BY_ID[a.defId].rarity ? 1 : -1)).map((i) => i.defId);
+  const rank = { Legendary: 0, Epic: 1, Rare: 2, Common: 3 } as const;
+  const ids = [...board.items].sort((a, b) => rank[ITEM_BY_ID[a.defId].rarity] - rank[ITEM_BY_ID[b.defId].rarity]).map((i) => i.defId);
   const names = [...new Set(ids)].map((id) => {
     const n = ids.filter((x) => x === id).length;
     return `${ITEM_BY_ID[id].name}${n > 1 ? ` ×${n}` : ''}`;
