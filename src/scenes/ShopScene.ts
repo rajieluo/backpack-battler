@@ -3,7 +3,7 @@ import { getDef, priceOf, craftCost, sellValue, CHAMPIONS, ITEM_BY_ID, RECIPES, 
 import { BOARD_H, BOARD_W, canPlaceBag, canPlaceItem, cellsOf, recipeFor, neighbours, pendingMerges, size, shapeCells, cellCount, type Placed, type Rot } from '../game/grid';
 import { computeStats } from '../sim/combat';
 import {
-  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, opponentPool, type PoolSlot, canMove, buyTo, canSell, combineOnto, fight, find, move, reroll, rotate, saveRun, sell, toggleLock, winStreak, type Where,
+  BENCH_SIZE, REROLL_COST, WINS_TO_WIN, buy, opponentPool, type PoolSlot, canMove, buyTo, canSell, combineOnto, fight, find, move, reroll, rotate, saveRun, savedAfterFight, sell, toggleLock, winStreak, type Where,
 } from '../game/run';
 import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
@@ -771,7 +771,8 @@ export class ShopScene extends Phaser.Scene {
     const run = this.run;
     session.battle = fight(run);
     sfx.play('fightStart');
-    saveRun(run);
+    // Save the run as it is after this fight, so leaving mid-fight can't skip it or keep consumables.
+    saveRun(savedAfterFight(run, session.battle));
     this.scene.start('battle');
   }
 }

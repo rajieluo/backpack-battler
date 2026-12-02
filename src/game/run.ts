@@ -393,7 +393,11 @@ function recap(setup: BattleSetup): Pick<RoundRecord, 'hp' | 'maxHp' | 'taken' |
   };
 }
 
-export function applyResult(run: RunState, setup: BattleSetup): void {
+/**
+ * Applies a fight's outcome to the run: wins/lives, history, used-up consumables, next round's shop.
+ * `record: false` skips recording the board as a ghost (the fight start already did, see savedAfterFight).
+ */
+export function applyResult(run: RunState, setup: BattleSetup, opts: { record?: boolean } = {}): void {
   const won = setup.result.winner === 0;
   const before = { wins: run.wins, lives: run.lives };
   if (won) run.wins++;
@@ -411,7 +415,7 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   });
   // Record the board this player fought with, so later players at this round can fight it.
   // Test runs (Legendary from round 1) stay out of the pool so they never face real players.
-  if (!run.test) ghosts.record(run, run.round, setup.playerBoard, won, before);
+  if (opts.record !== false && !run.test) ghosts.record(run, run.round, setup.playerBoard, won, before);
   // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
   run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;
@@ -420,6 +424,18 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   const coins = run.board.items.reduce((s, i) => s + (ITEM_BY_ID[i.defId].goldPerRound ?? 0), 0);
   run.gold += incomeFor(run.round) + coins + (won ? 1 : 0);
   rollShop(run);
+}
+
+/**
+ * The run as it will be once `setup` is applied, for saving when the fight starts (Roger, Dec 2).
+ * The fight's outcome is already decided then, so closing or reloading mid-fight resumes after it:
+ * consumables are used up and the result counts, instead of the fight never having happened.
+ * Records the ghost now; BattleScene applies the result to the live run later with record: false.
+ */
+export function savedAfterFight(run: RunState, setup: BattleSetup): RunState {
+  const after = structuredClone(run);
+  applyResult(after, setup);
+  return after;
 }
 
 const SAVE_KEY = 'backpack-battler:run:v1';
