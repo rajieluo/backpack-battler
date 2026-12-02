@@ -541,6 +541,20 @@ export const ITEM_ART: Record<string, string> = {
     rod('M218 352 L262 430', '#5a4630', 14) + line('M226 370 L240 362 M236 388 L250 380 M246 406 L260 398', '#8a6a46', 3) +
     path('M286 480 A30 30 0 1 1 256 446 A22 22 0 1 0 286 480Z', '#e8dcff') +
     star(96, 112, 7, '#e8dcff', 0.5) + star(168, 266, 6, '#e8dcff', 0.5) + spark(244, 290, 10, '#d9c2ff'),
+
+  blast_powder_barrel: // Legendary, Fizzwick. 2x3: a banded powder keg with a skull label, three bombs and a lit fuse
+    circ(100, 170, 110, 'rgba(255,140,40,0.14)', NS) +
+    path('M40 110 Q30 190 40 270 Q100 290 160 270 Q170 190 160 110 Q100 92 40 110Z', '#8a5a32') +
+    line('M44 140 Q100 156 156 140 M38 190 Q100 206 162 190 M44 240 Q100 256 156 240', '#5a3a1f', 5) +
+    path('M38 124 Q100 140 162 124 L162 136 Q100 152 38 136Z', steelD, 'stroke-width="3"') +
+    path('M38 250 Q100 266 162 250 L162 262 Q100 278 38 262Z', steelD, 'stroke-width="3"') +
+    ell(100, 110, 60, 16, '#b07a46') + ell(100, 110, 44, 10, '#3a2414', NS) +
+    rect(70, 172, 60, 44, cream, 6) + circ(100, 190, 11, O, NS) + circ(96, 188, 3, cream, NS) + circ(104, 188, 3, cream, NS) + rect(94, 198, 12, 8, O, 1, NS) +
+    circ(48, 64, 26, '#2a2a36') + circ(40, 56, 7, HI, NS) + rect(42, 30, 12, 12, steelD, 2) +
+    circ(152, 70, 22, '#2a2a36') + circ(146, 63, 6, HI, NS) + rect(146, 40, 12, 10, steelD, 2) +
+    circ(100, 50, 18, '#2a2a36') + circ(95, 45, 5, HI, NS) +
+    line('M48 30 Q60 8 84 14 Q96 18 102 6', '#c9b48a', 4) +
+    spark(104, 6, 14, '#ffd84d') + spark(116, 14, 7, '#ff7a1a'),
 };
 
 /**
