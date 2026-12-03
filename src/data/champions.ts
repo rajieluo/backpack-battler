@@ -310,12 +310,12 @@ const VARRO: ChampionDef = {
   skills: [
     {
       name: 'My Best Weapon',
-      desc: 'My Best Weapon (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (reach 120, +10 for each cell of weapon length past 2, up to 160) for 8 + 35% AD + 50% of that weapon\'s AD physical damage plus 25% AP as magic damage. Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
+      desc: 'My Best Weapon (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (reach 120, +10 for each cell of weapon length past 2, up to 160) for 8 + 40% AD + 35% of that weapon\'s AD physical damage plus 25% AP as magic damage. Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
       cost: 30,
       cooldown: 5,
       range: 120,
       fx: 'swing',
-      weaponSwing: { base: 8, ad: 0.35, ap: 0.25, wpnAd: 0.5, wpnAp: 0, reach: 120, perCell: 10, blades: 2 },
+      weaponSwing: { base: 8, ad: 0.4, ap: 0.25, wpnAd: 0.35, wpnAp: 0, reach: 120, perCell: 10, blades: 2 },
     },
     {
       name: 'Blade Step',
