@@ -47,37 +47,6 @@ const spikes = (cx: number, cy: number, r0: number, r1: number, n: number, half:
 const heart = (x: number, y: number, r: number, fill: string, extra = '') =>
   path(`M${x} ${y + r} C${x - r * 1.6} ${y - r * 0.1} ${x - r * 0.9} ${y - r * 1.3} ${x} ${y - r * 0.45} C${x + r * 0.9} ${y - r * 1.3} ${x + r * 1.6} ${y - r * 0.1} ${x} ${y + r}Z`, fill, extra);
 const g = (transform: string, body: string) => `<g transform="${transform}">${body}</g>`;
-/**
- * A curved katana blade along a quadratic Bezier (S -> C -> E, spine side), edge on the convex side.
- * Returns the blade polygon plus helpers for lines that follow the curve (hamon, ridge).
- */
-const katana = (S: [number, number], C: [number, number], E: [number, number], w0: number, w1: number) => {
-  const at = (t: number) => {
-    const u = 1 - t;
-    const x = u * u * S[0] + 2 * u * t * C[0] + t * t * E[0], y = u * u * S[1] + 2 * u * t * C[1] + t * t * E[1];
-    let tx = 2 * u * (C[0] - S[0]) + 2 * t * (E[0] - C[0]), ty = 2 * u * (C[1] - S[1]) + 2 * t * (E[1] - C[1]);
-    const l = Math.hypot(tx, ty); tx /= l; ty /= l;
-    return { x, y, nx: -ty, ny: tx, w: w0 + (w1 - w0) * t };
-  };
-  const f = (n: number) => +n.toFixed(1);
-  /** A polyline at fraction k of the blade width from the spine (0 = spine, 1 = edge), t from a to b, optional wave. */
-  const along = (k: number, a: number, b: number, wave = 0, waves = 0) => {
-    let d = '';
-    for (let i = 0; i <= 40; i++) {
-      const t = a + ((b - a) * i) / 40, p = at(t), o = p.w * k + wave * Math.sin(i / 40 * Math.PI * 2 * waves);
-      d += `${i ? 'L' : 'M'}${f(p.x + p.nx * o)} ${f(p.y + p.ny * o)} `;
-    }
-    return d;
-  };
-  // blade outline: spine out to the tip, kissaki curving from the tip back to the edge, edge home
-  const K = 0.9, e = at(1), ke = at(K), kc = at(0.99);
-  const tip = { x: f(e.x + e.nx * e.w * 0.3), y: f(e.y + e.ny * e.w * 0.3) };
-  let d = along(0, 0, 0.965) + `L${tip.x} ${tip.y} `;
-  d += `Q${f(kc.x + kc.nx * kc.w * 1.1)} ${f(kc.y + kc.ny * kc.w * 1.1)} ${f(ke.x + ke.nx * ke.w)} ${f(ke.y + ke.ny * ke.w)} `;
-  for (let i = 40; i >= 0; i--) { const p = at((K * i) / 40); d += `L${f(p.x + p.nx * p.w)} ${f(p.y + p.ny * p.w)} `; }
-  return { d: d + 'Z', along, at, tip };
-};
-
 // ---- the art: inner SVG markup per item id ----
 export const ITEM_ART: Record<string, string> = {
   // ================= Common =================
@@ -357,56 +326,24 @@ export const ITEM_ART: Record<string, string> = {
     path('M84 148 Q100 136 116 148', 'none', `stroke="${O}" stroke-width="5" stroke-linecap="round"`) +
     line('M82 116 Q80 150 86 190 M118 116 Q120 160 114 200', '#9b5de5', 5, 'stroke-linecap="round"'),
 
-  boundless_edge: // ['####..', '..####']: an impossibly long katana (Roger, Dec 3), handle top-left, blade curving down into the lower row
-    (() => {
-      const k = katana([140, 52], [370, 125], [588, 140], 24, 17);
-      const wrap = Array.from({ length: 6 }, (_, i) => { const x = -98 + i * 16; return `M${x} 0 L${x + 16} 24 M${x} 24 L${x + 16} 0`; }).join(' ');
-      // wind (it is built from Zephyr Blade) swirling around the blade (Roger): two strands spiral along the curve,
-      // the half of each turn behind the blade is drawn under it, the half in front over it
-      const f1 = (n: number) => +n.toFixed(1);
-      // how far the wind can reach past the spine (side -1) and past the edge (side +1) at t before leaving the item's cells,
-      // smoothed over nearby t, so the spiral leans to whichever side has room instead of being cut off
-      const inCells = (x: number, y: number) => y > 6 && y < 194 && (x < 200 ? x > 6 && y < 94 : x < 400 || (x < 594 && y > 106));
-      const reach = (t: number, side: 1 | -1) => {
-        const p = k.at(t), base = side > 0 ? p.w : 0;
-        let r = 0;
-        while (r < 70 && inCells(p.x + p.nx * (base + side * (r + 6)), p.y + p.ny * (base + side * (r + 6)))) r += 2;
-        return r;
-      };
-      const win = [-0.06, -0.045, -0.03, -0.015, 0, 0.015, 0.03, 0.045, 0.06], clampT = (t: number) => Math.min(1, Math.max(0, t));
-      const low = (t: number, side: 1 | -1) => Math.min(...win.map((d) => reach(clampT(t + d), side)));
-      const room = (t: number, side: 1 | -1) => win.reduce((sum, d) => sum + low(clampT(t + d), side), 0) / win.length;
-      const swirl = (phase: number, a: number, b: number, turns: number, amp: number) => {
-        let back = '', front = '', prev: boolean | null = null, last = '';
-        for (let i = 0; i <= 160; i++) {
-          const s = i / 160, t = a + (b - a) * s, p = k.at(t), ph = phase + Math.PI * 2 * turns * s;
-          const up = Math.min(amp, room(t, -1)), down = Math.min(amp, room(t, 1)), r = Math.pow(Math.sin(Math.PI * Math.min(1, s * 1.15)), 0.7);
-          const o = p.w / 2 + r * ((down - up) / 2 + ((p.w + down + up) / 2) * Math.sin(ph));
-          const pt = `${f1(p.x + p.nx * o)} ${f1(p.y + p.ny * o)}`, isFront = Math.cos(ph) > 0;
-          if (isFront !== prev) { const seg = `M${last || pt} `; if (isFront) front += seg; else back += seg; }
-          if (isFront) front += `L${pt} `; else back += `L${pt} `;
-          prev = isFront; last = pt;
-        }
-        return { back, front };
-      };
-      const gust = (d: string, c: string, w: number) => path(d, 'none', `stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`);
-      const sA = swirl(0, 0.05, 0.95, 3, 58), sB = swirl(Math.PI * 0.8, 0.12, 0.92, 2.5, 42);
-      const behind = gust(sA.back, '#c9f5dc', 5) + gust(sB.back, '#8fdcb0', 3.5);
-      const inFront = gust(sA.front, '#4fae86', 8) + gust(sA.front, '#effff6', 4.5) + gust(sB.front, '#4fae86', 6.5) + gust(sB.front, '#b6f0cf', 3);
-      const wind = behind;
-      return wind + path(k.d, steel) +
-        path(k.along(0.6, 0.02, 0.9, 2.2, 9) + k.along(1, 0.9, 0.02).replace('M', 'L') + 'Z', '#eef4fa', NS) +
-        line(k.along(0.6, 0.02, 0.9, 2.2, 9), '#a9b6c6', 2) +
-        path(k.along(0, 0.02, 0.97) + k.along(0.28, 0.97, 0.02).replace('M', 'L') + 'Z', HI, NS) +
-        line(k.along(0.3, 0.04, 0.9), steelD, 3) +
-        line(k.along(0.42, 0.16, 0.34) + k.along(0.42, 0.5, 0.68), '#b48cff', 3, 'opacity=".85"') +
-        g('translate(140 52) rotate(17.6)',
-          rect(-104, 0, 100, 24, '#ece4cf', 5) + line(wrap, '#2b2f52', 7, 'stroke-linecap="butt"') + rect(-104, 0, 100, 24, 'none', 5) +
-          rect(-114, -1, 14, 26, gold, 5) + rect(-10, -1, 12, 26, goldD, 3) +
-          ell(6, 12, 8, 31, '#3d3a4c') + line('M6 -12 V36', goldD, 2.5) +
-          poly([14, 0, 28, 0, 28, 24, 14, 24], gold)) +
-        inFront + spark(k.tip.x - 30, k.tip.y - 26, 15, '#fff6c9') + spark(370, 46, 9, '#e9dbff');
-    })(),
+  boundless_edge: // ['####..', '..####']: a lightning-bolt sword whose blade zig-zags to fill both rows (Roger, Dec 3), handle top-left
+    // blade: upper run along row 1, a jag back down-left through the overlap, lower run along row 2 to the tip
+    poly([126, 28, 385, 40, 318, 108, 548, 122, 595, 150, 548, 178, 232, 172, 282, 80, 126, 72], steel) +
+    poly([126, 28, 385, 40, 368, 58, 126, 44], HI, NS) + poly([318, 108, 548, 122, 566, 134, 304, 124], HI, NS) +
+    poly([282, 80, 126, 72, 126, 62, 290, 68], 'rgba(60,70,110,0.28)', NS) + poly([232, 172, 548, 178, 570, 166, 248, 160], 'rgba(60,70,110,0.28)', NS) +
+    // the storm in the steel: a glowing bolt down the middle of every run
+    line('M140 51 L338 54 L280 146 L572 150', '#7fd8ff', 13, 'stroke-linejoin="miter" opacity=".55"') +
+    line('M140 51 L338 54 L280 146 L572 150', '#fff27a', 5, 'stroke-linejoin="miter"') +
+    // hilt: crossguard with bolt-shaped quillons, wrapped grip, pommel
+    poly([112, 8, 136, 22, 128, 50, 136, 78, 112, 92, 120, 66, 112, 50, 120, 34], gold) + line('M124 30 L120 50 L124 70', goldD, 3) +
+    rect(34, 38, 80, 24, '#33305a', 6) + line('M48 38 L56 62 M64 38 L72 62 M80 38 L88 62 M96 38 L104 62', '#7fd8ff', 4) +
+    poly([34, 34, 34, 66, 12, 50], gold) + circ(28, 50, 6, '#7fd8ff') +
+    // stray sparks crackling off the blade into the open corners
+    line('M232 8 L246 20 L238 22 L252 34', '#fff27a', 4, 'stroke-linejoin="miter"') +
+    line('M430 100 L444 108 L436 110 L452 116', '#fff27a', 4, 'stroke-linejoin="miter"') +
+    line('M214 132 L226 146 L218 148 L230 162', '#7fd8ff', 4, 'stroke-linejoin="miter"') +
+    line('M380 186 L396 192 L390 196 L404 198', '#7fd8ff', 3.5, 'stroke-linejoin="miter"') +
+    spark(574, 114, 12, '#fff6c9') + spark(360, 82, 8, '#e9dbff') + spark(160, 90, 7, '#fff6c9'),
 
   crimson_drinker: // sword with crossguard, ['.#.','###','.#.'x4]
     path('M150 6 Q170 30 166 46 A16 16 0 0 1 134 46 Q130 30 150 6Z', red) +
