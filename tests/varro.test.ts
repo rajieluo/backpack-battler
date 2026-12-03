@@ -44,7 +44,7 @@ describe('Varro, the Hundred Blades', () => {
       }
       return sum / n;
     };
-    expect(swingDmg(['ga_sword'])).toBeGreaterThan(swingDmg(['wooden_sword']) + 10);
+    expect(swingDmg(['ga_sword'])).toBeGreaterThan(swingDmg(['wooden_sword']) + 5);
     const r = simulate(fighter('varro', ['wooden_sword']), fighter('brakka', ['iron_plate']), 3);
     expect(r.snapshots.some((s) => (s.blades ?? []).some((b) => b[2] === 0))).toBe(true);
     // never more than 8 on the ground

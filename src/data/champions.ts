@@ -286,7 +286,8 @@ export const FIZZWICK: ChampionDef = {
  * Balance (Dec 3, scripts/varro.ts vs bots, N=60): ~52% overall (r1 48, r5 56, r9 51, r13 46). She came in far too strong
  * (r1 80%), so base HP/AD, Arsenal and the swing were cut and HP moved into per-round growth.
  * Roger then felt her damage was still too high (Dec 3): Arsenal +1/weapon, swing 15% AD, recall 1/blade + 8 slash,
- * Blade Step 15% damage reduction instead of armor/MR. HP 95 + 10/round (Roger). Now ~44% (r1 55, r5 44, r9 41, r13 41).
+ * Blade Step 15% damage reduction instead of armor/MR. HP 95 + 10/round (Roger). Swing flattened to 12 + 35% AD + 40% weapon AD and
+ * Blade Step 30% (Roger, so Crimson Drinker isn't everything): ~54% (r1 66, r5 56, r9 49, r13 45).
  */
 /** Varro, the Hundred Blades (Roger, Dec 3): melee weaponmaster (made a woman, Roger Dec 3). Swings the best weapon in her bag, dashes through the enemy (Blade Step won over Riposte in Roger's test), and leaves blades to recall. */
 const VARRO: ChampionDef = {
@@ -309,12 +310,12 @@ const VARRO: ChampionDef = {
   skills: [
     {
       name: 'Arsenal Swing',
-      desc: 'Arsenal Swing (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (longer weapons reach further) for 5 + 15% AD + 100% of that weapon\'s AD physical damage (staffs add 40% of their AP as magic damage). Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
+      desc: 'Arsenal Swing (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (longer weapons reach further) for 12 + 35% AD + 40% of that weapon\'s AD physical damage (staffs add 40% of their AP as magic damage). Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
       cost: 30,
       cooldown: 5,
       range: 80,
       fx: 'swing',
-      weaponSwing: { base: 5, ad: 0.15, wpnAd: 1, wpnAp: 0.4, reach: 80, perCell: 15, blades: 2 },
+      weaponSwing: { base: 12, ad: 0.35, wpnAd: 0.4, wpnAp: 0.4, reach: 80, perCell: 15, blades: 2 },
     },
     {
       name: 'Blade Step',
