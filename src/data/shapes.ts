@@ -7,7 +7,7 @@
 export const SHAPES: Record<string, string[]> = {
   // 8 cells (were 2x4)
   boundless_edge: ['####..', '..####'], // long blade: two 4-cell rows offset by two (Roger)
-  crimson_drinker: ['.#.', '###', '.#.', '.#.', '.#.', '.#.'], // sword with crossguard
+  crimson_drinker: ['.#.', '.#.', '.#.', '.#.', '###', '.#.'], // sword with crossguard, blade up (hilt at the bottom, so My Best Weapon swings it hilt-first; Roger)
   angels_bargain: ['.##.', '####', '.##.'], // cross
   galeshot_longbow: ['#.#.#', '#####'], // W: three prongs (Roger: W for bows)
   wizards_overhat: ['.##.', '.##.', '####'], // hat
