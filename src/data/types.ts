@@ -110,7 +110,7 @@ export interface ItemDef {
    * blasts it away (knockback at `knock.speed` for `knock.duration` s) on top of its damage. */
   bouncingMines?: { speed: number; knock: { speed: number; duration: number } };
   /** Legendary (Varro): blades on the field can number `max` instead of the champion's limit, and Arsenal Swing drops `swing` more. */
-  bladeSheath?: { max: number; swing: number };
+  bladeSheath?: { max: number; swing: number; slash?: number };
   /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */
   ultResetSkill?: 0 | 1;
   /** Each basic attack also fires a second arrow for this share of its damage (no further on-hit effects). */
@@ -198,9 +198,9 @@ export interface SkillDef {
    * Blade Step (Varro): a visible charge at `speed` straight through the enemy, ending `past` units beyond its far edge
    * (stopped early by a wall). A blade drops where the charge starts and every `every` units along the path, so the
    * line of steel crosses the enemy for Blade Recall. The skill's `damage` lands once, as the charge passes through.
-   * Varro gains `resist` armor and magic resist from the start of the charge until `resistFor` s after it ends.
+   * Varro takes `reduce` (fraction) less damage from the start of the charge until `reduceFor` s after it ends.
    */
-  dashThrough?: { speed: number; past: number; every: number; resist: number; resistFor: number };
+  dashThrough?: { speed: number; past: number; every: number; reduce: number; reduceFor: number };
   /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */
   mineAmp?: number;
   rock?: {

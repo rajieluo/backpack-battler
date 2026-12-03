@@ -1213,7 +1213,7 @@ export class BattleScene extends Phaser.Scene {
       case 'armor': {
         if (e.t === 0) break;
         const p = this.ballPos(e.side);
-        floatText(this, p.x, p.y + 50, `+${e.amount} ${e.stat === 'mr' ? '🧿' : '🛡️'}`, '#cbd5e1', 18);
+        floatText(this, p.x, p.y + 50, e.stat === 'dr' ? `🛡️ -${e.amount}% dmg` : `+${e.amount} ${e.stat === 'mr' ? '🧿' : '🛡️'}`, '#cbd5e1', 18);
         break;
       }
       case 'shield': {

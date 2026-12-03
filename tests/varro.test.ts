@@ -20,13 +20,13 @@ describe('Varro, the Hundred Blades', () => {
     expect(strongestWeapon(board(['iron_plate', 'garnet_shard']))).toBeNull();
   });
 
-  it('Arsenal: +2 AD per different weapon, up to 4; swing reach grows with the weapon length', () => {
+  it('Arsenal: +1 AD per different weapon, up to 4; swing reach grows with the weapon length', () => {
     const base = computeStats('varro', 1, board([])).ad;
-    expect(computeStats('varro', 1, board(['wooden_sword'])).ad).toBe(base + 8 + 2);
-    expect(computeStats('varro', 1, board(['wooden_sword', 'wooden_sword'])).ad).toBe(base + 16 + 2);
+    expect(computeStats('varro', 1, board(['wooden_sword'])).ad).toBe(base + 8 + 1);
+    expect(computeStats('varro', 1, board(['wooden_sword', 'wooden_sword'])).ad).toBe(base + 16 + 1);
     const five = ['wooden_sword', 'quill_dagger', 'ga_sword', 'leech_blade', 'blasting_wand'];
     const st5 = computeStats('varro', 1, board(five));
-    expect(st5.ad - base - 8 - 20 - 13).toBe(8);
+    expect(st5.ad - base - 8 - 20 - 13).toBe(4);
     const fists = computeStats('varro', 1, board([])).swingReach!;
     const sword = computeStats('varro', 1, board(['wooden_sword'])).swingReach!; // 1x2
     const big = computeStats('varro', 1, board(['ga_sword'])).swingReach!; // 2x4
@@ -78,20 +78,27 @@ describe('Varro, the Hundred Blades', () => {
     expect(seen).toBe(1);
   });
 
-  it('Blade Step gives +20 armor and MR from the charge until 2s after it', () => {
-    for (let seed = 1; seed <= 20; seed++) {
+  it('Blade Step: 15% less damage taken from the charge until 2s after it (no armor change)', () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 30 && checked < 3; seed++) {
       const r = simulate(fighter('varro', ['wooden_sword']), fighter('brakka', ['iron_plate']), seed);
       const d = r.events.find((e) => e.kind === 'dash' && e.side === 0);
-      if (!d || d.kind !== 'dash' || d.t + d.dur + 2.5 > r.duration) continue;
+      if (!d || d.kind !== 'dash') continue;
       const before = r.snapshots.find((s) => s.t >= d.t - 0.05 - 1e-9)!;
-      const during = r.snapshots.find((s) => s.t >= d.t + d.dur + 1 - 1e-9)!;
-      const after = r.snapshots.find((s) => s.t >= d.t + d.dur + 2.2 - 1e-9)!;
-      expect(during.armor[0] - before.armor[0]).toBe(20);
-      expect(during.mr[0] - before.mr[0]).toBe(20);
-      expect(after.armor[0]).toBe(before.armor[0]);
-      return;
+      const during = r.snapshots.find((s) => s.t >= d.t + d.dur + 1 - 1e-9);
+      if (during) expect(during.armor[0]).toBe(before.armor[0]);
+      const until = d.t + d.dur + 2;
+      for (const e of r.events) {
+        if (e.kind !== 'hit' || e.side !== 1 || e.magic || e.amount < 4) continue;
+        const snap = r.snapshots.find((s) => s.t >= e.t - 1e-9) ?? r.snapshots[r.snapshots.length - 1];
+        const plain = (e.amount * 100) / (100 + snap.armor[0]);
+        const inside = e.t >= d.t && e.t < until - 0.06;
+        const outside = e.t < d.t - 0.06 || e.t > until + 0.06;
+        if (inside) { expect(e.amount - e.blocked).toBeCloseTo(plain * 0.85, 1); checked++; }
+        else if (outside && e.t < d.t) expect(e.amount - e.blocked).toBeCloseTo(plain, 1);
+      }
     }
-    throw new Error('no Blade Step seen');
+    expect(checked).toBeGreaterThan(0);
   });
 
   it('Blade Step damage does not depend on the weapon', () => {

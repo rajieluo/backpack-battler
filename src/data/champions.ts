@@ -285,6 +285,8 @@ export const FIZZWICK: ChampionDef = {
 /**
  * Balance (Dec 3, scripts/varro.ts vs bots, N=60): ~52% overall (r1 48, r5 56, r9 51, r13 46). He came in far too strong
  * (r1 80%), so base HP/AD, Arsenal and the swing were cut and HP moved into per-round growth.
+ * Roger then felt his damage was still too high (Dec 3): Arsenal +1/weapon, swing 15% AD, recall 1/blade + 8 slash,
+ * Blade Step 15% damage reduction instead of armor/MR. Now ~43% (r1 39, r5 45, r9 42, r13 42).
  */
 /** Varro, the Hundred Blades (Roger, Dec 3): melee weaponmaster. Swings the best weapon in his bag, dashes through the enemy (Blade Step won over Riposte in Roger's test), and leaves blades to recall. */
 const VARRO: ChampionDef = {
@@ -298,7 +300,7 @@ const VARRO: ChampionDef = {
   attackSpeed: 0.75,
   body: { radius: 30, speed: 280, attackRange: 130, chase: 0 },
   icon: '⚔️',
-  passive: 'Arsenal: +2 AD for each different Weapon in your bag (up to 4). Every 2nd basic attack, and his skills, drop blades that stick in the ground past the enemy (up to 8; a new one pushes out the oldest).',
+  passive: 'Arsenal: +1 AD for each different Weapon in your bag (up to 4). Every 2nd basic attack, and his skills, drop blades that stick in the ground past the enemy (up to 8; a new one pushes out the oldest).',
   ultimate: 'Blade Recall: charges as you spend mana on skills and land basic attacks. Each time it fills with the enemy in basic attack range, every blade flies back to Varro, hurting the enemy each time one passes through it, then he slashes the enemy.',
   armorMult: 1,
   baseArmor: 15,
@@ -307,27 +309,27 @@ const VARRO: ChampionDef = {
   skills: [
     {
       name: 'Arsenal Swing',
-      desc: 'Arsenal Swing (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (longer weapons reach further) for 5 + 30% AD + 100% of that weapon\'s AD physical damage (staffs add 40% of their AP as magic damage). Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
+      desc: 'Arsenal Swing (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (longer weapons reach further) for 5 + 15% AD + 100% of that weapon\'s AD physical damage (staffs add 40% of their AP as magic damage). Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
       cost: 30,
       cooldown: 5,
       range: 80,
       fx: 'swing',
-      weaponSwing: { base: 5, ad: 0.3, wpnAd: 1, wpnAp: 0.4, reach: 80, perCell: 15, blades: 2 },
+      weaponSwing: { base: 5, ad: 0.15, wpnAd: 1, wpnAp: 0.4, reach: 80, perCell: 15, blades: 2 },
     },
     {
       name: 'Blade Step',
-      desc: 'Blade Step (20 mana, 7s cooldown): charge straight through the enemy, dealing 5 + 30% AD physical damage as you pass, and leave a trail of blades behind you (one where you start, then one every 110 units). +20 armor and magic resist from the start of the charge until 2s after it.',
+      desc: 'Blade Step (20 mana, 7s cooldown): charge straight through the enemy, dealing 5 + 30% AD physical damage as you pass, and leave a trail of blades behind you (one where you start, then one every 110 units). Takes 15% less damage from the start of the charge until 2s after it.',
       cost: 20,
       cooldown: 7,
       range: 200,
       fx: 'dash',
       damage: { base: 5, ad: 0.3 },
-      dashThrough: { speed: 900, past: 70, every: 110, resist: 20, resistFor: 2 },
+      dashThrough: { speed: 900, past: 70, every: 110, reduce: 0.15, reduceFor: 2 },
     },
   ],
   blades: { max: 8, perAutos: 2, past: [40, 90] },
-  arsenal: { adPer: 2, max: 4 },
-  ult: { kind: 'recall', name: 'Blade Recall', icon: '🗡️', charge: 110, chargePerAuto: 6, range: 130, speed: 1100, perBlade: { base: 3, ad: 0.15 }, slash: { base: 10, ad: 0.8 } },
+  arsenal: { adPer: 1, max: 4 },
+  ult: { kind: 'recall', name: 'Blade Recall', icon: '🗡️', charge: 110, chargePerAuto: 6, range: 130, speed: 1100, perBlade: { base: 1, ad: 0.15 }, slash: { base: 8, ad: 0.8 } },
   auto: { look: 'slash' },
   starter: ['wooden_sword', 'warded_bracer'],
 };

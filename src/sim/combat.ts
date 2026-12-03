@@ -44,7 +44,7 @@ export type BattleEvent =
   | { t: number; kind: 'hit'; side: Side; uid: number; amount: number; blocked: number; crit: boolean; magic: boolean; skill?: string }
   | { t: number; kind: 'cast'; side: Side; skill: string; slot: 0 | 1 }
   | { t: number; kind: 'heal'; side: Side; uid: number; amount: number }
-  | { t: number; kind: 'armor'; side: Side; uid: number; amount: number; stat?: 'armor' | 'mr' }
+  | { t: number; kind: 'armor'; side: Side; uid: number; amount: number; stat?: 'armor' | 'mr' | 'dr' }
   | { t: number; kind: 'shield'; side: Side; uid: number; amount: number }
   | { t: number; kind: 'thorns'; side: Side; amount: number }
   | { t: number; kind: 'stun'; side: Side; uid: number; duration: number }
@@ -307,9 +307,9 @@ interface FighterRt extends FighterStats {
   /** Blade Step: charging straight ahead until `until` (ignores the enemy's body), dropping blades along the way. */
   charge: { until: number; vx: number; vy: number; land: (t: number) => void; hit: boolean; lastX: number; lastY: number; every: number } | null;
   /** Blade Step: bonus armor and magic resist (already added to armor/mr) and when it comes off. */
-  chargeResist: { amount: number; until: number } | null;
+  chargeReduce: { amount: number; until: number } | null;
   /** Hundredfold Scabbard (Varro legendary): more blades allowed, and Arsenal Swing drops extra. */
-  bladeSheath: { max: number; swing: number } | null;
+  bladeSheath: { max: number; swing: number; slash?: number } | null;
 }
 
 /** Varro's Arsenal Swing weapon: the Weapon in the bag with the highest shop price; ties go to more AD. */
@@ -490,7 +490,7 @@ function buildFighter(f: FighterInput): FighterRt {
     ...weaponOf(champ, f.board),
     recalling: false,
     charge: null,
-    chargeResist: null,
+    chargeReduce: null,
     bladeSheath: items.map((i) => i.def.bladeSheath).filter((b) => !!b).sort((a, b) => b!.max - a!.max)[0] ?? null,
   };
 }
@@ -729,7 +729,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // The slash follows the last blade home, so the enemy gets a little leeway to have drifted out of the trigger range.
     if (gap() > ult.range + RECALL_SLASH_LEEWAY || t <= foe.veilUntil) return;
     const crit = ultCrit(f);
-    const dmg = Math.round((ult.slash.base + ult.slash.ad * f.ad) * (crit ? f.skillCritMult : 1));
+    const dmg = Math.round((ult.slash.base + (f.bladeSheath?.slash ?? 0) + ult.slash.ad * f.ad) * (crit ? f.skillCritMult : 1));
     const { blocked } = takeDamage(foe, dmg, t, false, 'ult');
     events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: 'Recall Slash' });
     reflectThorns(side, t);
@@ -1069,7 +1069,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     if (t <= attacker.berserkUntil) amount *= 1 + attacker.berserkAmp;
     const pen = magic ? attacker.magicPen : src === 'thorns' ? 0 : attacker.armorPen;
     const stat = Math.max(0, (magic ? f.mr : f.armor) * (1 - pen));
-    const landed = (amount * 100) / (100 + stat);
+    // Blade Step (Varro): less damage taken during the charge and a little after.
+    const landed = ((amount * 100) / (100 + stat)) * (f.chargeReduce ? 1 - f.chargeReduce.amount : 1);
     const fromShield = Math.min(f.shield, landed);
     f.shield -= fromShield;
     const hpLost = landed - fromShield;
@@ -1338,12 +1339,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const x1 = Math.min(ARENA.w - f.radius, Math.max(f.radius, f.x + ux * travel)), y1 = Math.min(ARENA.h - f.radius, Math.max(f.radius, f.y + uy * travel));
       events.push({ t, kind: 'dash', side, x0: Math.round(f.x), y0: Math.round(f.y), x1: Math.round(x1), y1: Math.round(y1), dur: round1(dur) });
       dropBladeAt(side, f.x, f.y);
-      // Toughen up for the charge: armor and MR until a little after it ends (a re-cast refreshes, never stacks).
-      if (f.chargeResist) { f.armor -= f.chargeResist.amount; f.mr -= f.chargeResist.amount; }
-      f.armor += ds.resist;
-      f.mr += ds.resist;
-      f.chargeResist = { amount: ds.resist, until: t + dur + ds.resistFor };
-      events.push({ t, kind: 'armor', side, uid: -1, amount: ds.resist });
+      // Toughen up for the charge: takes less damage until a little after it ends (a re-cast refreshes, never stacks).
+      f.chargeReduce = { amount: ds.reduce, until: t + dur + ds.reduceFor };
+      events.push({ t, kind: 'armor', side, uid: -1, amount: Math.round(ds.reduce * 100), stat: 'dr' });
       f.charge = { until: t + dur, vx: ux * ds.speed, vy: uy * ds.speed, land, hit: false, lastX: f.x, lastY: f.y, every: ds.every };
       return;
     }
@@ -1511,12 +1509,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         }
       }
 
-      // Blade Step: the charge's armor and magic resist wear off.
-      if (f.chargeResist && t >= f.chargeResist.until - 1e-9) {
-        f.armor -= f.chargeResist.amount;
-        f.mr -= f.chargeResist.amount;
-        f.chargeResist = null;
-      }
+      // Blade Step: the charge's damage reduction wears off.
+      if (f.chargeReduce && t >= f.chargeReduce.until - 1e-9) f.chargeReduce = null;
       // Berserker's Heart: Berserk ends, the armor and magic resist come back.
       if (f.berserkUntil >= 0 && t >= f.berserkUntil - 1e-9) endBerserk(side, t);
 
