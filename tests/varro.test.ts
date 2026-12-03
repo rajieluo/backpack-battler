@@ -7,7 +7,7 @@ const board = (items: string[]): Board => ({ bags: [], items: items.map((d, i): 
 const fighter = (champ: string, items: string[], round = 5) => ({ name: champ, championId: champ, round, board: board(items) });
 const VARRO = CHAMPIONS.varro;
 
-describe('Varro, the Hundred Blades', () => {
+describe('Varrie, the Hundred Blades', () => {
   it('starts with Wooden Sword + Warded Bracer, which do not combine', () => {
     expect(VARRO.starter).toEqual(['wooden_sword', 'warded_bracer']);
     const [a, b] = VARRO.starter;
@@ -30,17 +30,17 @@ describe('Varro, the Hundred Blades', () => {
     const fists = computeStats('varro', 1, board([])).swingReach!;
     const sword = computeStats('varro', 1, board(['wooden_sword'])).swingReach!; // 1x2
     const big = computeStats('varro', 1, board(['ga_sword'])).swingReach!; // 2x4
-    expect(fists).toBe(80);
-    expect(sword).toBe(80 + 15 * 2);
-    expect(big).toBe(80 + 15 * 4);
+    expect(fists).toBe(120);
+    expect(sword).toBe(120);
+    expect(big).toBe(140);
   });
 
-  it('Arsenal Swing hits harder with a better weapon, and drops blades past the enemy', () => {
+  it('My Best Weapon hits harder with a better weapon, and drops blades past the enemy', () => {
     const swingDmg = (items: string[]) => {
       let sum = 0, n = 0;
       for (let seed = 1; seed <= 20; seed++) {
         const r = simulate(fighter('varro', items), fighter('brakka', ['iron_plate']), seed);
-        for (const e of r.events) if (e.kind === 'hit' && e.side === 0 && e.skill === 'Arsenal Swing' && !e.crit) { sum += e.amount; n++; }
+        for (const e of r.events) if (e.kind === 'hit' && e.side === 0 && e.skill === 'My Best Weapon' && !e.crit) { sum += e.amount; n++; }
       }
       return sum / n;
     };
@@ -59,7 +59,7 @@ describe('Varro, the Hundred Blades', () => {
       if (!d || d.kind !== 'dash' || d.t + d.dur + 0.2 > r.duration) continue;
       seen++;
       expect(r.events.filter((e) => e.kind === 'hit' && e.side === 0 && e.skill === 'Blade Step' && e.t <= d.t + d.dur + 1e-9).length).toBe(1);
-      // a real charge: Varro moves at most charge speed × one tick per snapshot (no teleport)
+      // a real charge: Varrie moves at most charge speed × one tick per snapshot (no teleport)
       const during = r.snapshots.filter((s) => s.t > d.t && s.t <= d.t + d.dur);
       expect(during.length).toBeGreaterThan(1);
       for (let k = 1; k < during.length; k++) expect(Math.hypot(during[k].pos[0][0] - during[k - 1].pos[0][0], during[k].pos[0][1] - during[k - 1].pos[0][1])).toBeLessThanOrEqual(900 * 0.05 + 2);
@@ -73,7 +73,7 @@ describe('Varro, the Hundred Blades', () => {
         const u = ((b[0] - d.x0) * ax + (b[1] - d.y0) * ay) / (len * len);
         return u >= -0.01 && u <= 1.01 && Math.abs((b[0] - d.x0) * ay - (b[1] - d.y0) * ax) / len < 4;
       });
-      expect(onPath.length).toBeGreaterThanOrEqual(Math.min(8, 1 + Math.floor(len / 110) - 1));
+      expect(onPath.length).toBeGreaterThanOrEqual(Math.min(8, Math.floor((len - 10) / 110)));
     }
     expect(seen).toBe(1);
   });
@@ -111,7 +111,7 @@ describe('Varro, the Hundred Blades', () => {
       return -1;
     };
     // Big Staff (60 AP, no AD) and Sparkcaster Wand (15 AP, no AD) are both weapons with no AD: same Blade Step damage,
-    // though Arsenal Swing would hit very differently with them.
+    // though My Best Weapon would hit very differently with them.
     expect(dmg(['big_staff'])).toBe(dmg(['blasting_wand']));
     expect(dmg(['big_staff'])).toBeGreaterThan(0);
   });

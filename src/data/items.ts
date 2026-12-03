@@ -45,7 +45,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'nightfall_kris', name: 'Nightfall Kris', rarity: 'Legendary', w: 2, h: 3, tags: ['Weapon', 'Magic'], icon: '🌘', champion: 'kesh',
     desc: "+15 ability power. +10% crit chance. Veil Flurry resets both skill cooldowns and makes Shadowstep your next skill, free of mana. Unique: no stacking.", stats: { ap: 15, crit: 0.1 }, ultResetSkill: 0 },
   { kind: 'item', id: 'hundredfold_scabbard', name: 'Hundredfold Scabbard', rarity: 'Legendary', w: 2, h: 3, tags: ['Weapon'], icon: '🗡️', champion: 'varro',
-    desc: "+25 attack damage. +15% attack speed. Up to 12 blades on the field (instead of 8), Arsenal Swing drops 2 more, and Blade Recall's slash deals +4 base damage. Unique: no stacking.", stats: { ad: 25, as: 0.15 }, bladeSheath: { max: 12, swing: 2, slash: 4 } },
+    desc: "+25 attack damage. +15% attack speed. Up to 12 blades on the field (instead of 8), My Best Weapon drops 2 more, and Blade Recall's slash deals +4 base damage. Unique: no stacking.", stats: { ad: 25, as: 0.15 }, bladeSheath: { max: 12, swing: 2, slash: 4 } },
   { kind: 'item', id: 'blast_powder_barrel', name: 'Blast Powder Barrel', rarity: 'Legendary', w: 2, h: 3, tags: ['Magic'], icon: '🧨', champion: 'fizzwick',
     desc: "+30 ability power. +10 haste. After Big Boom, its 3 new mines become bouncing mines that roll around the arena. One that hits the enemy blasts it away. Unique: no stacking.", stats: { ap: 30, haste: 10 }, bouncingMines: { speed: 220, knock: { speed: 500, duration: 0.7 } } },
   // Big bases (2x4)

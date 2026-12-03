@@ -109,7 +109,7 @@ export interface ItemDef {
   /** Legendary (Fizzwick): the mines the ultimate drops roll around the arena at `speed`, bouncing off walls, and the one that hits the enemy
    * blasts it away (knockback at `knock.speed` for `knock.duration` s) on top of its damage. */
   bouncingMines?: { speed: number; knock: { speed: number; duration: number } };
-  /** Legendary (Varro): blades on the field can number `max` instead of the champion's limit, and Arsenal Swing drops `swing` more. */
+  /** Legendary (Varrie): blades on the field can number `max` instead of the champion's limit, and My Best Weapon drops `swing` more. */
   bladeSheath?: { max: number; swing: number; slash?: number };
   /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */
   ultResetSkill?: 0 | 1;
@@ -188,17 +188,17 @@ export interface SkillDef {
   /** The enemy moves this much slower for `duration` s (0.4 = 40%). */
   moveSlow?: { pct: number; duration: number };
   /**
-   * Arsenal Swing (Varro): swing the strongest Weapon in the bag (highest shop price, ties go to more AD) in a full circle.
-   * Reaches `reach + perCell` × the weapon's long side (edge to edge; casts only when the enemy is that close), and deals
+   * My Best Weapon (Varrie): swing the strongest Weapon in the bag (highest shop price, ties go to more AD) in a full circle.
+   * Reaches `reach` + `perCell` per cell of the weapon's long side beyond 2, up to 6 cells (edge to edge; casts only when the enemy is that close), and deals
    * base + ad × AD + wpnAd × the weapon's own AD physical, plus wpnAp × the weapon's own AP as a separate magic hit.
    * Rolls the weapon's own crit chance and heals by its own lifesteal. No weapon: fists, reach `reach`. Drops `blades` blades.
    */
   weaponSwing?: { base: number; ad: number; ap?: number; wpnAd: number; wpnAp: number; reach: number; perCell: number; blades: number };
   /**
-   * Blade Step (Varro): a visible charge at `speed` straight through the enemy, ending `past` units beyond its far edge
+   * Blade Step (Varrie): a visible charge at `speed` straight through the enemy, ending `past` units beyond its far edge
    * (stopped early by a wall). A blade drops where the charge starts and every `every` units along the path, so the
    * line of steel crosses the enemy for Blade Recall. The skill's `damage` lands once, as the charge passes through.
-   * Varro takes `reduce` (fraction) less damage from the start of the charge until `reduceFor` s after it ends.
+   * Varrie takes `reduce` (fraction) less damage from the start of the charge until `reduceFor` s after it ends.
    */
   dashThrough?: { speed: number; past: number; every: number; reduce: number; reduceFor: number };
   /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */
@@ -311,7 +311,7 @@ export interface UltBoomDef {
 }
 
 /**
- * Recall-style (Varro's Blade Recall): held, fully charged, until the enemy is within `range`. Every blade on the field flies
+ * Recall-style (Varrie's Blade Recall): held, fully charged, until the enemy is within `range`. Every blade on the field flies
  * back to the caster at `speed`; each one that passes through the enemy hits it for perBlade (physical, once per blade).
  * When the last blade is back, a slash hits the enemy for slash damage if it is still within `range` (+ a little leeway).
  */
@@ -385,7 +385,7 @@ export interface ChampionDef {
   skills: [SkillDef, SkillDef];
   ult: UltDef;
   /** Basic attacks: melee swing by default, or a homing projectile. Damage is AD (+ apRatio × AP), physical unless magic.
-   *  `look: 'dagger'` draws a melee hit as a quick dagger jab (Kesh); `'slash'` as a sweeping sword slash (Varro); visual only. */
+   *  `look: 'dagger'` draws a melee hit as a quick dagger jab (Kesh); `'slash'` as a sweeping sword slash (Varrie); visual only. */
   auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number; orbit?: OrbitDef; look?: 'dagger' | 'slash' };
   /** Multiplier on ability power granted by items. */
   apMult?: number;
@@ -394,12 +394,12 @@ export interface ChampionDef {
   /** Minimum seconds between any two skill casts (Fizzwick: mine and tar never land on the same spot). */
   skillGap?: number;
   /**
-   * Blades (Varro): every `perAutos`-th basic attack that lands drops a blade, and skills drop more. Blades stick in the floor
+   * Blades (Varrie): every `perAutos`-th basic attack that lands drops a blade, and skills drop more. Blades stick in the floor
    * `past` (min, max) units beyond the enemy's far edge, seen from the caster, and stay until recalled; at most `max`
    * (a new one pushes out the oldest).
    */
   blades?: { max: number; perAutos: number; past: [number, number] };
-  /** Arsenal (Varro): +adPer AD for each different Weapon item in the bag, counting at most `max` of them (no limit if unset). */
+  /** Arsenal (Varrie): +adPer AD for each different Weapon item in the bag, counting at most `max` of them (no limit if unset). */
   arsenal?: { adPer: number; max?: number };
   /** Every `critEvery`-th basic attack is a guaranteed crit (Wren's Bullseye). */
   critEvery?: number;

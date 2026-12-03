@@ -73,7 +73,7 @@ export function showSkillInfo(
     const d = sk.damage;
     const sw = champ.skills.find((k) => k.weaponSwing)?.weaponSwing;
     if (sw && sk.weaponSwing) {
-      // Arsenal Swing: damage comes from AD and the swung weapon.
+      // My Best Weapon: damage comes from AD and the swung weapon.
       const w = st.weapon ?? null;
       const name = w ? ITEM_BY_ID[w.id]?.name ?? w.id : 'fists (no Weapon in the bag)';
       const vAd = sw.ad * st.ad;

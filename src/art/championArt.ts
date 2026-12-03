@@ -164,7 +164,7 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       spark(50, 74, 10, '#eafffb'),
   },
 
-  // Varro, the Hundred Blades (Weaponmaster): a battle-scarred swordswoman with a long dark-blue braid over her shoulder, a steel circlet,
+  // Varrie, the Hundred Blades (Weaponmaster): a battle-scarred swordswoman with a long dark-blue braid over her shoulder, a steel circlet,
   // a scar over one eye, two crossed swords behind her and small blades stuck in her bandolier.
   varro: {
     bg: ['#5b7fa6', '#18243a'],

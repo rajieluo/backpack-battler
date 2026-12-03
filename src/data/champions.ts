@@ -287,35 +287,35 @@ export const FIZZWICK: ChampionDef = {
  * (r1 80%), so base HP/AD, Arsenal and the swing were cut and HP moved into per-round growth.
  * Roger then felt her damage was still too high (Dec 3): Arsenal +1/weapon, swing 15% AD, recall 1/blade + 8 slash,
  * Blade Step 15% damage reduction instead of armor/MR. HP 95 + 10/round (Roger). Swing flattened to 8 + 35% AD + 50% weapon AD and
- * Blade Step 30% (Roger, so Crimson Drinker isn't everything): ~52% (r1 63, r5 54, r9 48, r13 44).
+ * Blade Step 30% (Roger, so Crimson Drinker isn't everything): ~50% after range 120 / swing reach 120-160 (r1 62, r5 53, r9 44, r13 42).
  */
-/** Varro, the Hundred Blades (Roger, Dec 3): melee weaponmaster (made a woman, Roger Dec 3). Swings the best weapon in her bag, dashes through the enemy (Blade Step won over Riposte in Roger's test), and leaves blades to recall. */
+/** Varrie, the Hundred Blades (Roger, Dec 3): melee weaponmaster (made a woman, Roger Dec 3). Swings the best weapon in her bag, dashes through the enemy (Blade Step won over Riposte in Roger's test), and leaves blades to recall. */
 const VARRO: ChampionDef = {
   id: 'varro',
-  name: 'Varro',
+  name: 'Varrie',
   title: 'the Hundred Blades',
   role: 'Weaponmaster',
   baseHp: 95,
   hpPerRound: 10,
   baseAd: 5,
   attackSpeed: 0.75,
-  body: { radius: 30, speed: 280, attackRange: 130, chase: 0 },
+  body: { radius: 30, speed: 280, attackRange: 120, chase: 0 },
   icon: '⚔️',
   passive: 'Arsenal: +1 AD for each different Weapon in your bag (no limit). Every 2nd basic attack, and her skills, drop blades that stick in the ground past the enemy (up to 8; a new one pushes out the oldest).',
-  ultimate: 'Blade Recall: charges as you spend mana on skills and land basic attacks. Each time it fills with the enemy in basic attack range, every blade flies back to Varro, hurting the enemy each time one passes through it, then she slashes the enemy.',
+  ultimate: 'Blade Recall: charges as you spend mana on skills and land basic attacks. Each time it fills with the enemy in basic attack range, every blade flies back to Varrie, hurting the enemy each time one passes through it, then she slashes the enemy.',
   armorMult: 1,
   baseArmor: 15,
   baseMr: 15,
   mana: { start: 20, regen: 7, max: 100 },
   skills: [
     {
-      name: 'Arsenal Swing',
-      desc: 'Arsenal Swing (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (longer weapons reach further) for 8 + 35% AD + 50% of that weapon\'s AD physical damage plus 25% AP as magic damage. Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
+      name: 'My Best Weapon',
+      desc: 'My Best Weapon (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (reach 120, +10 for each cell of weapon length past 2, up to 160) for 8 + 35% AD + 50% of that weapon\'s AD physical damage plus 25% AP as magic damage. Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
       cost: 30,
       cooldown: 5,
-      range: 80,
+      range: 120,
       fx: 'swing',
-      weaponSwing: { base: 8, ad: 0.35, ap: 0.25, wpnAd: 0.5, wpnAp: 0, reach: 80, perCell: 15, blades: 2 },
+      weaponSwing: { base: 8, ad: 0.35, ap: 0.25, wpnAd: 0.5, wpnAp: 0, reach: 120, perCell: 10, blades: 2 },
     },
     {
       name: 'Blade Step',
@@ -330,7 +330,7 @@ const VARRO: ChampionDef = {
   ],
   blades: { max: 8, perAutos: 2, past: [40, 90] },
   arsenal: { adPer: 1 },
-  ult: { kind: 'recall', name: 'Blade Recall', icon: '🗡️', charge: 110, chargePerAuto: 6, range: 130, speed: 1100, perBlade: { base: 1, ad: 0.15 }, slash: { base: 8, ad: 0.8 } },
+  ult: { kind: 'recall', name: 'Blade Recall', icon: '🗡️', charge: 110, chargePerAuto: 6, range: 120, speed: 1100, perBlade: { base: 1, ad: 0.15 }, slash: { base: 8, ad: 0.8 } },
   auto: { look: 'slash' },
   starter: ['wooden_sword', 'warded_bracer'],
 };

@@ -77,9 +77,9 @@ export type BattleEvent =
   | { t: number; kind: 'mine'; side: Side; id: number; x: number; y: number; r: number; look: 'mine' | 'tar' }
   /** `side`'s trap `id` is gone: the enemy set it off (`boom`), the ultimate blew it (`big`), or a newer one popped it (`pop`). */
   | { t: number; kind: 'mineGone'; side: Side; id: number; x: number; y: number; look: 'mine' | 'tar'; how: 'boom' | 'big' | 'pop' }
-  /** Arsenal Swing (Varro): `side` swung `weapon` (item id, null = fists) reaching `reach` past its body's edge. */
+  /** My Best Weapon (Varrie): `side` swung `weapon` (item id, null = fists) reaching `reach` past its body's edge. */
   | { t: number; kind: 'swing'; side: Side; weapon: string | null; reach: number; counter?: boolean }
-  /** Blade Step (Varro): `side` charges (for `dur` s) from (x0, y0) to (x1, y1). */
+  /** Blade Step (Varrie): `side` charges (for `dur` s) from (x0, y0) to (x1, y1). */
   | { t: number; kind: 'dash'; side: Side; x0: number; y0: number; x1: number; y1: number; dur: number }
   | { t: number; kind: 'fatigue'; amount: number };
 
@@ -108,7 +108,7 @@ export interface Snapshot {
   mines?: [number, number, number, Side, 0 | 1, 0 | 1 | 2][];
   /** Spinning Galaxy stars (Starcaller's Galaxy): x, y, owner. */
   stars?: [number, number, Side][];
-  /** Varro's blades: x, y, owner, flying back (1) or stuck in the ground (0), id (stable, for drawing). */
+  /** Varrie's blades: x, y, owner, flying back (1) or stuck in the ground (0), id (stable, for drawing). */
   blades?: [number, number, Side, 0 | 1, number][];
   /** Orbiting weapon angle per side in radians, ever increasing (null for champions without one). */
   wpn?: [number | null, number | null];
@@ -180,7 +180,7 @@ export interface FighterStats {
   skillCrit: boolean;
   /** Basic attacks roll crit chance. Frostwaltz Fan (critToSkills) turns this off and moves crits to skills. */
   autoCrit: boolean;
-  /** Varro: the strongest Weapon in the bag (Arsenal Swing swings it), and how far the swing reaches. */
+  /** Varrie: the strongest Weapon in the bag (My Best Weapon swings it), and how far the swing reaches. */
   weapon?: { id: string; ad: number; ap: number; crit: number; lifesteal: number; cells: number } | null;
   swingReach?: number;
 }
@@ -308,11 +308,11 @@ interface FighterRt extends FighterStats {
   charge: { until: number; vx: number; vy: number; land: (t: number) => void; hit: boolean; lastX: number; lastY: number; every: number } | null;
   /** Blade Step: bonus armor and magic resist (already added to armor/mr) and when it comes off. */
   chargeReduce: { amount: number; until: number } | null;
-  /** Hundredfold Scabbard (Varro legendary): more blades allowed, and Arsenal Swing drops extra. */
+  /** Hundredfold Scabbard (Varrie legendary): more blades allowed, and My Best Weapon drops extra. */
   bladeSheath: { max: number; swing: number; slash?: number } | null;
 }
 
-/** Varro's Arsenal Swing weapon: the Weapon in the bag with the highest shop price; ties go to more AD. */
+/** Varrie's My Best Weapon weapon: the Weapon in the bag with the highest shop price; ties go to more AD. */
 export function strongestWeapon(board: Board): ItemDef | null {
   const ws = board.items.map((p) => ITEM_BY_ID[p.defId]).filter((d) => d?.tags.includes('Weapon'));
   ws.sort((a, b) => priceOf(b.id) - priceOf(a.id) || (b.stats?.ad ?? 0) - (a.stats?.ad ?? 0) || (b.stats?.ap ?? 0) - (a.stats?.ap ?? 0) || a.id.localeCompare(b.id));
@@ -383,7 +383,7 @@ function buildFighter(f: FighterInput): FighterRt {
   // Skill and ult crits use the best crit damage available (Specter Waltz's 2x applies to them too).
   st.skillCritMult = Math.max(st.skillCritMult, st.critMult);
   st.ap = Math.round(st.ap);
-  // Arsenal (Varro): AD for each different Weapon in the bag.
+  // Arsenal (Varrie): AD for each different Weapon in the bag.
   if (champ.arsenal) {
     const kinds = new Set(items.filter((i) => i.def.tags.includes('Weapon')).map((i) => i.def.id)).size;
     st.ad += champ.arsenal.adPer * Math.min(champ.arsenal.max ?? Infinity, kinds);
@@ -503,7 +503,7 @@ function weaponOf(champ: ChampionDef, board: Board): { weapon: FighterStats['wea
   const { w: cw, h: ch } = size(w.id, 0);
   const cells = Math.max(cw, ch);
   const s = w.stats ?? {};
-  return { weapon: { id: w.id, ad: s.ad ?? 0, ap: s.ap ?? 0, crit: s.crit ?? 0, lifesteal: s.lifesteal ?? 0, cells }, swingReach: sw.reach + sw.perCell * cells };
+  return { weapon: { id: w.id, ad: s.ad ?? 0, ap: s.ap ?? 0, crit: s.crit ?? 0, lifesteal: s.lifesteal ?? 0, cells }, swingReach: sw.reach + sw.perCell * Math.max(0, Math.min(6, cells) - 2) };
 }
 
 /** Starcaller's Galaxy: inner corners of the star sit at this share of the outer points' distance. */
@@ -657,7 +657,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
   };
 
-  /** Varro's blades: stuck in the ground past the enemy until Blade Recall pulls them back through it. */
+  /** Varrie's blades: stuck in the ground past the enemy until Blade Recall pulls them back through it. */
   interface Blade { id: number; side: Side; x: number; y: number; flying: boolean; hit: boolean; since: number }
   let blades: Blade[] = [];
   let bladeIds = 0;
@@ -689,7 +689,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (grounded.length > (f.bladeSheath?.max ?? bd.max)) blades = blades.filter((b) => b !== grounded[0]);
     }
   };
-  /** Blade Recall: flying blades home in on Varro, hitting the enemy once each on the way; the slash follows the last one. */
+  /** Blade Recall: flying blades home in on Varrie, hitting the enemy once each on the way; the slash follows the last one. */
   const stepBlades = (t: number) => {
     for (const side of [0, 1] as const) {
       const f = F[side], foe = F[1 - side];
@@ -713,7 +713,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         }
         b.x = ex;
         b.y = ey;
-        // Back in Varro's hand (or a safety cut-off so a recall never hangs).
+        // Back in Varrie's hand (or a safety cut-off so a recall never hangs).
         if (d - len <= f.radius || t - b.since > 1.5) blades = blades.filter((q) => q !== b);
       }
       if (f.recalling && !blades.some((q) => q.side === side && q.flying)) {
@@ -738,7 +738,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   };
 
   /**
-   * One Arsenal Swing hit from `side`: physical from AD and the weapon's AD,
+   * One My Best Weapon hit from `side`: physical from AD and the weapon's AD,
    * plus a magic hit from a staff's AP. Rolls the weapon's crit chance and heals by its lifesteal.
    */
   const swingHit = (side: Side, t: number, name: string) => {
@@ -1071,7 +1071,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     if (t <= attacker.berserkUntil) amount *= 1 + attacker.berserkAmp;
     const pen = magic ? attacker.magicPen : src === 'thorns' ? 0 : attacker.armorPen;
     const stat = Math.max(0, (magic ? f.mr : f.armor) * (1 - pen));
-    // Blade Step (Varro): less damage taken during the charge and a little after.
+    // Blade Step (Varrie): less damage taken during the charge and a little after.
     const landed = ((amount * 100) / (100 + stat)) * (f.chargeReduce ? 1 - f.chargeReduce.amount : 1);
     const fromShield = Math.min(f.shield, landed);
     f.shield -= fromShield;
@@ -1195,7 +1195,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       }
     }
     reflectThorns(side, t);
-    // Varro: every few basic attacks drop a blade past the enemy.
+    // Varrie: every few basic attacks drop a blade past the enemy.
     if (f.champ.blades && f.autosLanded % f.champ.blades.perAutos === 0) dropBlades(side, 1);
     const stun = Math.max(melee ? f.attackStun : 0, crushStun);
     if (stun > 0) {
@@ -1233,7 +1233,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.skillHasteUntil = t + sk.selfHaste.duration;
       f.attackCd = 0;
     }
-    // Arsenal Swing: one full circle with the best weapon in the bag.
+    // My Best Weapon: one full circle with the best weapon in the bag.
     if (sk.weaponSwing) {
       events.push({ t, kind: 'swing', side, weapon: f.weapon?.id ?? null, reach: f.swingReach ?? 0 });
       if (t <= foe.stasisUntil) return;
@@ -1330,7 +1330,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       placeMine(side, sk, t, drop?.x ?? f.x, drop?.y ?? f.y, !!drop, land);
       return;
     }
-    // Blade Step (Varro): charge through the enemy, leaving a line of blades; the damage lands as the charge passes it.
+    // Blade Step (Varrie): charge through the enemy, leaving a line of blades; the damage lands as the charge passes it.
     if (sk.dashThrough) {
       const ds = sk.dashThrough;
       const dx = foe.x - f.x, dy = foe.y - f.y;
@@ -1338,7 +1338,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const ux = dx / d, uy = dy / d;
       const travel = d + foe.radius + f.radius + ds.past;
       const dur = travel / ds.speed;
-      const x1 = Math.min(ARENA.w - f.radius, Math.max(f.radius, f.x + ux * travel)), y1 = Math.min(ARENA.h - f.radius, Math.max(f.radius, f.y + uy * travel));
+      // Where the charge really ends: along its line, stopping at a wall (so the drawn wake matches the path).
+      let reachT = travel;
+      if (ux > 1e-9) reachT = Math.min(reachT, (ARENA.w - f.radius - f.x) / ux);
+      if (ux < -1e-9) reachT = Math.min(reachT, (f.radius - f.x) / ux);
+      if (uy > 1e-9) reachT = Math.min(reachT, (ARENA.h - f.radius - f.y) / uy);
+      if (uy < -1e-9) reachT = Math.min(reachT, (f.radius - f.y) / uy);
+      reachT = Math.max(0, reachT);
+      const x1 = f.x + ux * reachT, y1 = f.y + uy * reachT;
       events.push({ t, kind: 'dash', side, x0: Math.round(f.x), y0: Math.round(f.y), x1: Math.round(x1), y1: Math.round(y1), dur: round1(dur) });
       dropBladeAt(side, f.x, f.y);
       // Toughen up for the charge: takes less damage until a little after it ends (a re-cast refreshes, never stacks).
@@ -1495,7 +1502,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         const sk = f.champ.skills[slot];
         // Nightfall Kris: the next cast of the reset skill is free.
         const cost = f.freeSkill === slot ? 0 : sk.cost;
-        // Arsenal Swing reaches as far as the weapon is long.
+        // My Best Weapon reaches as far as the weapon is long.
         const reach = sk.weaponSwing ? f.swingReach ?? sk.range : sk.range;
         if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && (g <= reach || (slot === 0 && f.snareQ))) {
           if (f.freeSkill === slot) f.freeSkill = null;
@@ -1545,7 +1552,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const ult = f.champ.ult;
       // Fills from mana spent on skills; fires every time it is full.
       // Ironclad Challenge (Brakka) waits, fully charged, until the enemy is within its range (Roger).
-      // Blade Recall (Varro) also waits for the enemy to come close, and never overlaps itself.
+      // Blade Recall (Varrie) also waits for the enemy to come close, and never overlaps itself.
       const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && ((ult.kind !== 'taunt' && ult.kind !== 'recall') || g <= ult.range) && !f.recalling;
       if (ultReady) {
         f.ultCharge -= ult.charge;
@@ -1650,7 +1657,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           }
         }
       } else if (ult.kind === 'recall') {
-        // Blade Recall (Varro): every grounded blade flies home through the enemy; the slash follows the last one.
+        // Blade Recall (Varrie): every grounded blade flies home through the enemy; the slash follows the last one.
         if (ultReady) {
           const mine = blades.filter((b) => b.side === side && !b.flying);
           for (const b of mine) { b.flying = true; b.since = t; }

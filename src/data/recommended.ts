@@ -83,9 +83,9 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
   },
   varro: {
     stats: [
-      { stat: 'ad', why: 'Arsenal Swing, Blade Recall and her basic attacks all scale with AD, and the swing counts the swung weapon\'s AD again.' },
+      { stat: 'ad', why: 'My Best Weapon, Blade Recall and her basic attacks all scale with AD, and the swing counts the swung weapon\'s AD again.' },
       { stat: 'hp', why: 'She fights in melee range and needs to live long enough to recall a full set of blades.' },
-      { stat: 'crit', why: 'Arsenal Swing rolls the swung weapon\'s own crit chance, so a crit blade makes the swing spike.' },
+      { stat: 'crit', why: 'My Best Weapon rolls the swung weapon\'s own crit chance, so a crit blade makes the swing spike.' },
     ],
     item: 'crimson_drinker',
     why: 'Her core item: the most AD of any weapon, so it becomes the weapon she swings, and its lifesteal heals on every swing.',

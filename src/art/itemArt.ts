@@ -542,7 +542,7 @@ export const ITEM_ART: Record<string, string> = {
     path('M286 480 A30 30 0 1 1 256 446 A22 22 0 1 0 286 480Z', '#e8dcff') +
     star(96, 112, 7, '#e8dcff', 0.5) + star(168, 266, 6, '#e8dcff', 0.5) + spark(244, 290, 10, '#d9c2ff'),
 
-  hundredfold_scabbard: // Legendary, Varro. 2x3: a tall leather scabbard bristling with five sword hilts, gold-banded
+  hundredfold_scabbard: // Legendary, Varrie. 2x3: a tall leather scabbard bristling with five sword hilts, gold-banded
     circ(100, 160, 110, 'rgba(200,215,235,0.14)', NS) +
     // hilts fanning out of the mouth
     [[-46, 0.5], [-22, 0.25], [0, 0], [22, -0.25], [46, -0.5]].map(([dx, a]) => {

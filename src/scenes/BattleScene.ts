@@ -343,7 +343,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * Varro's blades: small swords stuck point-down in the floor (tilted a little, a shadow at the base), in the owner's colour at
+   * Varrie's blades: small swords stuck point-down in the floor (tilted a little, a shadow at the base), in the owner's colour at
    * the hilt. During Blade Recall they fly back to him point first, with a bright streak behind them.
    */
   private drawBlades() {
@@ -399,7 +399,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * Arsenal Swing: the weapon from the bag (its item art) whips once around Varro, handle at her edge, with a pale arc trailing
+   * My Best Weapon: the weapon from the bag (its item art) whips once around Varrie, handle at her edge, with a pale arc trailing
    * behind it out to the swing's reach. No weapon (or art not loaded yet): a steel arc and a fist.
    */
   private weaponSwing(side: Side, weapon: string | null, reach: number, counter: boolean) {
@@ -414,7 +414,7 @@ export class BattleScene extends Phaser.Scene {
     if (weapon && this.textures.exists(artKey(weapon))) {
       img = this.add.image(0, 0, artKey(weapon)).setDepth(12);
       vertical = img.height > img.width;
-      // Handle at Varro's edge: the bottom of an upright item, the left end of a lying one.
+      // Handle at Varrie's edge: the bottom of an upright item, the left end of a lying one.
       img.setOrigin(vertical ? 0.5 : 0, vertical ? 1 : 0.5);
       const long = Math.max(img.width, img.height);
       img.setScale((R1 - R0 + 10) / long);
@@ -658,12 +658,12 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: o, t: 1, duration: 260, onUpdate: draw, onComplete: () => g.destroy() });
   }
 
-  /** Alternates Varro's slash direction (forehand, backhand) per side. */
+  /** Alternates Varrie's slash direction (forehand, backhand) per side. */
   private slashFlip: [number, number] = [0, 0];
 
   /**
-   * Varro's basic attack: a curved sword slash cuts across the enemy. A tapered crescent (white edge, steel glow) sweeps through
-   * the target, curving around it from Varro's side, alternating forehand and backhand; a crit is gold, wider and adds a cross cut.
+   * Varrie's basic attack: a curved sword slash cuts across the enemy. A tapered crescent (white edge, steel glow) sweeps through
+   * the target, curving around it from Varrie's side, alternating forehand and backhand; a crit is gold, wider and adds a cross cut.
    * Follows the enemy while it moves.
    */
   private swordSlash(side: Side, crit: boolean) {
@@ -678,7 +678,7 @@ export class BattleScene extends Phaser.Scene {
         const a = this.ballPos(side), b = this.ballPos(foe);
         const ang = Math.atan2(b.y - a.y, b.x - a.x) + d * 0.35 + (n ? d * 0.5 : 0);
         const fr = this.rad(foe) * AS;
-        // Arc centre sits on Varro's side so the cut bows through the target.
+        // Arc centre sits on Varrie's side so the cut bows through the target.
         const R = fr + (crit ? 70 : 58);
         const cx = b.x - Math.cos(ang) * R * 0.9, cy = b.y - Math.sin(ang) * R * 0.9;
         const span = 1; // radians either side
@@ -1248,7 +1248,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'dash': {
-        // Blade Step: a steel wake that follows Varro from where she started as she charges, then fades.
+        // Blade Step: a steel wake that follows Varrie from where she started as she charges, then fades.
         sfx.play('swing');
         const a = this.screen([e.x0, e.y0]);
         const g = this.add.graphics().setDepth(8);

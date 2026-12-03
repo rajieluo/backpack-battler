@@ -469,7 +469,7 @@ const SOUNDS: Record<Sfx, Synth> = {
     a.noise({ filter: 'lowpass', freq: 2400, to: 200, dur: 0.35, gain: 0.4 });
     a.tone({ type: 'sine', freq: jit(110 * p, 0.15), to: 35 * p, dur: 0.4, gain: 0.5 });
   },
-  // Arsenal Swing: a heavy whoosh around Varro
+  // My Best Weapon: a heavy whoosh around Varrie
   swing: (a, p) => {
     a.noise({ filter: 'bandpass', freq: 500, to: 2600, q: 1.5, dur: 0.3, gain: 0.22, attack: 0.08 });
     a.tone({ type: 'sine', freq: 160 * p, to: 90 * p, dur: 0.25, gain: 0.12, attack: 0.05 });
@@ -580,7 +580,7 @@ const SKILLS: Record<string, [Synth, Synth]> = {
     },
   ],
   varro: [
-    // Arsenal Swing: a grunt-like low thump as he winds up (the whoosh plays with the swing itself)
+    // My Best Weapon: a grunt-like low thump as he winds up (the whoosh plays with the swing itself)
     (a, p) => {
       a.tone({ type: 'triangle', freq: 140 * p, to: 100 * p, dur: 0.1, gain: 0.15 });
     },
