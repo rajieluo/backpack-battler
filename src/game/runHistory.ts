@@ -5,6 +5,7 @@
 import { BAG_BY_ID, ITEM_BY_ID, migrateId } from '../data';
 import type { Board } from './grid';
 import { type RoundRecord, type RunState } from './run';
+import { beatsProfile } from './challenge';
 
 export const MAX_PAST = 10;
 const KEY = 'backpack-battler:past-runs:v1';
@@ -16,10 +17,16 @@ export interface PastRun {
   lives: number;
   endedAt: number;
   history: RoundRecord[];
+  /** A "Beat my profile" challenge run: whose profile, the wins to beat, and whether it was beaten. */
+  challenge?: { ownerId: string; ownerName: string; target: number; beat: boolean };
 }
 
 export function summarize(run: RunState, endedAt = Date.now()): PastRun {
-  return { runId: run.runId ?? `local-${run.seed}`, championId: run.championId, wins: run.wins, lives: run.lives, endedAt, history: run.history };
+  const c = run.challenge;
+  return {
+    runId: run.runId ?? `local-${run.seed}`, championId: run.championId, wins: run.wins, lives: run.lives, endedAt, history: run.history,
+    ...(c ? { challenge: { ownerId: c.ownerId, ownerName: c.ownerName, target: c.target, beat: beatsProfile(c, run.wins) } } : {}),
+  };
 }
 
 /** Saved runs, newest first. */

@@ -3,8 +3,9 @@ import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './bot';
-import { POOL_SIZE, ghosts, newRunId, type GhostRun } from './ghosts';
+import { POOL_SIZE, ghosts, newRunId, restoreBoard, type GhostRun } from './ghosts';
 import { damageProfile, type DamageProfile } from '../sim/damageProfile';
+import { challengeOpponent, type ChallengeState } from './challenge';
 import { TUTORIAL_CHAMPION, TUTORIAL_GOLD, TUTORIAL_SEED, TUTORIAL_TARGET, tutorialBoard, tutorialEnemy, tutorialShop, type TutorialState } from './tutorial';
 import { matchLog } from './matchLog';
 
@@ -50,6 +51,8 @@ export interface RunState {
   target?: string;
   /** Tutorial run (game/tutorial.ts): scripted shop and fights, never saved, recorded as a ghost or kept in history. */
   tutorial?: TutorialState;
+  /** "Beat my profile" challenge (game/challenge.ts): every opponent is one of that player's saved runs. Own save slot, never recorded as a ghost. */
+  challenge?: ChallengeState;
 }
 
 /** One fight of a run, kept for the run history on the end screen. Fields after `ghost` are absent in older saves. */
@@ -354,6 +357,7 @@ const botSlotChampion = (run: RunState, slot: number) => botChampion(hashSeed(ru
  * each with the champion it will play. The fight picks one slot at random from exactly this list.
  */
 export function opponentPool(run: RunState): PoolSlot[] {
+  if (run.challenge) return challengePool(run);
   const m = ghosts.matchup(run);
   const key = String(run.round);
   // The shop redraws on every move; bot boards and damage sims only change with the round or the ghost pool.
@@ -371,6 +375,29 @@ export function opponentPool(run: RunState): PoolSlot[] {
   return slots;
 }
 let poolCache: { key: string; slots: PoolSlot[] } | null = null;
+
+/** Challenge runs: the profile's runs you might meet this round (one of them, at random). */
+function challengePool(run: RunState): PoolSlot[] {
+  const c = run.challenge!;
+  const key = String(run.round);
+  const last = run.history[run.history.length - 1]?.ghost;
+  let list = c.runs.filter((r) => r.rounds[key]);
+  if (list.length > 1) list = list.filter((r) => r.runId !== last);
+  const cacheKey = ['challenge', run.runId, run.round, ...list.map((r) => r.runId)].join('|');
+  if (poolCache?.key === cacheKey) return poolCache.slots;
+  let slots: PoolSlot[] = list.map((r) => {
+    const s = r.rounds[key];
+    const board = restoreBoard(s.board).board;
+    return { kind: 'ghost', championId: r.championId, name: c.ownerName, wins: s.wins, lives: s.lives, damage: damageProfile(r.championId, board, run.round) };
+  });
+  if (!slots.length) {
+    // Every saved run ended before this round: the deepest one's final board stands in.
+    const o = challengeOpponent(c, run.seed, run.round, last);
+    if (o) slots = [{ kind: 'ghost', championId: o.championId, name: c.ownerName, wins: o.wins, lives: o.lives, damage: damageProfile(o.championId, o.board, run.round) }];
+  }
+  poolCache = { key: cacheKey, slots };
+  return slots;
+}
 
 /** The opponent a pool slot stands for: the ghost's recorded board, else the bot that slot would field. Shared by the shop preview and fight(). */
 function slotOpponent(run: RunState, m: { ghosts: GhostRun[] } | null, slot: number) {
@@ -405,10 +432,13 @@ export function fight(run: RunState, useGhosts = true): BattleSetup {
   // Async PvP: fight another player's board from this round if one is recorded, else a bot.
   // The same pool the shop shows (opponentPool): one slot at random, ghost or bot.
   // Tutorial: a fixed opponent, never a recorded player.
-  const scripted = run.tutorial ? tutorialEnemy(run.round) : null;
-  const m = useGhosts && !scripted ? ghosts.matchup(run) : null;
+  // Challenge: one of the challenged profile's saved runs at this round (bot only if none can field a board).
+  const lastGhost = run.history[run.history.length - 1]?.ghost;
+  const ch = run.challenge ? challengeOpponent(run.challenge, run.seed, run.round, lastGhost) : null;
+  const scripted = run.tutorial ? tutorialEnemy(run.round) : ch ? { name: ch.name, board: ch.board, championId: ch.championId } : null;
+  const m = useGhosts && !scripted && !run.challenge ? ghosts.matchup(run) : null;
   const picked = scripted ? null : slotOpponent(run, m, m ? m.slot : 0);
-  const g = picked?.g ?? null;
+  const g = ch ?? picked?.g ?? null;
   const enemyChampion = scripted ? scripted.championId : picked!.championId;
   const enemy = scripted ? { name: scripted.name, board: scripted.board } : { name: picked!.name, board: picked!.board };
   const playerBoard: Board = structuredClone(run.board);
@@ -461,7 +491,8 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   // Record the board this player fought with, so later players at this round can fight it.
   // Test runs (Legendary from round 1) stay out of the pool so they never face real players.
   // Tutorial runs too: scripted, so they'd only pollute the pool.
-  if (!run.test && !run.tutorial) ghosts.record(run, run.round, setup.playerBoard, won, before, matchLog(setup));
+  // Challenge runs too: they never met the normal pool.
+  if (!run.test && !run.tutorial && !run.challenge) ghosts.record(run, run.round, setup.playerBoard, won, before, matchLog(setup));
   // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
   run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;
@@ -475,19 +506,28 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
 }
 
 const SAVE_KEY = 'backpack-battler:run:v1';
+/** Challenge runs keep their own slot, so starting one never replaces a normal run in progress. */
+const CHALLENGE_SAVE_KEY = 'backpack-battler:challenge-run:v1';
+/** Saves a run in progress, or clears its slot once it's over (null clears the normal slot). */
 export function saveRun(run: RunState | null): void {
   // Tutorial runs are never saved, so they can't replace (or clear) a real run in progress.
   if (run?.tutorial) return;
+  const key = run?.challenge ? CHALLENGE_SAVE_KEY : SAVE_KEY;
   try {
-    if (run && !isOver(run)) localStorage.setItem(SAVE_KEY, JSON.stringify(run));
-    else localStorage.removeItem(SAVE_KEY);
+    if (run && !isOver(run)) localStorage.setItem(key, JSON.stringify(run));
+    else localStorage.removeItem(key);
   } catch {
     /* storage unavailable: runs just won't resume */
   }
 }
-export function loadRun(): RunState | null {
+/** The challenge run in progress, if any. */
+export function loadChallengeRun(): RunState | null {
+  const run = loadRun(CHALLENGE_SAVE_KEY);
+  return run?.challenge ? run : null;
+}
+export function loadRun(key = SAVE_KEY): RunState | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const run = JSON.parse(raw) as RunState;
     if (run.version !== 1) return null;

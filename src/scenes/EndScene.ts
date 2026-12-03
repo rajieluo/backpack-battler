@@ -7,7 +7,10 @@ import { session } from '../game/session';
 import { champIcon } from '../ui/championView';
 import { drawItem } from '../ui/itemView';
 import { BoardTips } from '../ui/itemTooltip';
-import { C, H, W, button, hex, text } from '../ui/theme';
+import { C, H, W, button, fitText, floatText, hex, text } from '../ui/theme';
+import { AccountError, accounts, ghostFromPastRun } from '../game/accounts';
+import { askRunName, openAccountPanel } from '../ui/accountPanel';
+import { postChallengeResult, startChallenge } from '../ui/challengeFlow';
 import { sfx } from '../audio/sfx';
 
 export type EndData = { finished?: boolean; browse?: boolean; past?: PastRun; current?: boolean };
@@ -48,9 +51,10 @@ export class EndScene extends Phaser.Scene {
     const run = session.run;
     if (data?.finished && run && isOver(run)) {
       this.past = false;
-      saveRun(null);
+      saveRun(run); // over, so this clears its save slot (challenge runs have their own)
       this.viewing = justFinished = summarize(run);
       rememberRun(this.viewing);
+      postChallengeResult(run);
       sfx.play(run.wins >= WINS_TO_WIN ? 'runWon' : 'runLost');
       return;
     }
@@ -81,6 +85,11 @@ export class EndScene extends Phaser.Scene {
     champIcon(this, 110, 120, r.championId, 110);
     text(this, 190, 70, won ? '🏆 Run complete!' : '💀 Run over', 44, won ? hex(C.gold) : '#f3efe0', { fontStyle: 'bold' });
     text(this, 190, 130, `${champName(r.championId)} · ${plural(r.wins, 'win')} · ${plural(losses(r), 'loss')}`, 26, '#e7e2f7');
+    if (r.challenge) {
+      const c = r.challenge;
+      fitText(text(this, 190, 200, `🎯 ${c.beat ? 'Beat' : 'Lost to'} ${c.ownerName} · ${r.wins} vs ${c.target}`, 20, c.beat ? '#86efac' : '#fca5a5', { fontStyle: 'bold' }), 270);
+    }
+    if (r.history.some((h) => h.board)) this.saveButton(r);
     text(this, 190, 168, this.past ? new Date(r.endedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : `❤️ ${r.lives} ${r.lives === 1 ? 'life' : 'lives'} left`, 22, '#a59fc0');
 
     text(this, 60, 260, 'Run history', 30, '#f3efe0', { fontStyle: 'bold' });
@@ -106,6 +115,33 @@ export class EndScene extends Phaser.Scene {
         this.scene.start('menu');
       }, { size: 28, fill: 0x166534 });
     }
+  }
+
+  /** Save this run to your account profile (Roger, Dec 3), so players who challenge you fight it. */
+  private saveButton(r: PastRun) {
+    const b = button(this, W - 135, 212, 230, 54, '👻 Save to profile', async () => {
+      if (b.getData('busy')) return;
+      b.setData('busy', true);
+      try {
+        const svc = await accounts();
+        const me = await svc?.me();
+        if (!svc || !me) {
+          await openAccountPanel({ onPlay: (id) => startChallenge(this, id) });
+          return;
+        }
+        const name = await askRunName(`${champName(r.championId).split(' ')[0]} ${r.wins}-win run`);
+        if (!name || !b.scene) return;
+        const run = ghostFromPastRun(r, me.id, me.username);
+        if (!run) return void floatText(this, W - 135, 260, 'No boards recorded', '#fca5a5', 20);
+        await svc.saveGhost(run, name);
+        if (b.scene) { b.label.setText('✓ Saved'); b.setEnabled(false); }
+      } catch (e) {
+        if (b.scene) floatText(this, W / 2, 250, e instanceof AccountError ? e.message : "Couldn't save. Try again.", '#fca5a5', 20);
+        if (!(e instanceof AccountError)) console.warn('[accounts]', e);
+      } finally {
+        b.setData('busy', false);
+      }
+    }, { size: 20 });
   }
 
   private drawRounds(history: RoundRecord[]) {

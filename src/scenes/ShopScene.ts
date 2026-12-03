@@ -307,8 +307,9 @@ export class ShopScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(C.panel, 1).fillRoundedRect(0, 0, w, h, 14);
     box.add(g);
-    box.add(text(this, w / 2, 11, 'Possible opponents', 13, '#a59fc0').setOrigin(0.5));
-    const d = 38, gap = (w - 12 - slots.length * d) / (slots.length - 1);
+    const ch = this.run.challenge;
+    box.add(text(this, w / 2, 11, ch ? `🎯 ${ch.ownerName}'s runs · beat ${ch.target} wins` : 'Possible opponents', 13, ch ? '#fde68a' : '#a59fc0').setOrigin(0.5));
+    const d = 38, gap = slots.length > 1 ? (w - 12 - slots.length * d) / (slots.length - 1) : 0;
     slots.forEach((s, i) => {
       const cx = 6 + d / 2 + i * (d + gap), cy = h - 6 - d / 2;
       const ring = this.add.graphics();
@@ -321,7 +322,7 @@ export class ShopScene extends Phaser.Scene {
       box.add(damageBadge(this, cx + d / 2 - 2, cy - d / 2 + 5, s.damage, 10));
     });
     box.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
-    box.on('pointerup', () => { if (!this.dragging) showPoolInfo(this, slots, this.run.round); });
+    box.on('pointerup', () => { if (!this.dragging) showPoolInfo(this, slots, this.run.round, ch ? `${ch.ownerName}'s saved runs that reached this round. You fight one of them at random. Beat the profile with more than ${ch.target} wins (their average).` : undefined); });
     this.layer.add(box);
   }
 
@@ -864,7 +865,7 @@ function recipeInfo(id: string): string | null {
 }
 
 /** Popup listing this round's opponent pool. Tap anywhere to close. */
-function showPoolInfo(scene: Phaser.Scene, slots: PoolSlot[], round: number) {
+function showPoolInfo(scene: Phaser.Scene, slots: PoolSlot[], round: number, note?: string) {
   const root = scene.add.container(0, 0).setDepth(70);
   root.add(scene.add.rectangle(0, 0, W, H, 0x000000, 0.6).setOrigin(0).setInteractive().on('pointerup', () => root.destroy()));
   const PX = 40, PW = W - 80, ROW = 74;
@@ -877,9 +878,9 @@ function showPoolInfo(scene: Phaser.Scene, slots: PoolSlot[], round: number) {
   root.add(g);
   root.add(text(scene, PX + 28, PY + 24, `⚔️ Round ${round} opponents`, 26, '#f3efe0', { fontStyle: 'bold' }));
   root.add(text(scene, PX + 28, PY + 66,
-    nGhost
+    note ?? (nGhost
       ? `${nGhost} recorded player ${nGhost === 1 ? 'run' : 'runs'} with the closest record, ${slots.length - nGhost ? `${slots.length - nGhost} ${slots.length - nGhost === 1 ? 'bot' : 'bots'} fill the rest` : 'no bots'}. You fight one of them at random.`
-      : `No recorded players at this round yet, so ${slots.length} bots. You fight one of them at random.`,
+      : `No recorded players at this round yet, so ${slots.length} bots. You fight one of them at random.`),
     16, '#a59fc0', { wordWrap: { width: PW - 56 } }));
   slots.forEach((s, i) => {
     const y = PY + 130 + i * ROW;
