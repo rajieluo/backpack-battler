@@ -12,8 +12,11 @@ import { AccountError, accounts, ghostFromPastRun } from '../game/accounts';
 import { askRunName, openAccountPanel } from '../ui/accountPanel';
 import { postChallengeResult, startChallenge } from '../ui/challengeFlow';
 import { sfx } from '../audio/sfx';
+import { getPlayerName } from '../game/playerName';
+import { clearShareFromUrl, shareText, shareUrl, type SharedRun } from '../game/shareRun';
+import { canNativeShare, copyText, nativeShare, showCopyBox } from '../ui/shareText';
 
-export type EndData = { finished?: boolean; browse?: boolean; past?: PastRun; current?: boolean };
+export type EndData = { finished?: boolean; browse?: boolean; past?: PastRun; current?: boolean; shared?: SharedRun };
 
 const ROW_H = 54;
 /** The run that just ended, so "Back" from an older run returns to it. */
@@ -35,6 +38,8 @@ export class EndScene extends Phaser.Scene {
   private overlay: Phaser.GameObjects.Container | null = null;
   /** Opened from the menu: shows the past runs list first, and Back returns to the menu. */
   private browse = false;
+  /** Opened from someone's share link: read-only, no boards, and the way out is "Play". */
+  private shared: SharedRun | null = null;
 
   constructor() {
     super('end');
@@ -48,6 +53,12 @@ export class EndScene extends Phaser.Scene {
   init(data: EndData) {
     this.overlay = null;
     this.browse = false;
+    this.shared = null;
+    if (data?.shared) {
+      this.viewing = this.shared = data.shared;
+      this.past = true;
+      return;
+    }
     const run = session.run;
     if (data?.finished && run && isOver(run)) {
       this.past = false;
@@ -85,6 +96,19 @@ export class EndScene extends Phaser.Scene {
     champIcon(this, 110, 120, r.championId, 110);
     text(this, 190, 70, won ? '🏆 Run complete!' : '💀 Run over', 44, won ? hex(C.gold) : '#f3efe0', { fontStyle: 'bold' });
     text(this, 190, 130, `${champName(r.championId)} · ${plural(r.wins, 'win')} · ${plural(losses(r), 'loss')}`, 26, '#e7e2f7');
+    const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    if (this.shared) {
+      text(this, 190, 168, `${this.shared.playerName ? `👤 ${this.shared.playerName}` : 'Shared run'} · ${when(r.endedAt)}`, 22, '#a59fc0');
+      text(this, 60, 260, 'Run history', 30, '#f3efe0', { fontStyle: 'bold' });
+      this.drawRounds(r.history, false);
+      // Hook for ghost challenges (accounts work): `this.shared.runId` is the run's key in the ghost
+      // pool, so a "⚔ Fight this ghost" button can go next to Play once challenges exist.
+      button(this, W / 2, H - 110, 500, 90, '🎒 Play Backpack Battler', () => {
+        clearShareFromUrl();
+        this.scene.start('menu');
+      }, { size: 28, fill: 0x166534 });
+      return;
+    }
     if (r.challenge) {
       const c = r.challenge;
       fitText(text(this, 190, 200, `🎯 ${c.beat ? 'Beat' : 'Lost to'} ${c.ownerName} · ${r.wins} vs ${c.target}`, 20, c.beat ? '#86efac' : '#fca5a5', { fontStyle: 'bold' }), 270);
@@ -95,7 +119,8 @@ export class EndScene extends Phaser.Scene {
     text(this, 60, 260, 'Run history', 30, '#f3efe0', { fontStyle: 'bold' });
     if (r.history.length) {
       const last = r.history.length - 1;
-      button(this, W - 160, 278, 240, 56, this.past ? '🔎 Last fight' : '🔎 Final fight', () => this.showRound(last), { size: 22, fill: C.buttonHi });
+      button(this, W - 290, 278, 210, 56, this.past ? '🔎 Last fight' : '🔎 Final fight', () => this.showRound(last), { size: 22, fill: C.buttonHi });
+      button(this, W - 115, 278, 120, 56, '📤 Share', () => this.showShare(), { size: 22, fill: 0x166534 });
     }
     this.drawRounds(r.history);
     if (this.browse) this.showPastRuns();
@@ -144,7 +169,7 @@ export class EndScene extends Phaser.Scene {
     }, { size: 20 });
   }
 
-  private drawRounds(history: RoundRecord[]) {
+  private drawRounds(history: RoundRecord[], tappable = true) {
     const g = this.add.graphics();
     const h = Math.max(1, history.length) * ROW_H + 20;
     g.fillStyle(C.panel, 1).fillRoundedRect(40, LIST_Y - 10, W - 80, h, 18);
@@ -165,7 +190,8 @@ export class EndScene extends Phaser.Scene {
       if (enemyChamp) row.add(champIcon(this, 222, ROW_H / 2 - 2, enemyChamp, 38).root);
       const name = `${rec.ghost ? '👻' : '🤖'} ${rec.enemy}`;
       row.add(text(this, 250, ROW_H / 2 - 2, name.length > 22 ? name.slice(0, 21) + '…' : name, 22, '#f3efe0').setOrigin(0, 0.5));
-      if (rec.wins !== undefined) row.add(text(this, W - 100, ROW_H / 2 - 2, `🏆${rec.wins} ❤️${rec.lives}`, 20, '#e7e2f7').setOrigin(1, 0.5));
+      if (rec.wins !== undefined) row.add(text(this, tappable ? W - 100 : W - 72, ROW_H / 2 - 2, `🏆${rec.wins} ❤️${rec.lives}`, 20, '#e7e2f7').setOrigin(1, 0.5));
+      if (!tappable) return;
       row.add(text(this, W - 70, ROW_H / 2 - 2, '›', 30, '#a59fc0').setOrigin(0.5));
       const zone = this.add.zone(52, 2, W - 104, ROW_H - 6).setOrigin(0).setInteractive({ useHandCursor: true });
       zone.on('pointerover', () => paint(true));
@@ -235,6 +261,44 @@ export class EndScene extends Phaser.Scene {
     prev.setEnabled(i > 0);
     next.setEnabled(i < hist.length - 1);
     o.add([prev, next, button(this, W / 2, by, 220, 76, 'Close', () => this.closeOverlay(), { size: 24, fill: C.buttonHi })]);
+  }
+
+  /**
+   * Share card (Roger, Dec 3): the Wordle-style text with its link, a Copy button and, on phones,
+   * the system share sheet. The link opens this run's results for whoever taps it.
+   */
+  private showShare() {
+    this.closeOverlay();
+    const run = this.viewing;
+    const msg = shareText(run, shareUrl(run, getPlayerName()));
+    const o = this.add.container(0, 0).setDepth(50);
+    this.overlay = o;
+    const dim = this.add.rectangle(0, 0, W, H, 0x000000, 0.75).setOrigin(0).setInteractive();
+    const top = 300, ph = 640;
+    const g = this.add.graphics().fillStyle(C.panel, 1).fillRoundedRect(24, top, W - 48, ph, 22);
+    g.lineStyle(3, C.good, 0.8).strokeRoundedRect(24, top, W - 48, ph, 22);
+    g.fillStyle(0x12101b, 1).fillRoundedRect(56, top + 100, W - 112, 290, 16);
+    o.add([dim, g, text(this, W / 2, top + 40, '📤 Share your run', 36, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5, 0)]);
+    o.add(text(this, 80, top + 124, msg, 24, '#f3efe0', { lineSpacing: 10, wordWrap: { width: W - 160, useAdvancedWrap: true } }));
+    const status = text(this, W / 2, top + 418, 'Anyone with the link can see this run.', 20, '#a59fc0').setOrigin(0.5, 0);
+    o.add(status);
+    const say = (s: string, color = '#86efac') => status.setText(s).setColor(color);
+    const copy = async () => {
+      if (await copyText(msg)) say('✅ Copied! Paste it anywhere.');
+      else showCopyBox(msg);
+    };
+    const by = top + ph - 140;
+    if (canNativeShare()) {
+      o.add(button(this, W / 2 - 150, by, 270, 80, '📤 Share…', async () => {
+        const r = await nativeShare(msg);
+        if (r === 'shared') say('✅ Shared!');
+        else if (r === 'failed') await copy();
+      }, { size: 26, fill: 0x166534 }));
+      o.add(button(this, W / 2 + 150, by, 270, 80, '📋 Copy', () => void copy(), { size: 26 }));
+    } else {
+      o.add(button(this, W / 2, by, 420, 80, '📋 Copy to clipboard', () => void copy(), { size: 26, fill: 0x166534 }));
+    }
+    o.add(button(this, W / 2, top + ph - 50, 220, 64, 'Close', () => this.closeOverlay(), { size: 22, fill: C.buttonHi }));
   }
 
   /** Earlier runs on this device; tap one to view its history. */

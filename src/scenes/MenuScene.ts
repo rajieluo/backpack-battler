@@ -15,6 +15,10 @@ import { champIcon } from '../ui/championView';
 import { buildSummary, showBuildInfo } from '../ui/buildInfo';
 import { getPlayerName, shouldAskName } from '../game/playerName';
 import { askPlayerName } from '../ui/nameDialog';
+import { sharedRunFromUrl } from '../game/shareRun';
+
+/** A run opened from a share link (`?r=`) is shown once, before the menu, on the first visit. */
+let sharedPending = sharedRunFromUrl();
 
 const PICK_KEY = 'backpack-battler:champion';
 /** A challenge link opens once per page load, not every time the menu shows. */
@@ -35,6 +39,12 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    if (sharedPending) {
+      const shared = sharedPending;
+      sharedPending = null;
+      this.scene.start('end', { shared });
+      return;
+    }
     this.cameras.main.setBackgroundColor(C.bg);
     try {
       const saved = localStorage.getItem(PICK_KEY);
