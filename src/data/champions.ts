@@ -282,5 +282,49 @@ export const FIZZWICK: ChampionDef = {
   starter: ['blasting_wand', 'glimmer_mote'],
 };
 
-export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH, fizzwick: FIZZWICK };
-export const CHAMPION_LIST: ChampionDef[] = [BRAKKA, LYRA, PEBBLE, WREN, KESH, FIZZWICK];
+/** Varro, the Hundred Blades (Roger, Dec 3): melee weaponmaster. Swings the best weapon in his bag, parries, and leaves blades to recall. */
+const VARRO: ChampionDef = {
+  id: 'varro',
+  name: 'Varro',
+  title: 'the Hundred Blades',
+  role: 'Weaponmaster',
+  baseHp: 95,
+  hpPerRound: 10,
+  baseAd: 8,
+  attackSpeed: 0.75,
+  body: { radius: 30, speed: 280, attackRange: 130, chase: 0 },
+  icon: '⚔️',
+  passive: 'Arsenal: +3 AD for each different Weapon in your bag (up to 4). Every 2nd basic attack, and his skills, drop blades that stick in the ground past the enemy (up to 8; a new one pushes out the oldest).',
+  ultimate: 'Blade Recall: charges as you spend mana on skills and land basic attacks. Each time it fills with the enemy within 90 (close range), every blade flies back to Varro, hurting the enemy each time one passes through it, then he slashes the enemy.',
+  armorMult: 1,
+  baseArmor: 15,
+  baseMr: 15,
+  mana: { start: 20, regen: 7, max: 100 },
+  skills: [
+    {
+      name: 'Arsenal Swing',
+      desc: 'Arsenal Swing (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (longer weapons reach further) for 5 + 30% AD + 120% of that weapon\'s AD physical damage (staffs add 40% of their AP as magic damage). Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
+      cost: 30,
+      cooldown: 5,
+      range: 80,
+      fx: 'swing',
+      weaponSwing: { base: 5, ad: 0.3, wpnAd: 1.2, wpnAp: 0.4, reach: 80, perCell: 15, blades: 2 },
+    },
+    {
+      name: 'Riposte',
+      desc: 'Riposte (20 mana, 7s cooldown): parry for 1s. The next basic attack or skill hit is blocked. Melee: counter with 60% of an Arsenal Swing hit and stun for 0.3s. Projectile: send it back for 50% of its damage. Drops 2 blades.',
+      cost: 20,
+      cooldown: 7,
+      range: 200,
+      fx: 'parry',
+      parry: { duration: 1, counter: 0.6, stun: 0.3, reflect: 0.5, blades: 2 },
+    },
+  ],
+  blades: { max: 8, perAutos: 2, past: [40, 90] },
+  arsenal: { adPer: 3, max: 4 },
+  ult: { kind: 'recall', name: 'Blade Recall', icon: '🗡️', charge: 80, chargePerAuto: 6, range: 90, speed: 1100, perBlade: { base: 3, ad: 0.15 }, slash: { base: 10, ad: 0.8 } },
+  starter: ['wooden_sword', 'warded_bracer'],
+};
+
+export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH, fizzwick: FIZZWICK, varro: VARRO };
+export const CHAMPION_LIST: ChampionDef[] = [BRAKKA, LYRA, PEBBLE, WREN, KESH, FIZZWICK, VARRO];

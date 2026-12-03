@@ -81,4 +81,13 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
     item: 'hollowvoid_rod',
     why: 'His core item: AP, mana regen for more mines, and 45% magic pen so every mine and Big Boom hits through magic resist.',
   },
+  varro: {
+    stats: [
+      { stat: 'ad', why: 'Arsenal Swing, Blade Recall and his basic attacks all scale with AD, and the swing counts the swung weapon\'s AD again.' },
+      { stat: 'hp', why: 'He fights in melee range and needs to live long enough to recall a full set of blades.' },
+      { stat: 'crit', why: 'Arsenal Swing rolls the swung weapon\'s own crit chance, so a crit blade makes the swing spike.' },
+    ],
+    item: 'crimson_drinker',
+    why: 'His core item: the most AD of any weapon, so it becomes the weapon he swings, and its lifesteal heals on every swing.',
+  },
 };

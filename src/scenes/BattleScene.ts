@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { CHAMPIONS, ITEM_BY_ID, getDef, isConsumable, type ChampionDef } from '../data';
 import { BOARD_H, BOARD_W, size, type Board } from '../game/grid';
 import { drawItem } from '../ui/itemView';
+import { artKey } from '../ui/artTextures';
 import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
 import { applyResult, isOver, saveRun, winStreak, type BattleSetup } from '../game/run';
 import { FIGHT_TIPS, tutorialOver } from '../game/tutorial';
@@ -73,6 +74,8 @@ export class BattleScene extends Phaser.Scene {
   private projG!: Phaser.GameObjects.Graphics;
   /** Stonewall boulders (Pebble), drawn from the snapshots under the balls. */
   private rockG!: Phaser.GameObjects.Graphics;
+  /** Riposte guard drawing per side; calling it ends it early (the parry was used). */
+  private parryFx: [(() => void) | undefined, (() => void) | undefined] = [undefined, undefined];
   private galaxyStarR?: number;
   /** Orbiting weapons (Brakka's sword, Pebble's boulder), drawn just under the balls. */
   private wpnG!: Phaser.GameObjects.Graphics;
@@ -101,6 +104,7 @@ export class BattleScene extends Phaser.Scene {
     this.paused = false;
     this.peek = undefined;
     this.ultCount = [0, 0];
+    this.parryFx = [undefined, undefined];
     this.tauntEnd = [-1, -1];
     this.chain = undefined;
     this.bounceSnap = 0;
@@ -338,6 +342,160 @@ export class BattleScene extends Phaser.Scene {
     this.drawRocks();
     this.drawTraps();
     this.drawMines();
+    this.drawBlades();
+  }
+
+  /**
+   * Varro's blades: small swords stuck point-down in the floor (tilted a little, a shadow at the base), in the owner's colour at
+   * the hilt. During Blade Recall they fly back to him point first, with a bright streak behind them.
+   */
+  private drawBlades() {
+    const snaps = session.battle!.result.snapshots;
+    const f = this.elapsed / TICK;
+    const i = Math.min(snaps.length - 1, Math.floor(f + 1e-6));
+    const j = Math.min(snaps.length - 1, i + 1);
+    const k = Math.min(1, Math.max(0, f - i));
+    const bs = snaps[i].blades;
+    if (!bs) return;
+    const next = new Map((snaps[j].blades ?? []).map((b) => [b[4], b]));
+    const g = this.rockG;
+    for (const [bx, by, side, flying, id] of bs) {
+      const nb = next.get(id);
+      const x = nb ? bx + (nb[0] - bx) * k : bx, y = nb ? by + (nb[1] - by) * k : by;
+      const p = this.screen([x, y]);
+      const col = SIDE_COLOR[side as Side];
+      if (flying) {
+        const o = this.ballPos(side as Side);
+        const ang = Math.atan2(o.y - p.y, o.x - p.x);
+        const c = Math.cos(ang), sn = Math.sin(ang);
+        g.lineStyle(10, 0xe2e8f0, 0.18).lineBetween(p.x - c * 70, p.y - sn * 70, p.x, p.y);
+        g.lineStyle(3, 0xffffff, 0.5).lineBetween(p.x - c * 46, p.y - sn * 46, p.x, p.y);
+        this.drawBlade(g, p.x, p.y, ang, 48, col, 1);
+      } else {
+        // Stuck in the ground: tip down, tilted by its id so a cluster doesn't look stamped.
+        const tilt = ((id * 37) % 40 - 20) * (Math.PI / 180);
+        g.fillStyle(0x000000, 0.28).fillEllipse(p.x, p.y + 2, 28, 9);
+        this.drawBlade(g, p.x, p.y + 2, Math.PI / 2 + tilt, 46, col, 0.95, 0.55);
+      }
+    }
+  }
+
+  /** A short sword with its tip at (x, y) pointing along `ang`; `show` is how much of it is above ground (stuck blades). */
+  private drawBlade(g: Phaser.GameObjects.Graphics, x: number, y: number, ang: number, len: number, hilt: number, alpha: number, show = 1) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const at = (along: number, side: number) => ({ x: x + c * along - s * side, y: y + s * along + c * side });
+    const blade = len * 0.72, w = len * 0.09;
+    const b0 = at(-blade * (1 - (1 - show)), 0);
+    // blade: a long thin diamond from the guard to the tip
+    const g1 = at(-blade, w), g2 = at(-blade, -w), m1 = at(-blade * 0.25, w * 0.9), m2 = at(-blade * 0.25, -w * 0.9);
+    const visTip = show < 1 ? at(-blade * (1 - show), 0) : { x, y };
+    g.fillStyle(0xcbd5e1, alpha).fillTriangle(g1.x, g1.y, g2.x, g2.y, m1.x, m1.y).fillTriangle(g2.x, g2.y, m1.x, m1.y, m2.x, m2.y);
+    g.fillTriangle(m1.x, m1.y, m2.x, m2.y, visTip.x, visTip.y);
+    g.lineStyle(1.5, 0x64748b, alpha).lineBetween(g1.x, g1.y, m1.x, m1.y).lineBetween(g2.x, g2.y, m2.x, m2.y);
+    g.lineStyle(1.5, 0xffffff, 0.6 * alpha).lineBetween(at(-blade, 0).x, at(-blade, 0).y, b0.x, b0.y);
+    // guard and grip in the owner's colour, pommel at the end
+    const q1 = at(-blade, w * 3), q2 = at(-blade, -w * 3);
+    g.lineStyle(4, 0x8b6b3d, alpha).lineBetween(q1.x, q1.y, q2.x, q2.y);
+    const h0 = at(-blade, 0), h1 = at(-len, 0);
+    g.lineStyle(5, hilt, alpha).lineBetween(h0.x, h0.y, h1.x, h1.y);
+    g.fillStyle(0xfbbf24, alpha).fillCircle(h1.x, h1.y, w * 1.4);
+  }
+
+  /**
+   * Arsenal Swing: the weapon from the bag (its item art) whips once around Varro, handle at his edge, with a pale arc trailing
+   * behind it out to the swing's reach. No weapon (or art not loaded yet): a steel arc and a fist.
+   */
+  private weaponSwing(side: Side, weapon: string | null, reach: number, counter: boolean) {
+    const foe = (1 - side) as Side;
+    const start = Math.atan2(this.ballPos(foe).y - this.ballPos(side).y, this.ballPos(foe).x - this.ballPos(side).x) - Math.PI * (counter ? 0.5 : 1);
+    const sweep = counter ? Math.PI : Math.PI * 2;
+    const R0 = this.rad(side) * AS;
+    const R1 = (this.rad(side) + reach) * AS;
+    const trail = this.add.graphics().setDepth(11);
+    let img: Phaser.GameObjects.Image | null = null;
+    let vertical = false;
+    if (weapon && this.textures.exists(artKey(weapon))) {
+      img = this.add.image(0, 0, artKey(weapon)).setDepth(12);
+      vertical = img.height > img.width;
+      // Handle at Varro's edge: the bottom of an upright item, the left end of a lying one.
+      img.setOrigin(vertical ? 0.5 : 0, vertical ? 1 : 0.5);
+      const long = Math.max(img.width, img.height);
+      img.setScale((R1 - R0 + 10) / long);
+    }
+    const fist = !img ? text(this, 0, 0, weapon ? ITEM_BY_ID[weapon]?.icon ?? '⚔️' : '👊', 34).setOrigin(0.5).setDepth(12) : null;
+    const o = { t: 0 };
+    this.tweens.add({
+      targets: o, t: 1, duration: counter ? 220 : 340, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        const c = this.ballPos(side);
+        const a = start + sweep * o.t;
+        trail.clear();
+        const fade = 1 - Math.max(0, o.t - 0.7) / 0.3;
+        const from = Math.max(start, a - Math.PI * 0.9);
+        trail.fillStyle(counter ? 0x93c5fd : 0xe2e8f0, 0.22 * fade);
+        trail.beginPath();
+        trail.arc(c.x, c.y, R1, from, a, false);
+        trail.arc(c.x, c.y, R0, a, from, true);
+        trail.closePath().fillPath();
+        trail.lineStyle(4, 0xffffff, 0.75 * fade);
+        trail.beginPath().arc(c.x, c.y, R1, from, a, false).strokePath();
+        if (img) img.setPosition(c.x + Math.cos(a) * R0, c.y + Math.sin(a) * R0).setRotation(a + (vertical ? Math.PI / 2 : 0)).setAlpha(fade);
+        if (fist) fist.setPosition(c.x + Math.cos(a) * (R1 - 14), c.y + Math.sin(a) * (R1 - 14)).setAlpha(fade);
+      },
+      onComplete: () => { trail.destroy(); img?.destroy(); fist?.destroy(); },
+    });
+  }
+
+  /** Blade Recall's finishing slash: a big white crescent cut across the enemy. */
+  private recallSlash(side: Side) {
+    const foe = (1 - side) as Side;
+    const g = this.add.graphics().setDepth(13);
+    const o = { t: 0 };
+    const a0 = Math.random() * Math.PI;
+    this.cameras.main.shake(120, 0.005);
+    this.tweens.add({
+      targets: o, t: 1, duration: 260, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        const p = this.ballPos(foe);
+        const L = this.rad(foe) * AS + 60;
+        const c = Math.cos(a0), s = Math.sin(a0);
+        const k = Math.min(1, o.t * 1.6), fade = 1 - Math.max(0, o.t - 0.5) / 0.5;
+        g.clear();
+        g.lineStyle(16, 0xe2e8f0, 0.3 * fade).lineBetween(p.x - c * L, p.y - s * L, p.x - c * L + c * 2 * L * k, p.y - s * L + s * 2 * L * k);
+        g.lineStyle(5, 0xffffff, fade).lineBetween(p.x - c * L, p.y - s * L, p.x - c * L + c * 2 * L * k, p.y - s * L + s * 2 * L * k);
+      },
+      onComplete: () => g.destroy(),
+    });
+  }
+
+  /** Riposte: the weapon held crosswise in front of Varro, facing the enemy, with a pale blue guard arc while the parry lasts. */
+  private parryStance(side: Side, weapon: string | null, duration: number) {
+    const g = this.add.graphics().setDepth(12);
+    let img: Phaser.GameObjects.Image | null = null;
+    if (weapon && this.textures.exists(artKey(weapon))) {
+      img = this.add.image(0, 0, artKey(weapon)).setOrigin(0.5).setDepth(12);
+      img.setScale((this.rad(side) * AS * 2.2) / Math.max(img.width, img.height));
+    }
+    const o = { t: 0 };
+    this.parryFx[side]?.();
+    const end = () => { g.destroy(); img?.destroy(); this.parryFx[side] = undefined; };
+    this.parryFx[side] = end;
+    this.tweens.add({
+      targets: o, t: 1, duration: duration * 1000,
+      onUpdate: () => {
+        const c = this.ballPos(side), f = this.ballPos((1 - side) as Side);
+        const a = Math.atan2(f.y - c.y, f.x - c.x);
+        const R = this.rad(side) * AS + 12;
+        const pulse = 0.55 + 0.25 * Math.sin(this.elapsed * 18);
+        g.clear();
+        g.lineStyle(7, 0x93c5fd, pulse).beginPath().arc(c.x, c.y, R, a - 1.1, a + 1.1, false).strokePath();
+        g.lineStyle(2, 0xffffff, pulse).beginPath().arc(c.x, c.y, R + 5, a - 0.9, a + 0.9, false).strokePath();
+        const vertical = img ? img.height > img.width : false;
+        if (img) img.setPosition(c.x + Math.cos(a) * R * 0.8, c.y + Math.sin(a) * R * 0.8).setRotation(a + (vertical ? 0 : Math.PI / 2));
+        else g.lineStyle(8, 0xcbd5e1, 1).lineBetween(c.x + Math.cos(a) * R - Math.sin(a) * R * 0.8, c.y + Math.sin(a) * R + Math.cos(a) * R * 0.8, c.x + Math.cos(a) * R + Math.sin(a) * R * 0.8, c.y + Math.sin(a) * R - Math.cos(a) * R * 0.8);
+      },
+      onComplete: end,
+    });
   }
 
   /**
@@ -906,6 +1064,11 @@ export class BattleScene extends Phaser.Scene {
         this.drawArrow(g, p.x, p.y, ang, q[3] as 0 | 1 | 2 | 3);
         return;
       }
+      if (this.champs[q[2] as Side].id === 'varro') {
+        // Riposte sends the shot back as a spinning steel blade.
+        this.drawBlade(g, p.x, p.y, this.elapsed * 20 + n, 36, SIDE_COLOR[q[2] as Side], 1);
+        return;
+      }
       const [r, color] = q[3] === 0 ? [7, 0xc4b5fd] : q[3] === 1 ? [13, 0xe879f9] : [11, 0xfde047];
       // Starfall (Lyra's bolt ultimate) flies as spinning gold stars, like the Galaxy's (Roger).
       if (q[3] === 2 && this.champs[q[2] as Side].ult.kind === 'barrage') {
@@ -996,6 +1159,7 @@ export class BattleScene extends Phaser.Scene {
         }
         floatText(this, p.x + (Math.random() - 0.5) * 40, p.y - 50, `${e.crit ? 'CRIT ' : ''}-${dmg}`, e.crit ? '#fde047' : e.magic ? '#d8b4fe' : '#fca5a5', e.crit || e.skill ? 34 : 28);
         this.burst(p.x, p.y, e.magic ? 0xa855f7 : 0xdc2626, e.skill ? 12 : 6);
+        if (e.skill === 'Recall Slash') this.recallSlash(e.side);
         if (!e.skill && this.champs[e.side].auto?.look === 'dagger') this.daggerJab(e.side, e.crit);
         else if (!e.skill && !this.champs[e.side].auto?.projectile && !this.champs[e.side].auto?.orbit) {
           // swing: a quick line from attacker to target
@@ -1058,6 +1222,24 @@ export class BattleScene extends Phaser.Scene {
         if (this.champs[e.side].skills.some((s) => s.fx === 'bash' && s.stun === e.duration)) this.stunStars((1 - e.side) as Side, e.duration);
         const p = this.ballPos((1 - e.side) as Side);
         floatText(this, p.x, p.y + 56, 'Stunned', '#fde68a', 18);
+        break;
+      }
+      case 'swing': {
+        sfx.play('swing');
+        this.weaponSwing(e.side, e.weapon, e.reach, !!e.counter);
+        break;
+      }
+      case 'parry': {
+        this.parryStance(e.side, e.weapon, e.duration);
+        break;
+      }
+      case 'parried': {
+        sfx.play('parry');
+        this.parryFx[e.side]?.();
+        const p = this.ballPos(e.side);
+        this.burst(p.x, p.y, 0xe2e8f0, 10);
+        this.wave(e.side, this.rad(e.side) * AS + 34, 0xbfdbfe, false);
+        floatText(this, p.x, p.y - 64, e.ranged ? 'Reflected!' : 'Parry!', '#bfdbfe', 28);
         break;
       }
       case 'block': {
@@ -1182,6 +1364,10 @@ export class BattleScene extends Phaser.Scene {
           this.wave(e.side, 170, 0xef4444, true);
           this.cameras.main.shake(160, 0.006);
           floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} +${e.amount} 🔷 🌵`, hex(C.accent), 30);
+        } else if (ult.kind === 'recall') {
+          // Blade Recall: the flying blades are the show; a steel flash and the blade count.
+          this.cameras.main.flash(160, 90, 100, 120);
+          floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} ×${e.amount}`, '#e2e8f0', 30);
         } else if (ult.kind === 'boom') {
           // Big Boom: each mine's own explosion ('mineGone' big) is the show; a warm flash ties them together.
           this.cameras.main.flash(200, 120, 60, 10);
@@ -1430,8 +1616,15 @@ export class BattleScene extends Phaser.Scene {
   private reach(side: Side, slot: number): number | null {
     const champ = this.champs[side];
     if (slot === ATTACK) return champ.auto?.orbit ? champ.auto.orbit.length : champ.body.attackRange;
-    if (slot < 2) return champ.skills[slot].range;
-    return champ.ult.kind === 'grow' || champ.ult.kind === 'taunt' ? champ.ult.range : null;
+    if (slot < 2) {
+      const sk = champ.skills[slot];
+      if (sk.weaponSwing) {
+        const board = side === 0 ? session.battle!.playerBoard : session.battle!.enemyBoard;
+        return computeStats(champ.id, session.run!.round, board).swingReach ?? sk.range;
+      }
+      return sk.range;
+    }
+    return champ.ult.kind === 'grow' || champ.ult.kind === 'taunt' || champ.ult.kind === 'recall' ? champ.ult.range : null;
   }
 
   /** Draw the selected ability's range around its champion, following the ball. */

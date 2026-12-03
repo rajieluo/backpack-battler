@@ -109,6 +109,8 @@ export interface ItemDef {
   /** Legendary (Fizzwick): the mines the ultimate drops roll around the arena at `speed`, bouncing off walls, and the one that hits the enemy
    * blasts it away (knockback at `knock.speed` for `knock.duration` s) on top of its damage. */
   bouncingMines?: { speed: number; knock: { speed: number; duration: number } };
+  /** Legendary (Varro): blades on the field can number `max` instead of the champion's limit, and Arsenal Swing drops `swing` more. */
+  bladeSheath?: { max: number; swing: number };
   /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */
   ultResetSkill?: 0 | 1;
   /** Each basic attack also fires a second arrow for this share of its damage (no further on-hit effects). */
@@ -155,7 +157,7 @@ export interface SkillDef {
   /** Casts only when the enemy is within this gap (edge to edge, arena units). */
   range: number;
   /** How the battle screen draws it. */
-  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist' | 'mine' | 'tar';
+  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist' | 'mine' | 'tar' | 'swing' | 'parry';
   /** maxHp is a share of the caster's current max HP (grows with Pebble's Growth). */
   damage?: { base: number; ad?: number; ap?: number; armor?: number; mr?: number; maxHp?: number; magic?: boolean };
   stun?: number;
@@ -185,6 +187,20 @@ export interface SkillDef {
   trap?: { radius: number; arm: number; max: number; look: 'mine' | 'tar' };
   /** The enemy moves this much slower for `duration` s (0.4 = 40%). */
   moveSlow?: { pct: number; duration: number };
+  /**
+   * Arsenal Swing (Varro): swing the strongest Weapon in the bag (highest shop price, ties go to more AD) in a full circle.
+   * Reaches `reach + perCell` × the weapon's long side (edge to edge; casts only when the enemy is that close), and deals
+   * base + ad × AD + wpnAd × the weapon's own AD physical, plus wpnAp × the weapon's own AP as a separate magic hit.
+   * Rolls the weapon's own crit chance and heals by its own lifesteal. No weapon: fists, reach `reach`. Drops `blades` blades.
+   */
+  weaponSwing?: { base: number; ad: number; wpnAd: number; wpnAp: number; reach: number; perCell: number; blades: number };
+  /**
+   * Riposte (Varro): a parry stance for `duration` s. The next basic attack or skill hit is blocked (ultimates, burns, traps and
+   * Thorns go through). A blocked melee hit is answered with `counter` × an Arsenal Swing hit plus a `stun`; a blocked projectile
+   * is sent back at the shooter for `reflect` × its damage (damage only). Either way `blades` blades drop.
+   * Casts when the enemy is within `range` or one of its projectiles is in flight.
+   */
+  parry?: { duration: number; counter: number; stun: number; reflect: number; blades: number };
   /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */
   mineAmp?: number;
   rock?: {
@@ -294,7 +310,25 @@ export interface UltBoomDef {
   stun: number;
 }
 
-export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef | UltBoomDef;
+/**
+ * Recall-style (Varro's Blade Recall): held, fully charged, until the enemy is within `range`. Every blade on the field flies
+ * back to the caster at `speed`; each one that passes through the enemy hits it for perBlade (physical, once per blade).
+ * When the last blade is back, a slash hits the enemy for slash damage if it is still within `range` (+ a little leeway).
+ */
+export interface UltRecallDef {
+  kind: 'recall';
+  name: string;
+  icon: string;
+  /** Charge needed to fill the ultimate: 1 per mana spent on skills, plus chargePerAuto per basic attack that lands. */
+  charge: number;
+  chargePerAuto: number;
+  range: number;
+  speed: number;
+  perBlade: { base: number; ad: number };
+  slash: { base: number; ad: number };
+}
+
+export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef | UltBoomDef | UltRecallDef;
 
 /**
  * Growth (Pebble): each skill cast and each ultimate adds stacks for the rest of the fight.
@@ -359,6 +393,14 @@ export interface ChampionDef {
   growth?: GrowthDef;
   /** Minimum seconds between any two skill casts (Fizzwick: mine and tar never land on the same spot). */
   skillGap?: number;
+  /**
+   * Blades (Varro): every `perAutos`-th basic attack that lands drops a blade, and skills drop more. Blades stick in the floor
+   * `past` (min, max) units beyond the enemy's far edge, seen from the caster, and stay until recalled; at most `max`
+   * (a new one pushes out the oldest).
+   */
+  blades?: { max: number; perAutos: number; past: [number, number] };
+  /** Arsenal (Varro): +adPer AD for each different Weapon item in the bag, counting at most `max` of them. */
+  arsenal?: { adPer: number; max: number };
   /** Every `critEvery`-th basic attack is a guaranteed crit (Wren's Bullseye). */
   critEvery?: number;
   /** League-style attack speed ratio: bonus attack speed from items counts this much (default 1). */

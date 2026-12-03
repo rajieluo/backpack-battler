@@ -164,6 +164,41 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       spark(50, 74, 10, '#eafffb'),
   },
 
+  // Varro, the Hundred Blades (Weaponmaster): a weathered swordmaster with a grey topknot, red headband and a scar,
+  // two crossed swords over his shoulders and small blades stuck in his bandolier.
+  varro: {
+    bg: ['#5b7fa6', '#18243a'],
+    art:
+      // crossed swords behind him
+      both(line('M30 196 L150 26', '#c9d2dc', 11) + line('M30 196 L150 26', 'rgba(255,255,255,0.55)', 3) +
+        line('M54 150 L80 168', '#8b6b3d', 9) + line('M38 176 L24 196', '#3a2a1a', 9)) +
+      // shoulders: leather coat, steel pauldron on one side
+      path('M-4 204 Q6 146 66 140 L134 140 Q194 146 204 204Z', '#6b3f2a') +
+      path('M120 140 Q178 140 196 186 Q160 170 124 168Z', '#9aa8b8') + line('M134 150 Q166 152 184 176', HI, 4) +
+      // bandolier with little blades
+      path('M44 158 L150 204 L134 204 L40 170Z', '#3a2a1a', 'stroke-width="3"') +
+      [70, 92, 114].map((x, i) => path(`M${x} ${172 + i * 9} l6 -22 l6 22Z`, '#d8dee6', 'stroke-width="3"')).join('') +
+      // neck and face
+      rect(84, 120, 32, 26, '#d99a74') +
+      path('M62 92 Q60 140 100 146 Q140 140 138 92 Q136 58 100 56 Q64 58 62 92Z', '#e2a984') +
+      // short grey beard
+      path('M66 110 Q68 146 100 150 Q132 146 134 110 Q124 132 100 132 Q76 132 66 110Z', '#8f949c') +
+      path('M88 128 Q100 134 112 128', 'none', `stroke="${O}" stroke-width="4"`) +
+      // nose
+      path('M100 96 L94 116 L104 116', 'none', `stroke="${O}" stroke-width="3.5"`) +
+      // eyes: narrow and focused, heavy brows
+      both(path('M74 98 Q82 92 90 98 Q82 102 74 98Z', '#fff', 'stroke-width="3"') + circ(83, 98, 3, O, NS) + line('M70 88 L92 92', O, 6)) +
+      // scar over the left eye
+      line('M76 80 L90 112', '#b5523b', 3.5) +
+      // hair and red headband with trailing tails
+      path('M60 90 Q58 52 100 48 Q142 52 140 90 Q120 70 100 72 Q80 70 60 90Z', '#a7adb6') +
+      rect(60, 72, 80, 11, '#c0392b', 'stroke-width="3"') +
+      path('M138 76 Q160 82 170 100 Q154 92 140 86Z', '#c0392b', 'stroke-width="3"') +
+      // topknot
+      ell(100, 36, 15, 13, '#a7adb6') + rect(94, 44, 12, 8, '#c0392b', 'stroke-width="3"') +
+      path('M92 30 Q98 26 104 30', HI, NS),
+  },
+
   // Fizzwick, the Sapper Gnome (Trapper): a tiny gnome with huge pointed ears, brass goggles pushed up on a leather cap,
   // a wild orange beard, and a lit round bomb held up beside him.
   fizzwick: {

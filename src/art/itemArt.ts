@@ -542,6 +542,25 @@ export const ITEM_ART: Record<string, string> = {
     path('M286 480 A30 30 0 1 1 256 446 A22 22 0 1 0 286 480Z', '#e8dcff') +
     star(96, 112, 7, '#e8dcff', 0.5) + star(168, 266, 6, '#e8dcff', 0.5) + spark(244, 290, 10, '#d9c2ff'),
 
+  hundredfold_scabbard: // Legendary, Varro. 2x3: a tall leather scabbard bristling with five sword hilts, gold-banded
+    circ(100, 160, 110, 'rgba(200,215,235,0.14)', NS) +
+    // hilts fanning out of the mouth
+    [[-46, 0.5], [-22, 0.25], [0, 0], [22, -0.25], [46, -0.5]].map(([dx, a]) => {
+      const x = 100 + dx, y = 96;
+      const tx = x + Math.sin(a) * -70, ty = y - Math.cos(a) * 70;
+      const gx = x + Math.sin(a) * -18, gy = y - Math.cos(a) * 18;
+      return rod(`M${x} ${y} L${tx.toFixed(1)} ${ty.toFixed(1)}`, '#5a3a1f', 9) +
+        line(`M${(gx - Math.cos(a) * 16).toFixed(1)} ${(gy - Math.sin(a) * 16).toFixed(1)} L${(gx + Math.cos(a) * 16).toFixed(1)} ${(gy + Math.sin(a) * 16).toFixed(1)}`, gold, 7) +
+        circ(+tx.toFixed(1), +ty.toFixed(1), 8, gold);
+    }).join('') +
+    // the scabbard body
+    path('M44 96 Q100 84 156 96 L136 286 Q100 300 64 286Z', leather) +
+    path('M58 104 Q66 200 76 280 L66 282 Q54 200 50 104Z', 'rgba(255,255,255,0.18)', NS) +
+    line('M48 130 Q100 140 152 130 M54 200 Q100 210 146 200 M60 262 Q100 272 140 262', gold, 7) +
+    path('M44 96 Q100 84 156 96 L154 110 Q100 98 46 110Z', steelD, 'stroke-width="3"') +
+    poly([84, 286, 116, 286, 100, 300], steel) +
+    spark(150, 60, 12, '#e8f0ff') + spark(40, 40, 7, '#e8f0ff'),
+
   blast_powder_barrel: // Legendary, Fizzwick. 2x3: a banded powder keg with a skull label, three bombs and a lit fuse
     circ(100, 170, 110, 'rgba(255,140,40,0.14)', NS) +
     path('M40 110 Q30 190 40 270 Q100 290 160 270 Q170 190 160 110 Q100 92 40 110Z', '#8a5a32') +
