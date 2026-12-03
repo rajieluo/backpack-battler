@@ -399,8 +399,8 @@ export interface ChampionDef {
    * (a new one pushes out the oldest).
    */
   blades?: { max: number; perAutos: number; past: [number, number] };
-  /** Arsenal (Varro): +adPer AD for each different Weapon item in the bag, counting at most `max` of them. */
-  arsenal?: { adPer: number; max: number };
+  /** Arsenal (Varro): +adPer AD for each different Weapon item in the bag, counting at most `max` of them (no limit if unset). */
+  arsenal?: { adPer: number; max?: number };
   /** Every `critEvery`-th basic attack is a guaranteed crit (Wren's Bullseye). */
   critEvery?: number;
   /** League-style attack speed ratio: bonus attack speed from items counts this much (default 1). */

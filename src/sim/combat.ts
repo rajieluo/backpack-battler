@@ -386,7 +386,7 @@ function buildFighter(f: FighterInput): FighterRt {
   // Arsenal (Varro): AD for each different Weapon in the bag.
   if (champ.arsenal) {
     const kinds = new Set(items.filter((i) => i.def.tags.includes('Weapon')).map((i) => i.def.id)).size;
-    st.ad += champ.arsenal.adPer * Math.min(champ.arsenal.max, kinds);
+    st.ad += champ.arsenal.adPer * Math.min(champ.arsenal.max ?? Infinity, kinds);
   }
   // League-style caps: crit chance tops out at 100%.
   st.crit = Math.min(1, st.crit);
