@@ -16,10 +16,13 @@ export interface PastRun {
   lives: number;
   endedAt: number;
   history: RoundRecord[];
+  /** Gauntlet runs: the mode and bosses beaten. Absent for normal runs. */
+  mode?: 'gauntlet';
+  bosses?: number;
 }
 
 export function summarize(run: RunState, endedAt = Date.now()): PastRun {
-  return { runId: run.runId ?? `local-${run.seed}`, championId: run.championId, wins: run.wins, lives: run.lives, endedAt, history: run.history };
+  return { runId: run.runId ?? `local-${run.seed}`, championId: run.championId, wins: run.wins, lives: run.lives, endedAt, history: run.history, ...(run.mode ? { mode: run.mode, bosses: run.bosses ?? 0 } : {}) };
 }
 
 /** Saved runs, newest first. */

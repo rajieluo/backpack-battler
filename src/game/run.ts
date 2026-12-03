@@ -1,9 +1,10 @@
-import { BAG_BY_ID, ITEMS, RECIPES, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
+import { BAG_BY_ID, ITEMS, PRICE, RECIPES, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './bot';
 import { POOL_SIZE, ghosts, newRunId, type GhostRun } from './ghosts';
+import { BAG_REWARD, BAG_REWARD_ID, BOSS_LOSS_LIVES, GAUNTLET_LIVES, GAUNTLET_ROUNDS, bossBoard, bossBoons, bossFor, bossName, dayKey, isGauntlet, rewardOptions } from './gauntlet';
 import { damageProfile, type DamageProfile } from '../sim/damageProfile';
 import { TUTORIAL_CHAMPION, TUTORIAL_GOLD, TUTORIAL_SEED, TUTORIAL_TARGET, tutorialBoard, tutorialEnemy, tutorialShop, type TutorialState } from './tutorial';
 import { matchLog } from './matchLog';
@@ -48,6 +49,16 @@ export interface RunState {
   test?: boolean;
   /** Item the player is building toward (see game/target.ts); its missing parts are highlighted in the shop. */
   target?: string;
+  /** Gauntlet run (15 rounds, bosses at 5/10/15; see game/gauntlet.ts). Absent for a normal run. */
+  mode?: 'gauntlet';
+  /** Gauntlet: the UTC day the run started, which fixes its three bosses. */
+  day?: string;
+  /** Gauntlet: bosses beaten so far. */
+  bosses?: number;
+  /** Gauntlet: a boss reward waiting to be picked (1 of 3 Epics or the bag option). */
+  reward?: { round: number; options: string[] };
+  /** Gauntlet spoils after every fight (Roger, Dec 3): 1 of 3 items of one tier, or `gold`. Unclaimed spoils turn into the gold at the next fight. */
+  spoils?: { round: number; tier: Rarity; options: string[]; gold: number };
   /** Tutorial run (game/tutorial.ts): scripted shop and fights, never saved, recorded as a ghost or kept in history. */
   tutorial?: TutorialState;
 }
@@ -76,6 +87,8 @@ export interface RoundRecord {
   /** Both boards as they fought. */
   board?: Board;
   enemyBoard?: Board;
+  /** Gauntlet: the boss fought this round (BossDef id). */
+  boss?: string;
 }
 
 export type Where = { where: 'board'; x: number; y: number; rot: Rot } | { where: 'bench'; rot?: Rot };
@@ -84,13 +97,19 @@ export type Where = { where: 'board'; x: number; y: number; rot: Rot } | { where
 /** The Legendary item locked to a champion, if it has one. */
 export const legendaryFor = (championId: string) => ITEMS.find((i) => i.rarity === 'Legendary' && i.champion === championId);
 
-export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, championId = 'brakka', opts: { legendary?: boolean } = {}): RunState {
+export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, championId = 'brakka', opts: { legendary?: boolean; mode?: 'gauntlet'; day?: string } = {}): RunState {
   const run: RunState = {
     version: 1, seed, championId, round: 1, gold: START_GOLD, lives: START_LIVES, wins: 0,
     board: { bags: [], items: [] }, bench: [], shop: Array.from({ length: SHOP_SIZE }, () => ({ defId: null, locked: false })),
     rerolls: 0, uidCounter: 1, history: [], runId: newRunId(seed),
   };
   run.board = starterBoard(() => nextUid(run), championId);
+  if (opts.mode === 'gauntlet') {
+    run.mode = 'gauntlet';
+    run.day = opts.day ?? dayKey();
+    run.lives = GAUNTLET_LIVES;
+    run.bosses = 0;
+  }
   // Test run (Roger): the champion's Legendary waits in storage from round 1.
   const leg = opts.legendary ? legendaryFor(championId) : undefined;
   if (leg) {
@@ -127,7 +146,11 @@ export function winStreak(run: RunState): number {
   return n;
 }
 
-export const isOver = (run: RunState) => run.wins >= WINS_TO_WIN || run.lives <= 0;
+export const isOver = (run: RunState) =>
+  run.lives <= 0 || (isGauntlet(run) ? run.history.some((h) => h.round >= GAUNTLET_ROUNDS) : run.wins >= WINS_TO_WIN);
+/** Did this run end in victory? Normal: 10 wins. Gauntlet: beat the round 15 boss. */
+export const runWon = (run: Pick<RunState, 'mode' | 'wins' | 'history'>) =>
+  run.mode === 'gauntlet' ? run.history.some((h) => h.round >= GAUNTLET_ROUNDS && h.won && !!h.boss) : run.wins >= WINS_TO_WIN;
 
 /**
  * Chance (in %) that an item offer is each rarity, by round (Roger: fewer purples late, more blue parts).
@@ -171,7 +194,7 @@ export function rollShop(run: RunState): void {
     return;
   }
   const rng = new Rng(hashSeed(run.seed, 'shop', run.round, run.rerolls));
-  const pool = itemPoolFor(run.championId).filter((i) => RARITY_MIN_ROUND[i.rarity] <= run.round);
+  const pool = itemPoolFor(run.championId, isGauntlet(run)).filter((i) => RARITY_MIN_ROUND[i.rarity] <= run.round);
   const odds = rarityOdds(run.round);
   const tiers = (Object.keys(odds) as Rarity[]).filter((r) => odds[r] > 0 && pool.some((i) => i.rarity === r));
   const tierTotal = tiers.reduce((s, r) => s + odds[r], 0);
@@ -384,7 +407,9 @@ function slotOpponent(run: RunState, m: { ghosts: GhostRun[] } | null, slot: num
 export interface BattleSetup {
   enemyName: string;
   /** 'ghost' = another player's recorded board for this round; 'bot' = generated fallback. */
-  enemySource: 'ghost' | 'bot';
+  enemySource: 'ghost' | 'bot' | 'boss';
+  /** Gauntlet boss fought this round (BossDef id). */
+  boss?: string;
   /** For ghosts: which run, its record at this round, and items that no longer exist or fit. */
   ghost?: { runId: string; wins: number; lives: number; dropped: string[] };
   /** Champion each side plays: [you, enemy]. */
@@ -402,6 +427,19 @@ export interface BattleSetup {
 export function fight(run: RunState, useGhosts = true): BattleSetup {
   const merged: { defId: string }[] = [];
   const toStorage: string[] = [];
+  // Gauntlet boss round: the day's boss board instead of the opponent pool.
+  const boss = bossFor(run);
+  if (boss) {
+    const playerBoard: Board = structuredClone(run.board);
+    const enemyBoard = bossBoard(boss);
+    const result = simulate(
+      // Boons for arriving with lives to spare (Roger, Dec 3).
+      { name: 'You', championId: run.championId, round: run.round, board: playerBoard, boons: bossBoons(run.lives) },
+      { name: bossName(boss), championId: boss.championId, round: run.round, board: enemyBoard },
+      hashSeed(run.seed, 'battle', run.round),
+    );
+    return { enemyName: bossName(boss), enemySource: 'boss', boss: boss.id, champions: [run.championId, boss.championId], enemyBoard, playerBoard, result, merged: [] };
+  }
   // Async PvP: fight another player's board from this round if one is recorded, else a bot.
   // The same pool the shop shows (opponentPool): one slot at random, ghost or bot.
   // Tutorial: a fixed opponent, never a recorded player.
@@ -446,13 +484,20 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   const won = setup.result.winner === 0;
   const before = { wins: run.wins, lives: run.lives };
   if (won) run.wins++;
-  else run.lives--;
+  else run.lives = Math.max(0, run.lives - (setup.boss ? BOSS_LOSS_LIVES : 1));
+  // Spoils left unpicked from last round: take the gold.
+  if (run.spoils) claimSpoils(run, 'gold');
+  // Gauntlet: beating a boss earns a reward pick, offered in the next shop.
+  if (won && setup.boss) {
+    run.bosses = (run.bosses ?? 0) + 1;
+    if (run.round < GAUNTLET_ROUNDS) run.reward = { round: run.round, options: rewardOptions(run, run.round) };
+  }
   const dealt = (i: 0 | 1) => {
     const d = setup.result.totals[i].dealt;
     return Math.round(d.auto + d.skill + d.ult + d.thorns);
   };
   run.history.push({
-    round: run.round, won, enemy: setup.enemyName, ...(setup.ghost ? { ghost: setup.ghost.runId } : {}),
+    round: run.round, won, enemy: setup.enemyName, ...(setup.ghost ? { ghost: setup.ghost.runId } : {}), ...(setup.boss ? { boss: setup.boss } : {}),
     champions: setup.champions, wins: run.wins, lives: run.lives,
     duration: Math.round(setup.result.duration * 10) / 10, dealt: [dealt(0), dealt(1)],
     ...recap(setup),
@@ -461,33 +506,41 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   // Record the board this player fought with, so later players at this round can fight it.
   // Test runs (Legendary from round 1) stay out of the pool so they never face real players.
   // Tutorial runs too: scripted, so they'd only pollute the pool.
-  if (!run.test && !run.tutorial) ghosts.record(run, run.round, setup.playerBoard, won, before, matchLog(setup));
+  // Gauntlet runs go to their own pool (Roger, Dec 2): their boards carry boss rewards normal runs never get.
+  if (!run.test && !run.tutorial) ghosts.record(run, run.round, setup.playerBoard, won, before, matchLog(setup), isOver(run));
   // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
   run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;
   run.round++;
   run.rerolls = 0;
   const coins = run.board.items.reduce((s, i) => s + (ITEM_BY_ID[i.defId].goldPerRound ?? 0), 0);
-  run.gold += incomeFor(run.round) + coins + (won ? 1 : 0);
+  // Gauntlet (Roger, Dec 3): part of the income comes as spoils, a pick of 3 items of one tier or a little less gold.
+  const spoils = isGauntlet(run) && !run.test ? spoilsFor(run) : undefined;
+  run.gold += incomeFor(run.round) - (spoils ? PRICE[spoils.tier] : 0) + coins + (won ? 1 : 0);
+  if (spoils) run.spoils = spoils;
   // Tutorial: exactly the gold each scripted round needs.
   if (run.tutorial) run.gold = TUTORIAL_GOLD[run.round] ?? run.gold;
   rollShop(run);
 }
 
 const SAVE_KEY = 'backpack-battler:run:v1';
-export function saveRun(run: RunState | null): void {
+/** Gauntlet runs have their own save slot, so starting one never ends a normal run in progress. */
+const GAUNTLET_SAVE_KEY = 'backpack-battler:gauntlet:v1';
+const saveKey = (mode?: 'gauntlet') => (mode === 'gauntlet' ? GAUNTLET_SAVE_KEY : SAVE_KEY);
+/** Saves a run in progress; a finished run clears its slot. */
+export function saveRun(run: RunState): void {
   // Tutorial runs are never saved, so they can't replace (or clear) a real run in progress.
-  if (run?.tutorial) return;
+  if (run.tutorial) return;
   try {
-    if (run && !isOver(run)) localStorage.setItem(SAVE_KEY, JSON.stringify(run));
-    else localStorage.removeItem(SAVE_KEY);
+    if (!isOver(run)) localStorage.setItem(saveKey(run.mode), JSON.stringify(run));
+    else localStorage.removeItem(saveKey(run.mode));
   } catch {
     /* storage unavailable: runs just won't resume */
   }
 }
-export function loadRun(): RunState | null {
+export function loadRun(mode?: 'gauntlet'): RunState | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(saveKey(mode));
     if (!raw) return null;
     const run = JSON.parse(raw) as RunState;
     if (run.version !== 1) return null;
@@ -575,4 +628,70 @@ export function buyTo(run: RunState, idx: number, to: BuyTarget): { ok: boolean;
   o.defId = null;
   o.locked = false;
   return { ok: true, result };
+}
+
+/** Gauntlet spoils tier by the round you are going into: Common early, Rare from round 4, Epic from round 9. */
+export const spoilsTier = (round: number): Rarity => (round >= 9 ? 'Epic' : round >= 4 ? 'Rare' : 'Common');
+/** Taking gold instead of an item gives this much less than the item's shop price. */
+export const SPOILS_GOLD_DISCOUNT = 1;
+
+/** Three different items of the round's spoils tier from your champion's pool (shop weights), plus the gold option. */
+export function spoilsFor(run: RunState): RunState['spoils'] {
+  const tier = spoilsTier(run.round);
+  const rng = new Rng(hashSeed(run.seed, 'spoils', run.round));
+  const list = itemPoolFor(run.championId, true).filter((i) => i.rarity === tier && RARITY_MIN_ROUND[i.rarity] <= run.round);
+  const w = tierWeights(list, run.championId);
+  const options: string[] = [];
+  while (options.length < 3 && options.length < list.length) {
+    const total = list.reduce((sum, it, k) => sum + (options.includes(it.id) ? 0 : w[k]), 0);
+    let x = rng.next() * total;
+    const pick = list.find((it, k) => !options.includes(it.id) && (x -= w[k]) < 0) ?? list.find((it) => !options.includes(it.id))!;
+    options.push(pick.id);
+  }
+  return { round: run.round, tier, options, gold: PRICE[tier] - SPOILS_GOLD_DISCOUNT };
+}
+
+/** Takes the spoils: an item goes into the backpack if it fits, else storage (fails when both are full), or the gold. */
+export function claimSpoils(run: RunState, id: string): { ok: boolean; reason?: string } {
+  const sp = run.spoils;
+  if (!sp) return { ok: false };
+  if (id === 'gold') {
+    run.gold += sp.gold;
+    run.spoils = undefined;
+    return { ok: true };
+  }
+  if (!sp.options.includes(id)) return { ok: false };
+  const s = findSpot(run.board, id);
+  if (s) run.board.items.push({ ...s, uid: nextUid(run) });
+  else if (run.bench.length < BENCH_SIZE) run.bench.push({ uid: nextUid(run), defId: id, rot: 0 });
+  else return { ok: false, reason: 'Storage is full: sell or place something first' };
+  run.spoils = undefined;
+  return { ok: true };
+}
+
+/**
+ * Gauntlet: takes a boss reward. An Epic goes into the backpack if it fits, else storage; the bag option
+ * adds two Satchels the same way. Fails (reward kept) when there's no room for it anywhere.
+ */
+export function claimReward(run: RunState, id: string): { ok: boolean; reason?: string } {
+  const r = run.reward;
+  if (!r || !r.options.includes(id)) return { ok: false };
+  const ids = id === BAG_REWARD_ID ? BAG_REWARD : [id];
+  const room = BENCH_SIZE - run.bench.length;
+  const trial = structuredClone(run.board);
+  let toBench = 0;
+  for (const defId of ids) {
+    const s = ITEM_BY_ID[defId] ? findSpot(trial, defId) : findBagSpot(trial, defId);
+    if (s) (ITEM_BY_ID[defId] ? trial.items : trial.bags).push({ ...s, uid: -1 });
+    else toBench++;
+  }
+  if (toBench > room) return { ok: false, reason: 'Storage is full: sell or place something first' };
+  for (const defId of ids) {
+    const isItem = !!ITEM_BY_ID[defId];
+    const s = isItem ? findSpot(run.board, defId) : findBagSpot(run.board, defId);
+    if (s) (isItem ? run.board.items : run.board.bags).push({ ...s, uid: nextUid(run) });
+    else run.bench.push({ uid: nextUid(run), defId, rot: 0 });
+  }
+  run.reward = undefined;
+  return { ok: true };
 }

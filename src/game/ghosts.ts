@@ -57,6 +57,8 @@ export interface GhostRun {
   rounds: Record<string, GhostRound>;
   done?: boolean;
   finalWins?: number;
+  /** Gauntlet runs (Roger, Dec 2): their own pool, only ever matched against other Gauntlet runs. Absent for normal runs. */
+  mode?: 'gauntlet';
 }
 
 /** Where ghost runs are kept: the artifact's shared database, Supabase (hosted build), localStorage, or nothing (tests). */
@@ -129,6 +131,12 @@ export class GhostPool {
 
   get kind() { return this.backend.kind; }
   get size() { return this.runs.size; }
+  /** Runs in one mode's pool (normal or Gauntlet). */
+  sizeOf(mode?: 'gauntlet') {
+    let n = 0;
+    for (const r of this.runs.values()) if ((r.mode ?? null) === (mode ?? null)) n++;
+    return n;
+  }
   /** Number of runs that have a snapshot for this round. */
   countForRound(round: number) {
     let n = 0;
@@ -182,7 +190,7 @@ export class GhostPool {
    * Records the board a player took into this round's fight, with the result.
    * Called once per fight, after the result is known.
    */
-  record(run: RunState, round: number, board: Board, won: boolean, before: { wins: number; lives: number }, fight?: MatchLog) {
+  record(run: RunState, round: number, board: Board, won: boolean, before: { wins: number; lives: number }, fight?: MatchLog, over = run.wins >= 10 || run.lives <= 0) {
     if (!run.runId) return;
     const now = Date.now();
     let g = this.runs.get(run.runId);
@@ -190,6 +198,7 @@ export class GhostPool {
       g = {
         v: GHOST_VERSION, runId: run.runId, championId: run.championId, ownerId: this.backend.ownerId ?? null,
         source: 'player', build: GAME_BUILD, createdAt: now, updatedAt: now, rounds: {},
+        ...(run.mode ? { mode: run.mode } : {}),
       };
       this.runs.set(run.runId, g);
     }
@@ -199,7 +208,7 @@ export class GhostPool {
     // Latest name each round, so a rename mid-run shows from the next fight on.
     const name = safeName(this.playerName());
     if (name) g.playerName = name; else delete g.playerName;
-    if (run.wins >= 10 || run.lives <= 0) { g.done = true; g.finalWins = run.wins; }
+    if (over) { g.done = true; g.finalWins = run.wins; }
     void this.flush(g.runId);
   }
 
@@ -235,6 +244,8 @@ export class GhostPool {
     };
     const lastGhost = run.history[run.history.length - 1]?.ghost;
     const pool = this.all()
+      // Gauntlet runs only meet Gauntlet runs, normal runs only normal ones.
+      .filter((r) => (r.mode ?? null) === (run.mode ?? null))
       .filter((r) => r.runId !== run.runId && r.runId !== lastGhost && r.rounds[key] && CHAMPIONS[r.championId])
       .map((r) => ({ r, d: recDiff(r), tie: rng.next() }))
       .sort((x, y) => x.d - y.d || x.tie - y.tie)

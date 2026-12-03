@@ -103,7 +103,7 @@ export function showSkillInfo(
     const ult = champ.ult;
     icon = ult.icon;
     title = `${ult.name} (ultimate)`;
-    meta = `R · ${ult.charge} charge · fires every time it fills${ult.kind === 'taunt' || ult.kind === 'grow' || ult.kind === 'recall' ? ` · range ${ult.range}` : ''}`;
+    meta = `R · ${ult.charge} charge · fires every time it fills${ult.kind === 'taunt' || ult.kind === 'grow' || ult.kind === 'recall' || ult.kind === 'nova' ? ` · range ${ult.range}` : ''}`;
     body = clean(champ.ultimate) + `\n\nCharge: +1 for each mana spent on Q and W, and +${ult.chargePerAuto} for each basic attack that lands. More mana and more attack speed both mean more ultimates.`;
     body += `\n\n${critNote(st)}`;
     body += `\n\nPassive: ${champ.passive}`;
@@ -139,6 +139,16 @@ export function showSkillInfo(
       scales.push({ key: 'ap', label: `${Math.round((mine.ap ?? 0) * ult.mult * 100)}% of AP (${st.ap}) per mine`, value: v });
       const each = mine.base * ult.mult + v;
       total = `${Math.round(mine.base * ult.mult)} base + scaling = ${Math.round(each)} magic damage per mine within ${ult.blast} of the enemy, before the target's MR. More mines out means a bigger boom, so haste pays off. Then ${ult.reseed} fresh armed mines land around the enemy`;
+    } else if (ult.kind === 'nova') {
+      const d = ult.damage;
+      let sum = d.base;
+      for (const k of ['ad', 'ap', 'maxHp'] as const) {
+        const r = d[k];
+        if (!r) continue;
+        sum += r * st[k];
+        scales.push({ key: k, label: `${Math.round(r * 100)}% of ${STAT_LABEL[k].name} (${Math.round(st[k])})`, value: r * st[k] });
+      }
+      total = `${d.base} base + scaling = ${Math.round(sum)} ${d.magic ? 'magic' : 'physical'} damage, before the target's ${d.magic ? 'MR' : 'armor'}${ult.stun ? `, and a ${ult.stun}s stun` : ''}`;
     } else {
       const v = ult.damage.ap * st.ap;
       scales.push({ key: 'ap', label: `${Math.round(ult.damage.ap * 100)}% of AP (${st.ap}) per star`, value: v });

@@ -92,9 +92,10 @@ export function toRow(run: GhostRun, ownerId: string) {
     rounds_played: rounds.length,
     last_round: last?.round ?? 0,
     wins: run.finalWins ?? wins,
-    lives: last ? last.lives - (last.won === false ? 1 : 0) : null,
+    lives: last ? Math.max(0, last.lives - (last.won === false ? (run.mode === 'gauntlet' && [5, 10, 15].includes(last.round) ? 2 : 1) : 0)) : null,
     done: !!run.done,
-    won: !!run.done && (run.finalWins ?? wins) >= 10,
+    // Gauntlet runs (data.mode = 'gauntlet'): won = beat the round 15 boss.
+    won: !!run.done && (run.mode === 'gauntlet' ? last?.round === 15 && !!last.won : (run.finalWins ?? wins) >= 10),
     created_at: new Date(run.createdAt).toISOString(),
     updated_at: new Date(run.updatedAt).toISOString(),
     data: { ...run, ownerId },

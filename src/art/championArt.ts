@@ -234,6 +234,98 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       line('M166 126 Q170 108 186 104', '#c9b48a', 4) +
       spark(188, 102, 13, '#ffd84d') + spark(194, 94, 6, '#ff7a1a'),
   },
+  // ---- Gauntlet bosses (Roger, Dec 3) ----
+
+  // Morwen, the Lich: a hooded skull with cold blue eye-fires, a jagged bone crown and a frosted collar.
+  morwen: {
+    bg: ['#3fa0b8', '#0c1d2e'],
+    art:
+      // robe and frost collar
+      path('M10 204 Q20 140 100 132 Q180 140 190 204Z', '#2f2a4a') +
+      both(path('M36 160 L58 132 L66 168 L84 136 L90 172Z', '#bfe8f2')) +
+      // hood
+      path('M30 150 Q20 40 100 22 Q180 40 170 150 Q150 120 140 90 Q100 70 60 90 Q50 120 30 150Z', '#3c3560') +
+      path('M48 120 Q44 56 96 34 Q62 66 60 110Z', 'rgba(255,255,255,0.18)', NS) +
+      // skull
+      path('M62 104 Q60 64 100 60 Q140 64 138 104 Q138 128 124 138 L122 156 L78 156 L76 138 Q62 128 62 104Z', '#e9e4d4') +
+      // eye sockets with blue fire
+      both(path('M70 98 Q84 88 94 102 Q86 116 72 110Z', '#1a1428') + circ(84, 102, 6, '#7ff0ff', NS) + circ(84, 100, 2.5, '#ffffff', NS)) +
+      path('M94 118 L100 110 L106 118 L100 124Z', '#1a1428') +
+      // teeth
+      [80, 90, 100, 110, 120].map((x) => rect(x - 4, 140, 8, 12, '#f8f4e6', 'stroke-width="2.5"')).join('') +
+      // bone crown
+      path('M66 66 L72 40 L82 60 L92 30 L100 56 L108 30 L118 60 L128 40 L134 66 Q100 54 66 66Z', '#d8cfb2') +
+      circ(100, 50, 6, '#7ff0ff', 'stroke-width="3"') +
+      spark(150, 52, 10, '#bff6ff') + spark(44, 70, 7, '#bff6ff'),
+  },
+
+  // The Clockwork Colossus: a riveted brass head with a furnace mouth, one big lens eye and gears on its shoulders.
+  colossus: {
+    bg: ['#c98a2e', '#3a210c'],
+    art:
+      // shoulders with gears
+      path('M-4 204 Q0 140 60 132 L140 132 Q200 140 204 204Z', '#7a5a2a') +
+      both(circ(30, 150, 26, '#b08a3a') + circ(30, 150, 9, '#5a4020') +
+        [0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const a = (k * Math.PI) / 4; return rect(30 + Math.cos(a) * 28 - 5, 150 + Math.sin(a) * 28 - 5, 10, 10, '#b08a3a', 'stroke-width="3"'); }).join('')) +
+      // head block
+      path('M48 54 L152 54 L160 140 L40 140Z', '#c9a24a') +
+      path('M56 62 L100 62 L96 76 L58 76Z', HI, NS) +
+      // rivets
+      [56, 76, 124, 144].map((x) => circ(x, 64, 4, '#7a5a2a', 'stroke-width="2.5"')).join('') +
+      [52, 148].map((x) => circ(x, 122, 4, '#7a5a2a', 'stroke-width="2.5"')).join('') +
+      // lens eye and a small eye
+      circ(78, 92, 20, '#2a2a36') + circ(78, 92, 13, '#ff7a1a', 'stroke-width="3"') + circ(74, 88, 4, '#ffe6a0', NS) +
+      circ(128, 92, 11, '#2a2a36') + circ(128, 92, 6, '#ff7a1a', NS) +
+      // furnace mouth grille
+      rect(66, 112, 68, 22, '#2a1a10') +
+      [76, 88, 100, 112, 124].map((x) => line(`M${x} 114 L${x} 132`, '#ff9a3a', 4)).join('') +
+      // smokestacks
+      both(rect(56, 22, 16, 34, '#5a4a3a') + circ(64, 16, 9, 'rgba(200,200,210,0.5)', NS) + circ(70, 6, 7, 'rgba(200,200,210,0.35)', NS)),
+  },
+
+  // Vyraxis, the Ember Dragon: a crimson dragon head with swept-back horns, a gold eye and smoke curling from the nostrils.
+  vyraxis: {
+    bg: ['#e8552a', '#3a0c08'],
+    art:
+      // neck
+      path('M60 204 Q70 150 100 140 Q140 150 150 204Z', '#9a1f1a') +
+      [0, 1, 2].map((k) => path(`M${82 + k * 4} ${178 - k * 16} Q100 ${170 - k * 16} ${118 - k * 4} ${178 - k * 16}`, 'none', `stroke="#f2b631" stroke-width="4"`)).join('') +
+      // horns
+      both(path('M70 70 Q30 50 14 10 Q50 34 80 56Z', '#3a2a24') + path('M66 86 Q28 86 8 62 Q44 70 70 76Z', '#3a2a24')) +
+      // head and snout
+      path('M56 96 Q56 52 100 48 Q144 52 144 96 Q150 130 128 150 Q100 166 72 150 Q50 130 56 96Z', '#c0281f') +
+      path('M70 126 Q100 118 130 126 Q132 150 100 160 Q68 150 70 126Z', '#d8462f') +
+      // spines on the brow
+      path('M92 48 L100 26 L108 48Z', '#f2b631') +
+      // eyes
+      both(path('M66 92 Q80 80 92 94 Q80 102 66 92Z', '#ffd84d') + line('M80 86 L80 98', O, 4) + line('M60 80 L92 88', O, 6)) +
+      // nostrils and smoke
+      both(ell(88, 138, 5, 3.5, '#4a0c08', NS)) +
+      circ(70, 172, 9, 'rgba(80,60,60,0.45)', NS) + circ(132, 170, 9, 'rgba(80,60,60,0.45)', NS) +
+      // teeth
+      both(path('M78 152 L82 162 L86 153Z', '#fff4d6', 'stroke-width="2.5"')) +
+      spark(168, 128, 11, '#ffd84d') + spark(30, 132, 8, '#ff9a3a'),
+  },
+
+  // The Hollow King: an empty, shadow-filled helm under a tall dark crown, two pale points of light for eyes.
+  hollowking: {
+    bg: ['#6a4ea0', '#120a22'],
+    art:
+      // cloak and pauldrons
+      path('M-4 204 Q4 140 64 134 L136 134 Q196 140 204 204Z', '#2a2238') +
+      both(path('M-6 204 Q-2 140 58 132 Q66 166 46 204Z', '#4a4060') + circ(30, 168, 6, '#c9a24a', 'stroke-width="3"')) +
+      // helm
+      path('M52 150 Q44 70 100 58 Q156 70 148 150 Q126 140 100 140 Q74 140 52 150Z', '#5a5470') +
+      path('M62 120 Q60 78 94 66 Q72 86 72 118Z', HI, NS) +
+      // face slit full of shadow
+      path('M70 92 L130 92 L124 132 Q100 142 76 132Z', '#08060e') +
+      both(circ(86, 108, 5, '#e8e4ff', NS) + circ(86, 108, 10, 'rgba(232,228,255,0.25)', NS)) +
+      // crown
+      path('M56 68 L62 18 L78 48 L90 8 L100 40 L110 8 L122 48 L138 18 L144 68 Q100 54 56 68Z', '#2a2238') +
+      path('M58 66 Q100 54 142 66 L142 74 Q100 62 58 74Z', '#c9a24a') +
+      both(circ(90, 8, 4, '#c084fc', NS) + circ(62, 18, 4, '#c084fc', NS)) +
+      circ(100, 64, 6, '#c084fc', 'stroke-width="3"'),
+  },
 };
 
 /** A full SVG document for one champion portrait, `px` pixels square and clipped to a circle. Null if there is no art. */

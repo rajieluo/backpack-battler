@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { CHAMPIONS } from '../data';
-import { WINS_TO_WIN, isOver, saveRun, type RoundRecord } from '../game/run';
+import { isOver, runWon, saveRun, type RoundRecord } from '../game/run';
 import { drawableBoard, loadPastRuns, rememberRun, summarize, type PastRun } from '../game/runHistory';
-import { size, type Board } from '../game/grid';
+import type { Board } from '../game/grid';
+import { BOSS_ROUNDS } from '../game/gauntlet';
+import { miniBoard } from '../ui/miniBoard';
 import { session } from '../game/session';
 import { champIcon } from '../ui/championView';
-import { drawItem } from '../ui/itemView';
 import { BoardTips } from '../ui/itemTooltip';
 import { C, H, W, button, hex, text } from '../ui/theme';
 import { sfx } from '../audio/sfx';
@@ -48,10 +49,10 @@ export class EndScene extends Phaser.Scene {
     const run = session.run;
     if (data?.finished && run && isOver(run)) {
       this.past = false;
-      saveRun(null);
+      saveRun(run);
       this.viewing = justFinished = summarize(run);
       rememberRun(this.viewing);
-      sfx.play(run.wins >= WINS_TO_WIN ? 'runWon' : 'runLost');
+      sfx.play(runWon(run) ? 'runWon' : 'runLost');
       return;
     }
     if (data?.past) {
@@ -76,11 +77,15 @@ export class EndScene extends Phaser.Scene {
       button(this, W / 2, H - 110, 440, 90, '← Back to menu', () => this.scene.start('menu'), { size: 28 });
       return;
     }
-    const won = r.wins >= WINS_TO_WIN;
+    const won = runWon(r);
+    const gauntlet = r.mode === 'gauntlet';
 
     champIcon(this, 110, 120, r.championId, 110);
-    text(this, 190, 70, won ? '🏆 Run complete!' : '💀 Run over', 44, won ? hex(C.gold) : '#f3efe0', { fontStyle: 'bold' });
-    text(this, 190, 130, `${champName(r.championId)} · ${plural(r.wins, 'win')} · ${plural(losses(r), 'loss')}`, 26, '#e7e2f7');
+    const title = gauntlet ? (won ? '👑 Gauntlet cleared!' : '💀 Gauntlet over') : won ? '🏆 Run complete!' : '💀 Run over';
+    text(this, 190, 70, title, 44, won ? hex(C.gold) : '#f3efe0', { fontStyle: 'bold' });
+    text(this, 190, 130, gauntlet
+      ? `${champName(r.championId)} · 👑 ${r.bosses ?? 0}/${BOSS_ROUNDS.length} bosses · ${r.wins}-${losses(r)}`
+      : `${champName(r.championId)} · ${plural(r.wins, 'win')} · ${plural(losses(r), 'loss')}`, 26, '#e7e2f7');
     text(this, 190, 168, this.past ? new Date(r.endedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : `❤️ ${r.lives} ${r.lives === 1 ? 'life' : 'lives'} left`, 22, '#a59fc0');
 
     text(this, 60, 260, 'Run history', 30, '#f3efe0', { fontStyle: 'bold' });
@@ -109,29 +114,31 @@ export class EndScene extends Phaser.Scene {
   }
 
   private drawRounds(history: RoundRecord[]) {
+    // A 15-round Gauntlet needs slightly shorter rows to clear the buttons.
+    const rowH = Math.min(ROW_H, Math.floor(790 / Math.max(1, history.length)));
     const g = this.add.graphics();
-    const h = Math.max(1, history.length) * ROW_H + 20;
+    const h = Math.max(1, history.length) * rowH + 20;
     g.fillStyle(C.panel, 1).fillRoundedRect(40, LIST_Y - 10, W - 80, h, 18);
     if (!history.length) text(this, W / 2, LIST_Y + 17, 'No fights recorded.', 22, '#a59fc0').setOrigin(0.5);
     history.forEach((rec, i) => {
-      const y = LIST_Y + i * ROW_H;
+      const y = LIST_Y + i * rowH;
       const row = this.add.container(0, y);
       const bg = this.add.graphics();
       const paint = (hi: boolean) => {
         bg.clear();
-        bg.fillStyle(rec.won ? 0x14532d : 0x7f1d1d, hi ? 0.55 : 0.32).fillRoundedRect(52, 2, W - 104, ROW_H - 6, 12);
+        bg.fillStyle(rec.won ? 0x14532d : 0x7f1d1d, hi ? 0.55 : 0.32).fillRoundedRect(52, 2, W - 104, rowH - 6, 12);
       };
       paint(false);
       row.add(bg);
-      row.add(text(this, 70, ROW_H / 2 - 2, `R${rec.round}`, 22, '#a59fc0').setOrigin(0, 0.5));
-      row.add(text(this, 130, ROW_H / 2 - 2, rec.won ? 'WIN' : 'LOSS', 20, rec.won ? '#86efac' : '#fca5a5', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      row.add(text(this, 70, rowH / 2 - 2, `R${rec.round}`, 22, '#a59fc0').setOrigin(0, 0.5));
+      row.add(text(this, 130, rowH / 2 - 2, rec.won ? 'WIN' : 'LOSS', 20, rec.won ? '#86efac' : '#fca5a5', { fontStyle: 'bold' }).setOrigin(0, 0.5));
       const enemyChamp = rec.champions?.[1];
-      if (enemyChamp) row.add(champIcon(this, 222, ROW_H / 2 - 2, enemyChamp, 38).root);
-      const name = `${rec.ghost ? '👻' : '🤖'} ${rec.enemy}`;
-      row.add(text(this, 250, ROW_H / 2 - 2, name.length > 22 ? name.slice(0, 21) + '…' : name, 22, '#f3efe0').setOrigin(0, 0.5));
-      if (rec.wins !== undefined) row.add(text(this, W - 100, ROW_H / 2 - 2, `🏆${rec.wins} ❤️${rec.lives}`, 20, '#e7e2f7').setOrigin(1, 0.5));
-      row.add(text(this, W - 70, ROW_H / 2 - 2, '›', 30, '#a59fc0').setOrigin(0.5));
-      const zone = this.add.zone(52, 2, W - 104, ROW_H - 6).setOrigin(0).setInteractive({ useHandCursor: true });
+      if (enemyChamp) row.add(champIcon(this, 222, rowH / 2 - 2, enemyChamp, 38).root);
+      const name = `${rec.boss ? '👑' : rec.ghost ? '👻' : '🤖'} ${rec.enemy}`;
+      row.add(text(this, 250, rowH / 2 - 2, name.length > 22 ? name.slice(0, 21) + '…' : name, 22, '#f3efe0').setOrigin(0, 0.5));
+      if (rec.wins !== undefined) row.add(text(this, W - 100, rowH / 2 - 2, `🏆${rec.wins} ❤️${rec.lives}`, 20, '#e7e2f7').setOrigin(1, 0.5));
+      row.add(text(this, W - 70, rowH / 2 - 2, '›', 30, '#a59fc0').setOrigin(0.5));
+      const zone = this.add.zone(52, 2, W - 104, rowH - 6).setOrigin(0).setInteractive({ useHandCursor: true });
       zone.on('pointerover', () => paint(true));
       zone.on('pointerout', () => paint(false));
       zone.on('pointerup', () => {
@@ -160,7 +167,7 @@ export class EndScene extends Phaser.Scene {
 
     const [me, them] = rec.champions ?? [this.viewing.championId, undefined];
     o.add(text(this, W / 2, 80, `Round ${rec.round} · ${rec.won ? 'Victory' : 'Defeat'}`, 36, rec.won ? '#86efac' : '#fca5a5', { fontStyle: 'bold' }).setOrigin(0.5, 0));
-    const sub = [rec.ghost ? '👻 Player ghost' : '🤖 Bot opponent'];
+    const sub = [rec.boss ? '👑 Gauntlet boss' : rec.ghost ? '👻 Player ghost' : '🤖 Bot opponent'];
     if (rec.duration !== undefined) sub.push(`⏱ ${rec.duration.toFixed(1)}s`);
     if (rec.wins !== undefined) sub.push(`record 🏆${rec.wins} ❤️${rec.lives}`);
     o.add(text(this, W / 2, 128, sub.join('   '), 20, '#a59fc0').setOrigin(0.5, 0));
@@ -214,7 +221,7 @@ export class EndScene extends Phaser.Scene {
     const rowH = 82;
     runs.forEach((r, i) => {
       const y = 220 + i * rowH;
-      const won = r.wins >= WINS_TO_WIN;
+      const won = runWon(r);
       const current = r.runId === this.viewing.runId;
       const bg = this.add.graphics();
       const paint = (hi: boolean) => {
@@ -224,7 +231,7 @@ export class EndScene extends Phaser.Scene {
       paint(false);
       o.add(bg);
       o.add(champIcon(this, 92, y + (rowH - 10) / 2, r.championId, 52).root);
-      o.add(text(this, 132, y + 12, `${won ? '🏆' : '💀'} ${champName(r.championId)} · ${r.wins}-${losses(r)}`, 24, won ? hex(C.gold) : '#f3efe0', { fontStyle: 'bold' }));
+      o.add(text(this, 132, y + 12, `${won ? (r.mode === 'gauntlet' ? '👑' : '🏆') : '💀'} ${champName(r.championId)} · ${r.mode === 'gauntlet' ? `Gauntlet ${r.bosses ?? 0}/${BOSS_ROUNDS.length} · ` : ''}${r.wins}-${losses(r)}`, 24, won ? hex(C.gold) : '#f3efe0', { fontStyle: 'bold' }));
       o.add(text(this, 132, y + 44, new Date(r.endedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + (current ? ' · showing' : ''), 18, '#a59fc0'));
       o.add(text(this, W - 76, y + (rowH - 10) / 2, '›', 30, '#a59fc0').setOrigin(0.5));
       const zone = this.add.zone(48, y, W - 96, rowH - 10).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -246,20 +253,4 @@ export class EndScene extends Phaser.Scene {
     this.overlay?.destroy();
     this.overlay = null;
   }
-}
-
-/** A board drawn as large as fits in the box (cells up to 56 px), centred and cropped to its bags. */
-function miniBoard(scene: Phaser.Scene, board: Board, x: number, y: number, w: number, h: number) {
-  const c = scene.add.container(0, 0);
-  const all = [...board.bags, ...board.items];
-  const pts = all.flatMap((p) => {
-    const s = size(p.defId, p.rot);
-    return [[p.x, p.y], [p.x + s.w, p.y + s.h]];
-  });
-  const x0 = Math.min(...pts.map((q) => q[0])), y0 = Math.min(...pts.map((q) => q[1]));
-  const x1 = Math.max(...pts.map((q) => q[0])), y1 = Math.max(...pts.map((q) => q[1]));
-  const cell = Math.min(56, w / (x1 - x0), h / (y1 - y0));
-  const ox = x + (w - (x1 - x0) * cell) / 2 - x0 * cell, oy = y + (h - (y1 - y0) * cell) / 2 - y0 * cell;
-  for (const p of all) c.add(drawItem(scene, p.defId, p.rot, cell).setPosition(ox + p.x * cell, oy + p.y * cell));
-  return c.setData({ ox, oy, cell });
 }
