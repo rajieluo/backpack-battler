@@ -383,7 +383,8 @@ export const ITEM_ART: Record<string, string> = {
         spark(k.tip.x - 30, k.tip.y - 26, 15, '#fff6c9') + spark(370, 46, 9, '#e9dbff');
     })(),
 
-  crimson_drinker: // sword with crossguard, ['.#.','###','.#.'x4]
+  crimson_drinker: // sword with crossguard, blade up: ['.#.'x4,'###','.#.'] (drawn hilt-down, flipped)
+    g('translate(0 600) scale(1 -1)',
     path('M150 6 Q170 30 166 46 A16 16 0 0 1 134 46 Q130 30 150 6Z', red) +
     rect(138, 54, 24, 70, '#4a1d1d', 6) + line('M138 70 L162 80 M138 90 L162 100 M138 110 L162 120', '#7b2f2f', 4) +
     poly([128, 178, 172, 178, 176, 520, 150, 592, 124, 520], '#cfd6df') +
@@ -392,7 +393,7 @@ export const ITEM_ART: Record<string, string> = {
     poly([12, 150, 60, 120, 240, 120, 288, 150, 240, 180, 60, 180], '#8b1e2a') +
     path('M60 120 L240 120', 'none', `stroke="${gold}" stroke-width="5"`) +
     circ(150, 150, 18, '#ff4d5e') + circ(145, 144, 6, HI, NS) +
-    path('M86 180 Q90 200 84 210 Q78 200 86 180Z M212 180 Q216 196 212 204 Q206 196 212 180Z', red),
+    path('M86 180 Q90 200 84 210 Q78 200 86 180Z M212 180 Q216 196 212 204 Q206 196 212 180Z', red)),
 
   angels_bargain: // cross ['.##.','####','.##.']: winged sword with halo
     g('', path('M186 140 C140 98 64 96 8 118 C36 132 28 146 56 156 C34 168 56 178 88 176 C120 192 160 176 186 162Z', '#f6f3ea') +
@@ -588,6 +589,25 @@ export const ITEM_ART: Record<string, string> = {
     rod('M218 352 L262 430', '#5a4630', 14) + line('M226 370 L240 362 M236 388 L250 380 M246 406 L260 398', '#8a6a46', 3) +
     path('M286 480 A30 30 0 1 1 256 446 A22 22 0 1 0 286 480Z', '#e8dcff') +
     star(96, 112, 7, '#e8dcff', 0.5) + star(168, 266, 6, '#e8dcff', 0.5) + spark(244, 290, 10, '#d9c2ff'),
+
+  hundredfold_scabbard: // Legendary, Varrie. 2x3: a tall leather scabbard bristling with five sword hilts, gold-banded
+    circ(100, 160, 110, 'rgba(200,215,235,0.14)', NS) +
+    // hilts fanning out of the mouth
+    [[-46, 0.5], [-22, 0.25], [0, 0], [22, -0.25], [46, -0.5]].map(([dx, a]) => {
+      const x = 100 + dx, y = 96;
+      const tx = x + Math.sin(a) * -70, ty = y - Math.cos(a) * 70;
+      const gx = x + Math.sin(a) * -18, gy = y - Math.cos(a) * 18;
+      return rod(`M${x} ${y} L${tx.toFixed(1)} ${ty.toFixed(1)}`, '#5a3a1f', 9) +
+        line(`M${(gx - Math.cos(a) * 16).toFixed(1)} ${(gy - Math.sin(a) * 16).toFixed(1)} L${(gx + Math.cos(a) * 16).toFixed(1)} ${(gy + Math.sin(a) * 16).toFixed(1)}`, gold, 7) +
+        circ(+tx.toFixed(1), +ty.toFixed(1), 8, gold);
+    }).join('') +
+    // the scabbard body
+    path('M44 96 Q100 84 156 96 L136 286 Q100 300 64 286Z', leather) +
+    path('M58 104 Q66 200 76 280 L66 282 Q54 200 50 104Z', 'rgba(255,255,255,0.18)', NS) +
+    line('M48 130 Q100 140 152 130 M54 200 Q100 210 146 200 M60 262 Q100 272 140 262', gold, 7) +
+    path('M44 96 Q100 84 156 96 L154 110 Q100 98 46 110Z', steelD, 'stroke-width="3"') +
+    poly([84, 286, 116, 286, 100, 300], steel) +
+    spark(150, 60, 12, '#e8f0ff') + spark(40, 40, 7, '#e8f0ff'),
 
   blast_powder_barrel: // Legendary, Fizzwick. 2x3: a banded powder keg with a skull label, three bombs and a lit fuse
     circ(100, 170, 110, 'rgba(255,140,40,0.14)', NS) +

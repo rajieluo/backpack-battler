@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import type { ChampionDef } from '../data';
+import { ITEM_BY_ID, type ChampionDef } from '../data';
 import { hasteMult, type FighterStats } from '../sim/combat';
 import { C, H, W, hex, text } from './theme';
 
-export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨', fist: '👊', mine: '💣', tar: '🛢️' };
+export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨', fist: '👊', mine: '💣', tar: '🛢️', swing: '⚔️', dash: '💨' };
 /** Ultimate icon for a champion. */
 export const ultIcon = (champ: ChampionDef) => champ.ult.icon;
 /** Short trigger label for the ultimate tile, e.g. "R · 50% HP" or "R · 8s". */
@@ -26,7 +26,8 @@ const critNote = (st: FighterStats) =>
 
 /** Short "what does it scale with" label for a skill button, e.g. "AD · Armor". Slot 2 is the ultimate. */
 export function scalingTag(champ: ChampionDef, slot: number): string {
-  if (slot === 2) return champ.ult.kind === 'taunt' ? 'Armor'  : champ.ult.kind === 'grow' ? 'Max HP' : champ.ult.kind === 'volley' ? 'AD' : 'AP';
+  if (slot === 2) return champ.ult.kind === 'taunt' ? 'Armor'  : champ.ult.kind === 'grow' ? 'Max HP' : champ.ult.kind === 'volley' || champ.ult.kind === 'recall' ? 'AD' : 'AP';
+  if (champ.skills[slot].weaponSwing) return 'AD · Weapon';
   const d = champ.skills[slot].damage;
   if (!d) return '';
   return (Object.keys(STAT_LABEL) as ScaleKey[]).filter((k) => d[k]).map((k) => STAT_LABEL[k].name).join(' · ');
@@ -66,10 +67,26 @@ export function showSkillInfo(
     icon = SKILL_ICON[sk.fx];
     title = sk.name;
     const cd = Math.round(sk.cooldown * hasteMult(st.haste) * 10) / 10;
-    meta = `${['Q', 'W'][slot]} · ${sk.cost} mana · ${cd}s cooldown${st.haste > 0 ? ` (${sk.cooldown}s base, ${st.haste} haste)` : ''} · range ${sk.range}`;
+    const range = sk.weaponSwing ? st.swingReach ?? sk.range : sk.range;
+    meta = `${['Q', 'W'][slot]} · ${sk.cost} mana · ${cd}s cooldown${st.haste > 0 ? ` (${sk.cooldown}s base, ${st.haste} haste)` : ''} · range ${range}`;
     body = clean(sk.desc) + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate Q, W, Q, W. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
     const d = sk.damage;
-    if (d) {
+    const sw = champ.skills.find((k) => k.weaponSwing)?.weaponSwing;
+    if (sw && sk.weaponSwing) {
+      // My Best Weapon: damage comes from AD and the swung weapon.
+      const w = st.weapon ?? null;
+      const name = w ? ITEM_BY_ID[w.id]?.name ?? w.id : 'fists (no Weapon in the bag)';
+      const vAd = sw.ad * st.ad;
+      scales.push({ key: 'ad', label: `${Math.round(sw.ad * 100)}% of AD (${Math.round(st.ad)})`, value: vAd });
+      const vW = sw.wpnAd * (w?.ad ?? 0);
+      if (w?.ad) scales.push({ key: 'ad', label: `${Math.round(sw.wpnAd * 100)}% of ${name}'s AD (${w.ad})`, value: vW });
+      const vTot = (sw.ap ?? 0) * st.ap;
+      if (vTot) scales.push({ key: 'ap', label: `${Math.round((sw.ap ?? 0) * 100)}% of AP (${Math.round(st.ap)}) as magic`, value: vTot });
+      const vAp = sw.wpnAp * (w?.ap ?? 0) + vTot;
+      if (w?.ap && sw.wpnAp) scales.push({ key: 'ap', label: `${Math.round(sw.wpnAp * 100)}% of ${name}'s AP (${w.ap}) as magic`, value: sw.wpnAp * w.ap });
+      const extras = [w?.crit ? `${Math.round(w.crit * 100)}% crit chance` : '', w?.lifesteal ? `${Math.round(w.lifesteal * 100)}% lifesteal` : ''].filter(Boolean).join(' and ');
+      total = `Weapon: ${name}${w ? ` (reach ${st.swingReach})` : ''}. ${Math.round(sw.base)} base + scaling = ${Math.round(sw.base + vAd + vW)} physical${vAp ? ` + ${Math.round(vAp)} magic` : ''} damage, before the target's armor${extras ? `. Uses the weapon's ${extras}` : ''}`;
+    } else if (d) {
       let sum = d.base;
       for (const k of Object.keys(STAT_LABEL) as ScaleKey[]) {
         const r = d[k];
@@ -86,7 +103,7 @@ export function showSkillInfo(
     const ult = champ.ult;
     icon = ult.icon;
     title = `${ult.name} (ultimate)`;
-    meta = `R · ${ult.charge} charge · fires every time it fills${ult.kind === 'taunt' || ult.kind === 'grow' ? ` · range ${ult.range}` : ''}`;
+    meta = `R · ${ult.charge} charge · fires every time it fills${ult.kind === 'taunt' || ult.kind === 'grow' || ult.kind === 'recall' ? ` · range ${ult.range}` : ''}`;
     body = clean(champ.ultimate) + `\n\nCharge: +1 for each mana spent on Q and W, and +${ult.chargePerAuto} for each basic attack that lands. More mana and more attack speed both mean more ultimates.`;
     body += `\n\n${critNote(st)}`;
     body += `\n\nPassive: ${champ.passive}`;
@@ -110,6 +127,12 @@ export function showSkillInfo(
       scales.push({ key: 'ap', label: `${Math.round(ult.damage.ap * 100)}% of AP (${st.ap}) per strike`, value: v });
       const each = ult.damage.base + v;
       total = `${ult.damage.base} base + scaling = ${Math.round(each)} magic damage per strike, ${Math.round(each * ult.strikes)} for all ${ult.strikes}, before crits and the target's MR`;
+    } else if (ult.kind === 'recall') {
+      const vB = ult.perBlade.ad * st.ad, vS = ult.slash.ad * st.ad;
+      scales.push({ key: 'ad', label: `${Math.round(ult.perBlade.ad * 100)}% of AD (${Math.round(st.ad)}) per blade`, value: vB });
+      scales.push({ key: 'ad', label: `${Math.round(ult.slash.ad * 100)}% of AD (${Math.round(st.ad)}) on the slash`, value: vS });
+      const max = champ.blades?.max ?? 8;
+      total = `${Math.round(ult.perBlade.base + vB)} physical damage per blade that passes through the enemy (up to ${max} blades: ${Math.round((ult.perBlade.base + vB) * max)}), then a ${Math.round(ult.slash.base + vS)} damage slash, before crits and armor`;
     } else if (ult.kind === 'boom') {
       const mine = champ.skills.find((k) => k.trap?.look === 'mine')?.damage ?? { base: 0, ap: 0 };
       const v = (mine.ap ?? 0) * st.ap * ult.mult;

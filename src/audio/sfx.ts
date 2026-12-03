@@ -46,7 +46,7 @@ export type Sfx =
   | 'click' | 'buy' | 'sell' | 'pickup' | 'place' | 'rotate' | 'combine' | 'reroll' | 'lock' | 'unlock' | 'deny' | 'fightStart'
   // battle
   | 'hit' | 'hitRanged' | 'hitMagic' | 'crit' | 'critMagic' | 'shield' | 'stun' | 'slow' | 'knock' | 'block' | 'thorns'
-  | 'grow' | 'revive' | 'stasis' | 'veil' | 'fatigue' | 'wall' | 'clash' | 'rockDrop' | 'rockBlock' | 'rockBreak' | 'rockBump' | 'mineSet' | 'mineBoom' | 'minePop' | 'death' | 'win' | 'lose' | 'runWon' | 'runLost';
+  | 'grow' | 'revive' | 'stasis' | 'veil' | 'fatigue' | 'wall' | 'clash' | 'rockDrop' | 'rockBlock' | 'rockBreak' | 'rockBump' | 'mineSet' | 'mineBoom' | 'minePop' | 'swing' | 'death' | 'win' | 'lose' | 'runWon' | 'runLost';
 
 /** Minimum gap between two plays of the same sound, so 4x speed fights don't turn into noise. */
 const GAP: Partial<Record<Sfx, number>> = {
@@ -469,6 +469,11 @@ const SOUNDS: Record<Sfx, Synth> = {
     a.noise({ filter: 'lowpass', freq: 2400, to: 200, dur: 0.35, gain: 0.4 });
     a.tone({ type: 'sine', freq: jit(110 * p, 0.15), to: 35 * p, dur: 0.4, gain: 0.5 });
   },
+  // My Best Weapon: a heavy whoosh around Varrie
+  swing: (a, p) => {
+    a.noise({ filter: 'bandpass', freq: 500, to: 2600, q: 1.5, dur: 0.3, gain: 0.22, attack: 0.08 });
+    a.tone({ type: 'sine', freq: 160 * p, to: 90 * p, dur: 0.25, gain: 0.12, attack: 0.05 });
+  },
   // An old trap pops: a small fizzle
   minePop: (a, p) => {
     a.noise({ filter: 'highpass', freq: 3000 * p, dur: 0.15, gain: 0.08 });
@@ -574,6 +579,16 @@ const SKILLS: Record<string, [Synth, Synth]> = {
       });
     },
   ],
+  varro: [
+    // My Best Weapon: a grunt-like low thump as he winds up (the whoosh plays with the swing itself)
+    (a, p) => {
+      a.tone({ type: 'triangle', freq: 140 * p, to: 100 * p, dur: 0.1, gain: 0.15 });
+    },
+    // Blade Step: steel sliding as he dashes
+    (a, p) => {
+      a.noise({ filter: 'bandpass', freq: 3000 * p, to: 5500 * p, q: 4, dur: 0.18, gain: 0.12 });
+    },
+  ],
   fizzwick: [
     // Blast Mine: a fuse hiss and a clunk as the mine drops
     (a, p) => {
@@ -619,6 +634,12 @@ const ULTS: Record<string, Synth> = {
     a.noise({ filter: 'bandpass', freq: 250, to: 900, q: 2, dur: 0.4, gain: 0.12, attack: 0.3 });
     for (let i = 0; i < 4; i++) a.noise({ filter: 'highpass', freq: 3200 + i * 500, dur: 0.05, gain: 0.16, at: 0.35 + i * 0.15 });
   },
+  // Blade Recall: a rising metallic whistle, then a rattle of blades slapping home
+  varro: (a, p) => {
+    a.noise({ filter: 'bandpass', freq: 1500, to: 6000, q: 3, dur: 0.45, gain: 0.12, attack: 0.3 });
+    for (let i = 0; i < 6; i++) a.tone({ type: 'triangle', freq: jit(2600 * p, 0.2), dur: 0.12, gain: 0.07, at: 0.35 + i * 0.05 });
+    a.noise({ filter: 'highpass', freq: 2500, dur: 0.15, gain: 0.25, at: 0.7 });
+  },
   // Big Boom: a rising fuse hiss, then a rolling chain of blasts
   fizzwick: (a, p) => {
     a.noise({ filter: 'highpass', freq: 3000, to: 7000, dur: 0.3, gain: 0.08, attack: 0.25 });
@@ -638,6 +659,22 @@ export const sfx = new SfxEngine();
  * (rendered offline with Kokoro / Pocket TTS), otherwise the browser's built-in speech voice.
  * Silent when muted.
  */
+// Browsers don't say which voices are female or male, so go by the well-known voice names on each platform.
+const FEMALE_VOICES = /female|samantha|victoria|karen|moira|tessa|fiona|serena|veena|zira|hazel|susan|heera|aria|jenny|libby|sonia|natasha|clara|emma|ava|allison|nicky|kathy|princess|google us english/i;
+const MALE_VOICES = /\bmale|daniel|alex\b|fred|tom\b|oliver|arthur|aaron|rishi|gordon|david|mark\b|george|james|guy\b|ryan|christopher|eric|thomas|lee\b|ralph|bruce|junior|albert/i;
+
+/** An English voice of the wanted kind if the device has one, otherwise any English voice. */
+function pickVoice(kind?: 'female' | 'male'): SpeechSynthesisVoice | undefined {
+  const en = speechSynthesis.getVoices().filter((v) => v.lang?.startsWith('en'));
+  if (kind) {
+    const want = kind === 'female' ? FEMALE_VOICES : MALE_VOICES;
+    const not = kind === 'female' ? MALE_VOICES : FEMALE_VOICES;
+    const hit = en.find((v) => want.test(v.name) && !(kind === 'female' && /\bmale/i.test(v.name) && !/female/i.test(v.name)) && !(kind === 'male' && not.test(v.name)));
+    if (hit) return hit;
+  }
+  return en[0];
+}
+
 class Voice {
   private busyUntil = 0;
 
@@ -651,7 +688,7 @@ class Voice {
     return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
   }
 
-  say(line: string, opts: { pitch?: number; rate?: number } = {}) {
+  say(line: string, opts: { pitch?: number; rate?: number; voice?: 'female' | 'male' } = {}) {
     if (sfx.level <= 0) return;
     const now = performance.now();
     if (now < this.busyUntil) return; // don't talk over a line that is still playing
@@ -666,8 +703,8 @@ class Voice {
       u.pitch = opts.pitch ?? 1;
       u.rate = opts.rate ?? 1;
       u.volume = Math.min(1, sfx.level * 1.2);
-      const en = speechSynthesis.getVoices().find((v) => v.lang?.startsWith('en'));
-      if (en) u.voice = en;
+      const pick = pickVoice(opts.voice);
+      if (pick) u.voice = pick;
       speechSynthesis.cancel();
       speechSynthesis.speak(u);
       this.busyUntil = now + 300 + line.length * 70 / (opts.rate ?? 1);

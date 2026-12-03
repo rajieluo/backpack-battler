@@ -44,6 +44,8 @@ export const ITEMS: ItemDef[] = [
     desc: "+18 attack damage. +30% attack speed. Volley drops a snare trap (lasts 10s) that roots the enemy for 1.25s. Snaring makes Piercing Arrow your next skill: free, unlimited range, +50% damage. Unique: one trap per Volley.", stats: { ad: 18, as: 0.3 }, snareTrap: { radius: 72, root: 1.25, duration: 10, qBonus: 0.5 } },
   { kind: 'item', id: 'nightfall_kris', name: 'Nightfall Kris', rarity: 'Legendary', w: 2, h: 3, tags: ['Weapon', 'Magic'], icon: '🌘', champion: 'kesh',
     desc: "+15 ability power. +10% crit chance. Veil Flurry resets both skill cooldowns and makes Shadowstep your next skill, free of mana. Unique: no stacking.", stats: { ap: 15, crit: 0.1 }, ultResetSkill: 0 },
+  { kind: 'item', id: 'hundredfold_scabbard', name: 'Hundredfold Scabbard', rarity: 'Legendary', w: 2, h: 3, tags: ['Weapon'], icon: '🗡️', champion: 'varro',
+    desc: "+25 attack damage. +15% attack speed. Up to 12 blades on the field (instead of 8), My Best Weapon drops 2 more, and Blade Recall's slash deals +4 base damage. Unique: no stacking.", stats: { ad: 25, as: 0.15 }, bladeSheath: { max: 12, swing: 2, slash: 4 } },
   { kind: 'item', id: 'blast_powder_barrel', name: 'Blast Powder Barrel', rarity: 'Legendary', w: 2, h: 3, tags: ['Magic'], icon: '🧨', champion: 'fizzwick',
     desc: "+30 ability power. +10 haste. After Big Boom, its 3 new mines become bouncing mines that roll around the arena. One that hits the enemy blasts it away. Unique: no stacking.", stats: { ap: 30, haste: 10 }, bouncingMines: { speed: 220, knock: { speed: 500, duration: 0.7 } } },
   // Big bases (2x4)
@@ -80,7 +82,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'boundless_edge', name: 'Boundless Edge', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🔪', price: 12,
     desc: '+20 attack damage. +25% crit chance. +20% attack speed. Your skills and ultimate can crit. Unique: skill crits don\'t stack.', stats: { ad: 20, crit: 0.25, as: 0.2 }, skillCrit: true },
   { kind: 'item', id: 'crimson_drinker', name: 'Crimson Drinker', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🩸', price: 12,
-    desc: '+35 attack damage. +16% lifesteal (heals only from basic attacks). Overhealing becomes shield (up to 60). Unique: the overheal shield doesn\'t stack.', stats: { ad: 35, lifesteal: 0.16 }, overhealShieldCap: 60 },
+    desc: '+33 attack damage. +16% lifesteal (heals only from basic attacks). Overhealing becomes shield (up to 60). Unique: the overheal shield doesn\'t stack.', stats: { ad: 33, lifesteal: 0.16 }, overhealShieldCap: 60 },
   { kind: 'item', id: 'angels_bargain', name: "Angel's Bargain", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Armor'], icon: '👼', price: 12,
     desc: '+20 attack damage. +15 armor. Once per battle, when you would die, revive with 30% HP. Unique: only one revive per battle.', stats: { ad: 20, armor: 15 }, revive: { hpPct: 0.3 } },
   { kind: 'item', id: 'galeshot_longbow', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🎯', price: 12,
