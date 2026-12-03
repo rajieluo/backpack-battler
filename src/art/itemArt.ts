@@ -361,14 +361,39 @@ export const ITEM_ART: Record<string, string> = {
     (() => {
       const k = katana([140, 52], [370, 125], [588, 140], 24, 17);
       const wrap = Array.from({ length: 6 }, (_, i) => { const x = -98 + i * 16; return `M${x} 0 L${x + 16} 24 M${x} 24 L${x + 16} 0`; }).join(' ');
-      // wind (it is built from Zephyr Blade) filling the open corners of the two rows
-      const gust = (d: string, c: string, w: number) => path(d, 'none', `stroke="${c}" stroke-width="${w}" stroke-linecap="round"`);
-      const wind =
-        gust('M200 30 Q250 12 300 24 Q344 36 336 56 Q328 70 314 60', '#e5fff0', 6) + gust('M240 62 Q272 52 304 60', '#9ee8bd', 5) +
-        gust('M330 12 Q370 6 392 16', '#9ee8bd', 4) +
-        gust('M210 156 Q252 140 296 154 Q330 166 324 184 Q318 194 306 186', '#e5fff0', 6) + gust('M236 184 Q260 176 284 186', '#9ee8bd', 4) +
-        gust('M370 184 Q430 166 492 178 Q532 186 556 172', '#e5fff0', 6) + gust('M440 196 Q470 190 500 194', '#9ee8bd', 4) +
-        gust('M424 114 Q462 104 500 112', '#9ee8bd', 4);
+      // wind (it is built from Zephyr Blade) swirling around the blade (Roger): two strands spiral along the curve,
+      // the half of each turn behind the blade is drawn under it, the half in front over it
+      const f1 = (n: number) => +n.toFixed(1);
+      // how far the wind can reach past the spine (side -1) and past the edge (side +1) at t before leaving the item's cells,
+      // smoothed over nearby t, so the spiral leans to whichever side has room instead of being cut off
+      const inCells = (x: number, y: number) => y > 6 && y < 194 && (x < 200 ? x > 6 && y < 94 : x < 400 || (x < 594 && y > 106));
+      const reach = (t: number, side: 1 | -1) => {
+        const p = k.at(t), base = side > 0 ? p.w : 0;
+        let r = 0;
+        while (r < 70 && inCells(p.x + p.nx * (base + side * (r + 6)), p.y + p.ny * (base + side * (r + 6)))) r += 2;
+        return r;
+      };
+      const win = [-0.06, -0.045, -0.03, -0.015, 0, 0.015, 0.03, 0.045, 0.06], clampT = (t: number) => Math.min(1, Math.max(0, t));
+      const low = (t: number, side: 1 | -1) => Math.min(...win.map((d) => reach(clampT(t + d), side)));
+      const room = (t: number, side: 1 | -1) => win.reduce((sum, d) => sum + low(clampT(t + d), side), 0) / win.length;
+      const swirl = (phase: number, a: number, b: number, turns: number, amp: number) => {
+        let back = '', front = '', prev: boolean | null = null, last = '';
+        for (let i = 0; i <= 160; i++) {
+          const s = i / 160, t = a + (b - a) * s, p = k.at(t), ph = phase + Math.PI * 2 * turns * s;
+          const up = Math.min(amp, room(t, -1)), down = Math.min(amp, room(t, 1)), r = Math.pow(Math.sin(Math.PI * Math.min(1, s * 1.15)), 0.7);
+          const o = p.w / 2 + r * ((down - up) / 2 + ((p.w + down + up) / 2) * Math.sin(ph));
+          const pt = `${f1(p.x + p.nx * o)} ${f1(p.y + p.ny * o)}`, isFront = Math.cos(ph) > 0;
+          if (isFront !== prev) { const seg = `M${last || pt} `; if (isFront) front += seg; else back += seg; }
+          if (isFront) front += `L${pt} `; else back += `L${pt} `;
+          prev = isFront; last = pt;
+        }
+        return { back, front };
+      };
+      const gust = (d: string, c: string, w: number) => path(d, 'none', `stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`);
+      const sA = swirl(0, 0.05, 0.95, 3, 58), sB = swirl(Math.PI * 0.8, 0.12, 0.92, 2.5, 42);
+      const behind = gust(sA.back, '#c9f5dc', 5) + gust(sB.back, '#8fdcb0', 3.5);
+      const inFront = gust(sA.front, '#4fae86', 8) + gust(sA.front, '#effff6', 4.5) + gust(sB.front, '#4fae86', 6.5) + gust(sB.front, '#b6f0cf', 3);
+      const wind = behind;
       return wind + path(k.d, steel) +
         path(k.along(0.6, 0.02, 0.9, 2.2, 9) + k.along(1, 0.9, 0.02).replace('M', 'L') + 'Z', '#eef4fa', NS) +
         line(k.along(0.6, 0.02, 0.9, 2.2, 9), '#a9b6c6', 2) +
@@ -380,7 +405,7 @@ export const ITEM_ART: Record<string, string> = {
           rect(-114, -1, 14, 26, gold, 5) + rect(-10, -1, 12, 26, goldD, 3) +
           ell(6, 12, 8, 31, '#3d3a4c') + line('M6 -12 V36', goldD, 2.5) +
           poly([14, 0, 28, 0, 28, 24, 14, 24], gold)) +
-        spark(k.tip.x - 30, k.tip.y - 26, 15, '#fff6c9') + spark(370, 46, 9, '#e9dbff');
+        inFront + spark(k.tip.x - 30, k.tip.y - 26, 15, '#fff6c9') + spark(370, 46, 9, '#e9dbff');
     })(),
 
   crimson_drinker: // sword with crossguard, ['.#.','###','.#.'x4]
