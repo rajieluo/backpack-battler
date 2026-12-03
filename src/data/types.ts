@@ -189,8 +189,8 @@ export interface SkillDef {
   mineAmp?: number;
   rock?: {
     radius: number; duration: number; hits: number; impact: number; growthSize: number; max: number;
-    /** An enemy that bounces off the boulder takes base + maxHp × caster's max HP physical damage, and the boulder is used up. */
-    bounceDamage?: { base: number; maxHp: number };
+    /** An enemy that bounces off the boulder takes base + maxHp × caster's max HP + ap × caster's AP damage, and the boulder is used up. */
+    bounceDamage?: { base: number; maxHp: number; ap?: number };
   };
 }
 
