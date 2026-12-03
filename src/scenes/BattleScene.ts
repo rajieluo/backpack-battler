@@ -1193,17 +1193,19 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'dash': {
-        // Blade Step: a steel streak from where Varro was to where he lands.
+        // Blade Step: a steel wake that follows Varro from where he started as he charges, then fades.
         sfx.play('swing');
-        const a = this.screen([e.x0, e.y0]), b = this.screen([e.x1, e.y1]);
-        const g = this.add.graphics().setDepth(11);
-        const o = { a: 1 };
+        const a = this.screen([e.x0, e.y0]);
+        const g = this.add.graphics().setDepth(8);
+        const o = { k: 0 };
         this.tweens.add({
-          targets: o, a: 0, duration: 380, ease: 'Cubic.easeIn',
+          targets: o, k: 1, duration: (e.dur * 1000 + 350) / this.speed,
           onUpdate: () => {
+            const b = this.ballPos(e.side);
+            const fade = Math.min(1, Math.max(0, (1 - o.k) * 3));
             g.clear();
-            g.lineStyle(26, 0xe2e8f0, 0.25 * o.a).lineBetween(a.x, a.y, b.x, b.y);
-            g.lineStyle(6, 0xffffff, 0.85 * o.a).lineBetween(a.x, a.y, b.x, b.y);
+            g.lineStyle(this.rad(e.side) * AS * 1.6, 0xe2e8f0, 0.16 * fade).lineBetween(a.x, a.y, b.x, b.y);
+            g.lineStyle(5, 0xffffff, 0.7 * fade).lineBetween(a.x, a.y, b.x, b.y);
           },
           onComplete: () => g.destroy(),
         });

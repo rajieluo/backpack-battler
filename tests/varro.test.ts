@@ -51,24 +51,47 @@ describe('Varro, the Hundred Blades', () => {
     for (const s of r.snapshots) expect((s.blades ?? []).filter((b) => b[2] === 0 && b[3] === 0).length).toBeLessThanOrEqual(8);
   });
 
-  it('Blade Step dashes through the enemy, hits like a normal skill and leaves a blade where Varro started', () => {
+  it('Blade Step charges through the enemy (not a blink), hits once, and leaves a trail of blades', () => {
     let seen = 0;
     for (let seed = 1; seed <= 20 && !seen; seed++) {
       const r = simulate(fighter('varro', ['wooden_sword']), fighter('brakka', ['iron_plate']), seed);
       const d = r.events.find((e) => e.kind === 'dash' && e.side === 0);
-      if (!d || d.kind !== 'dash') continue;
+      if (!d || d.kind !== 'dash' || d.t + d.dur + 0.2 > r.duration) continue;
       seen++;
-      const hit = r.events.find((e) => e.kind === 'hit' && e.side === 0 && e.skill === 'Blade Step' && e.t === d.t);
-      expect(hit).toBeTruthy();
-      const snap = r.snapshots.find((s) => s.t >= d.t - 1e-9)!;
-      expect((snap.blades ?? []).some((b) => b[2] === 0 && Math.hypot(b[0] - d.x0, b[1] - d.y0) < 2)).toBe(true);
-      // landed on the far side: the enemy sits between the start and the end of the dash
-      const foe = snap.pos[1];
-      const ax = d.x1 - d.x0, ay = d.y1 - d.y0, u = ((foe[0] - d.x0) * ax + (foe[1] - d.y0) * ay) / (ax * ax + ay * ay);
-      expect(u).toBeGreaterThan(0);
-      expect(u).toBeLessThan(1);
+      expect(r.events.filter((e) => e.kind === 'hit' && e.side === 0 && e.skill === 'Blade Step' && e.t <= d.t + d.dur + 1e-9).length).toBe(1);
+      // a real charge: Varro moves at most charge speed × one tick per snapshot (no teleport)
+      const during = r.snapshots.filter((s) => s.t > d.t && s.t <= d.t + d.dur);
+      expect(during.length).toBeGreaterThan(1);
+      for (let k = 1; k < during.length; k++) expect(Math.hypot(during[k].pos[0][0] - during[k - 1].pos[0][0], during[k].pos[0][1] - during[k - 1].pos[0][1])).toBeLessThanOrEqual(900 * 0.05 + 2);
+      // a blade where he started, and more along the path
+      const after = r.snapshots.find((s) => s.t >= d.t + d.dur - 1e-9)!;
+      const mine = (after.blades ?? []).filter((b) => b[2] === 0);
+      expect(mine.some((b) => Math.hypot(b[0] - d.x0, b[1] - d.y0) < 2)).toBe(true);
+      const len = Math.hypot(d.x1 - d.x0, d.y1 - d.y0);
+      const onPath = mine.filter((b) => {
+        const ax = d.x1 - d.x0, ay = d.y1 - d.y0;
+        const u = ((b[0] - d.x0) * ax + (b[1] - d.y0) * ay) / (len * len);
+        return u >= -0.01 && u <= 1.01 && Math.abs((b[0] - d.x0) * ay - (b[1] - d.y0) * ax) / len < 4;
+      });
+      expect(onPath.length).toBeGreaterThanOrEqual(Math.min(8, 1 + Math.floor(len / 110) - 1));
     }
     expect(seen).toBe(1);
+  });
+
+  it('Blade Step gives +20 armor and MR from the charge until 2s after it', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = simulate(fighter('varro', ['wooden_sword']), fighter('brakka', ['iron_plate']), seed);
+      const d = r.events.find((e) => e.kind === 'dash' && e.side === 0);
+      if (!d || d.kind !== 'dash' || d.t + d.dur + 2.5 > r.duration) continue;
+      const before = r.snapshots.find((s) => s.t >= d.t - 0.05 - 1e-9)!;
+      const during = r.snapshots.find((s) => s.t >= d.t + d.dur + 1 - 1e-9)!;
+      const after = r.snapshots.find((s) => s.t >= d.t + d.dur + 2.2 - 1e-9)!;
+      expect(during.armor[0] - before.armor[0]).toBe(20);
+      expect(during.mr[0] - before.mr[0]).toBe(20);
+      expect(after.armor[0]).toBe(before.armor[0]);
+      return;
+    }
+    throw new Error('no Blade Step seen');
   });
 
   it('Blade Step damage does not depend on the weapon', () => {

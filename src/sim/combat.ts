@@ -79,8 +79,8 @@ export type BattleEvent =
   | { t: number; kind: 'mineGone'; side: Side; id: number; x: number; y: number; look: 'mine' | 'tar'; how: 'boom' | 'big' | 'pop' }
   /** Arsenal Swing (Varro): `side` swung `weapon` (item id, null = fists) reaching `reach` past its body's edge. */
   | { t: number; kind: 'swing'; side: Side; weapon: string | null; reach: number; counter?: boolean }
-  /** Blade Step (Varro): `side` dashed from (x0, y0) to (x1, y1). */
-  | { t: number; kind: 'dash'; side: Side; x0: number; y0: number; x1: number; y1: number }
+  /** Blade Step (Varro): `side` charges (for `dur` s) from (x0, y0) to (x1, y1). */
+  | { t: number; kind: 'dash'; side: Side; x0: number; y0: number; x1: number; y1: number; dur: number }
   | { t: number; kind: 'fatigue'; amount: number };
 
 export interface Snapshot {
@@ -304,6 +304,10 @@ interface FighterRt extends FighterStats {
   bouncingMines: { speed: number; knock: { speed: number; duration: number } } | null;
   /** Blade Recall: blades are flying back; the slash lands when the last one arrives. */
   recalling: boolean;
+  /** Blade Step: charging straight ahead until `until` (ignores the enemy's body), dropping blades along the way. */
+  charge: { until: number; vx: number; vy: number; land: (t: number) => void; hit: boolean; lastX: number; lastY: number; every: number } | null;
+  /** Blade Step: bonus armor and magic resist (already added to armor/mr) and when it comes off. */
+  chargeResist: { amount: number; until: number } | null;
   /** Hundredfold Scabbard (Varro legendary): more blades allowed, and Arsenal Swing drops extra. */
   bladeSheath: { max: number; swing: number } | null;
 }
@@ -485,6 +489,8 @@ function buildFighter(f: FighterInput): FighterRt {
     bouncingMines: items.map((i) => i.def.bouncingMines).find((b) => !!b) ?? null,
     ...weaponOf(champ, f.board),
     recalling: false,
+    charge: null,
+    chargeResist: null,
     bladeSheath: items.map((i) => i.def.bladeSheath).filter((b) => !!b).sort((a, b) => b!.max - a!.max)[0] ?? null,
   };
 }
@@ -841,6 +847,37 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     for (const side of [0, 1] as const) {
       const f = F[side];
       const foe = F[1 - side];
+      // Blade Step: a straight charge that passes through the enemy's body.
+      if (f.charge) {
+        const c = f.charge;
+        const x0 = f.x, y0 = f.y;
+        f.x += c.vx * TICK;
+        f.y += c.vy * TICK;
+        const r = f.radius;
+        const wall = f.x < r || f.x > ARENA.w - r || f.y < r || f.y > ARENA.h - r;
+        f.x = Math.min(ARENA.w - r, Math.max(r, f.x));
+        f.y = Math.min(ARENA.h - r, Math.max(r, f.y));
+        if (!c.hit && f.hp > 0 && segmentHitsCircle(x0, y0, f.x, f.y, foe.x, foe.y, foe.radius + r)) {
+          c.hit = true;
+          c.land(t);
+          checkSaves((1 - side) as Side, t);
+          checkSaves(side, t);
+        }
+        while (Math.hypot(f.x - c.lastX, f.y - c.lastY) >= c.every) {
+          const k = c.every / Math.hypot(f.x - c.lastX, f.y - c.lastY);
+          c.lastX += (f.x - c.lastX) * k;
+          c.lastY += (f.y - c.lastY) * k;
+          dropBladeAt(side, c.lastX, c.lastY);
+        }
+        if (wall || t >= c.until - 1e-9) {
+          // Back to bouncing at normal speed, same heading.
+          const v = Math.hypot(c.vx, c.vy) || 1;
+          f.vx = (c.vx / v) * f.speed;
+          f.vy = (c.vy / v) * f.speed;
+          f.charge = null;
+        }
+        continue;
+      }
       const knocked = t <= f.knockUntil;
       // Stunned or snared (Trapper's Snarebow's trap): can't move.
       const frozen = !knocked && (t <= f.stunUntil || t <= f.rootUntil);
@@ -886,7 +923,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     const dx = B.x - A.x, dy = B.y - A.y;
     const d = Math.hypot(dx, dy) || 1;
     const overlap = A.radius + B.radius - d;
-    if (overlap > 0) {
+    // A Blade Step charge passes straight through the other ball.
+    if (overlap > 0 && !A.charge && !B.charge) {
       const nx = dx / d, ny = dy / d;
       A.x -= (nx * overlap) / 2; A.y -= (ny * overlap) / 2;
       B.x += (nx * overlap) / 2; B.y += (ny * overlap) / 2;
@@ -1192,14 +1230,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.skillHasteUntil = t + sk.selfHaste.duration;
       f.attackCd = 0;
     }
-    // Quickdraw's tumble: dash away from the enemy to keep the distance.
-    // Blade Step (Varro): dash through to the enemy's far side and leave a blade where you started; the damage lands like any skill.
-    if (sk.dashThrough && t > foe.stasisUntil) {
-      const x0 = f.x, y0 = f.y;
-      blinkBehind(side, t);
-      events.push({ t, kind: 'dash', side, x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(f.x), y1: Math.round(f.y) });
-      for (let n = 0; n < sk.dashThrough.blades; n++) dropBladeAt(side, x0 + n * 10, y0);
-    }
     // Arsenal Swing: one full circle with the best weapon in the bag.
     if (sk.weaponSwing) {
       events.push({ t, kind: 'swing', side, weapon: f.weapon?.id ?? null, reach: f.swingReach ?? 0 });
@@ -1214,6 +1244,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       dropBlades(side, sw.blades + (f.bladeSheath?.swing ?? 0));
       return;
     }
+    // Quickdraw's tumble: dash away from the enemy to keep the distance.
     if (sk.dash) {
       const dx = f.x - foe.x, dy = f.y - foe.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -1294,6 +1325,26 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     if (sk.trap) {
       // Volatile (Fizzwick): the skill waits in a trap at the caster's feet until the enemy walks into it.
       placeMine(side, sk, t, drop?.x ?? f.x, drop?.y ?? f.y, !!drop, land);
+      return;
+    }
+    // Blade Step (Varro): charge through the enemy, leaving a line of blades; the damage lands as the charge passes it.
+    if (sk.dashThrough) {
+      const ds = sk.dashThrough;
+      const dx = foe.x - f.x, dy = foe.y - f.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const ux = dx / d, uy = dy / d;
+      const travel = d + foe.radius + f.radius + ds.past;
+      const dur = travel / ds.speed;
+      const x1 = Math.min(ARENA.w - f.radius, Math.max(f.radius, f.x + ux * travel)), y1 = Math.min(ARENA.h - f.radius, Math.max(f.radius, f.y + uy * travel));
+      events.push({ t, kind: 'dash', side, x0: Math.round(f.x), y0: Math.round(f.y), x1: Math.round(x1), y1: Math.round(y1), dur: round1(dur) });
+      dropBladeAt(side, f.x, f.y);
+      // Toughen up for the charge: armor and MR until a little after it ends (a re-cast refreshes, never stacks).
+      if (f.chargeResist) { f.armor -= f.chargeResist.amount; f.mr -= f.chargeResist.amount; }
+      f.armor += ds.resist;
+      f.mr += ds.resist;
+      f.chargeResist = { amount: ds.resist, until: t + dur + ds.resistFor };
+      events.push({ t, kind: 'armor', side, uid: -1, amount: ds.resist });
+      f.charge = { until: t + dur, vx: ux * ds.speed, vy: uy * ds.speed, land, hit: false, lastX: f.x, lastY: f.y, every: ds.every };
       return;
     }
     if (sk.blink && t > foe.stasisUntil) blinkBehind(side, t);
@@ -1460,6 +1511,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         }
       }
 
+      // Blade Step: the charge's armor and magic resist wear off.
+      if (f.chargeResist && t >= f.chargeResist.until - 1e-9) {
+        f.armor -= f.chargeResist.amount;
+        f.mr -= f.chargeResist.amount;
+        f.chargeResist = null;
+      }
       // Berserker's Heart: Berserk ends, the armor and magic resist come back.
       if (f.berserkUntil >= 0 && t >= f.berserkUntil - 1e-9) endBerserk(side, t);
 

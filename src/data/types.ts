@@ -195,10 +195,12 @@ export interface SkillDef {
    */
   weaponSwing?: { base: number; ad: number; wpnAd: number; wpnAp: number; reach: number; perCell: number; blades: number };
   /**
-   * Blade Step (Varro): dash straight through the enemy to its far side and leave `blades` blades where the dash started
-   * (so a recall pulls them back through the enemy). Its `damage` lands like any other skill's.
+   * Blade Step (Varro): a visible charge at `speed` straight through the enemy, ending `past` units beyond its far edge
+   * (stopped early by a wall). A blade drops where the charge starts and every `every` units along the path, so the
+   * line of steel crosses the enemy for Blade Recall. The skill's `damage` lands once, as the charge passes through.
+   * Varro gains `resist` armor and magic resist from the start of the charge until `resistFor` s after it ends.
    */
-  dashThrough?: { blades: number };
+  dashThrough?: { speed: number; past: number; every: number; resist: number; resistFor: number };
   /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */
   mineAmp?: number;
   rock?: {
