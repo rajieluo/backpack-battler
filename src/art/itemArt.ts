@@ -47,6 +47,36 @@ const spikes = (cx: number, cy: number, r0: number, r1: number, n: number, half:
 const heart = (x: number, y: number, r: number, fill: string, extra = '') =>
   path(`M${x} ${y + r} C${x - r * 1.6} ${y - r * 0.1} ${x - r * 0.9} ${y - r * 1.3} ${x} ${y - r * 0.45} C${x + r * 0.9} ${y - r * 1.3} ${x + r * 1.6} ${y - r * 0.1} ${x} ${y + r}Z`, fill, extra);
 const g = (transform: string, body: string) => `<g transform="${transform}">${body}</g>`;
+/**
+ * A curved katana blade along a quadratic Bezier (S -> C -> E, spine side), edge on the convex side.
+ * Returns the blade polygon plus helpers for lines that follow the curve (hamon, ridge).
+ */
+const katana = (S: [number, number], C: [number, number], E: [number, number], w0: number, w1: number) => {
+  const at = (t: number) => {
+    const u = 1 - t;
+    const x = u * u * S[0] + 2 * u * t * C[0] + t * t * E[0], y = u * u * S[1] + 2 * u * t * C[1] + t * t * E[1];
+    let tx = 2 * u * (C[0] - S[0]) + 2 * t * (E[0] - C[0]), ty = 2 * u * (C[1] - S[1]) + 2 * t * (E[1] - C[1]);
+    const l = Math.hypot(tx, ty); tx /= l; ty /= l;
+    return { x, y, nx: -ty, ny: tx, w: w0 + (w1 - w0) * t };
+  };
+  const f = (n: number) => +n.toFixed(1);
+  /** A polyline at fraction k of the blade width from the spine (0 = spine, 1 = edge), t from a to b, optional wave. */
+  const along = (k: number, a: number, b: number, wave = 0, waves = 0) => {
+    let d = '';
+    for (let i = 0; i <= 40; i++) {
+      const t = a + ((b - a) * i) / 40, p = at(t), o = p.w * k + wave * Math.sin(i / 40 * Math.PI * 2 * waves);
+      d += `${i ? 'L' : 'M'}${f(p.x + p.nx * o)} ${f(p.y + p.ny * o)} `;
+    }
+    return d;
+  };
+  // blade outline: spine out to the tip, kissaki curving from the tip back to the edge, edge home
+  const K = 0.9, e = at(1), ke = at(K), kc = at(0.99);
+  const tip = { x: f(e.x + e.nx * e.w * 0.3), y: f(e.y + e.ny * e.w * 0.3) };
+  let d = along(0, 0, 0.965) + `L${tip.x} ${tip.y} `;
+  d += `Q${f(kc.x + kc.nx * kc.w * 1.1)} ${f(kc.y + kc.ny * kc.w * 1.1)} ${f(ke.x + ke.nx * ke.w)} ${f(ke.y + ke.ny * ke.w)} `;
+  for (let i = 40; i >= 0; i--) { const p = at((K * i) / 40); d += `L${f(p.x + p.nx * p.w)} ${f(p.y + p.ny * p.w)} `; }
+  return { d: d + 'Z', along, at, tip };
+};
 
 // ---- the art: inner SVG markup per item id ----
 export const ITEM_ART: Record<string, string> = {
@@ -327,14 +357,31 @@ export const ITEM_ART: Record<string, string> = {
     path('M84 148 Q100 136 116 148', 'none', `stroke="${O}" stroke-width="5" stroke-linecap="round"`) +
     line('M82 116 Q80 150 86 190 M118 116 Q120 160 114 200', '#9b5de5', 5, 'stroke-linecap="round"'),
 
-  boundless_edge: // ['####..', '..####']: one impossibly long blade
-    g('translate(30 50) rotate(10.49)',
-      rect(0, -10, 92, 20, '#3a2a4a', 6) + circ(0, 0, 14, gold) + line('M20 -10 L30 10 M44 -10 L54 10 M68 -10 L78 10', '#5c4670', 4) +
-      rect(88, -32, 18, 64, gold, 6) +
-      poly([106, -17, 520, -17, 552, 0, 512, 17, 106, 17], steel) +
-      poly([106, -17, 520, -17, 540, -7, 106, -7], HI, NS) + line('M120 3 H490', steelD, 3.5) +
-      line('M160 6 H260 M330 6 H430', '#b48cff', 3, 'opacity=".8"')) +
-    spark(548, 116, 16, '#fff6c9') + spark(250, 22, 9, '#e9dbff'),
+  boundless_edge: // ['####..', '..####']: an impossibly long katana (Roger, Dec 3), handle top-left, blade curving down into the lower row
+    (() => {
+      const k = katana([140, 52], [370, 125], [588, 140], 24, 17);
+      const wrap = Array.from({ length: 6 }, (_, i) => { const x = -98 + i * 16; return `M${x} 0 L${x + 16} 24 M${x} 24 L${x + 16} 0`; }).join(' ');
+      // wind (it is built from Zephyr Blade) filling the open corners of the two rows
+      const gust = (d: string, c: string, w: number) => path(d, 'none', `stroke="${c}" stroke-width="${w}" stroke-linecap="round"`);
+      const wind =
+        gust('M200 30 Q250 12 300 24 Q344 36 336 56 Q328 70 314 60', '#e5fff0', 6) + gust('M240 62 Q272 52 304 60', '#9ee8bd', 5) +
+        gust('M330 12 Q370 6 392 16', '#9ee8bd', 4) +
+        gust('M210 156 Q252 140 296 154 Q330 166 324 184 Q318 194 306 186', '#e5fff0', 6) + gust('M236 184 Q260 176 284 186', '#9ee8bd', 4) +
+        gust('M370 184 Q430 166 492 178 Q532 186 556 172', '#e5fff0', 6) + gust('M440 196 Q470 190 500 194', '#9ee8bd', 4) +
+        gust('M424 114 Q462 104 500 112', '#9ee8bd', 4);
+      return wind + path(k.d, steel) +
+        path(k.along(0.6, 0.02, 0.9, 2.2, 9) + k.along(1, 0.9, 0.02).replace('M', 'L') + 'Z', '#eef4fa', NS) +
+        line(k.along(0.6, 0.02, 0.9, 2.2, 9), '#a9b6c6', 2) +
+        path(k.along(0, 0.02, 0.97) + k.along(0.28, 0.97, 0.02).replace('M', 'L') + 'Z', HI, NS) +
+        line(k.along(0.3, 0.04, 0.9), steelD, 3) +
+        line(k.along(0.42, 0.16, 0.34) + k.along(0.42, 0.5, 0.68), '#b48cff', 3, 'opacity=".85"') +
+        g('translate(140 52) rotate(17.6)',
+          rect(-104, 0, 100, 24, '#ece4cf', 5) + line(wrap, '#2b2f52', 7, 'stroke-linecap="butt"') + rect(-104, 0, 100, 24, 'none', 5) +
+          rect(-114, -1, 14, 26, gold, 5) + rect(-10, -1, 12, 26, goldD, 3) +
+          ell(6, 12, 8, 31, '#3d3a4c') + line('M6 -12 V36', goldD, 2.5) +
+          poly([14, 0, 28, 0, 28, 24, 14, 24], gold)) +
+        spark(k.tip.x - 30, k.tip.y - 26, 15, '#fff6c9') + spark(370, 46, 9, '#e9dbff');
+    })(),
 
   crimson_drinker: // sword with crossguard, ['.#.','###','.#.'x4]
     path('M150 6 Q170 30 166 46 A16 16 0 0 1 134 46 Q130 30 150 6Z', red) +
