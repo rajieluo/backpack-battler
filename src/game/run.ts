@@ -630,8 +630,11 @@ export function buyTo(run: RunState, idx: number, to: BuyTarget): { ok: boolean;
   return { ok: true, result };
 }
 
-/** Gauntlet spoils tier by the round you are going into: Common early, Rare from round 4, Epic from round 9. */
-export const spoilsTier = (round: number): Rarity => (round >= 9 ? 'Epic' : round >= 4 ? 'Rare' : 'Common');
+/**
+ * Gauntlet spoils tier by the round you are going into (Roger, Dec 3): Common, except Rare after the round 5 fight
+ * and Epic after rounds 10-14.
+ */
+export const spoilsTier = (round: number): Rarity => (round >= 11 ? 'Epic' : round === 6 ? 'Rare' : 'Common');
 /** Taking gold instead of an item gives this much less than the item's shop price. */
 export const SPOILS_GOLD_DISCOUNT = 1;
 

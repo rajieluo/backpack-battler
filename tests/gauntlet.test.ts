@@ -198,8 +198,8 @@ describe('gauntlet spoils', () => {
     const before = run.gold;
     applyResult(run, forced(fight(run, false), true));
     expect(run.gold).toBeGreaterThan(before + sp.gold - 1);
-    expect(spoilsTier(4)).toBe('Rare');
-    expect(spoilsTier(9)).toBe('Epic');
+    // After fights 1-4 and 6-9 Common, after 5 Rare, after 10-14 Epic.
+    expect([2, 5, 6, 7, 10, 11, 15].map(spoilsTier)).toEqual(['Common', 'Common', 'Rare', 'Common', 'Common', 'Epic', 'Epic']);
   });
 
   it('normal runs get no spoils', () => {
