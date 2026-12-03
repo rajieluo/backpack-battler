@@ -105,6 +105,22 @@ unreachable or anonymous sign-in is off, the game falls back to localStorage and
 Example queries are at the bottom of the migration file (win rate by champion and round,
 items on winning boards, average final wins).
 
+### Match-by-match analysis
+
+Every fight is saved with its run (`data -> rounds -> <n> -> fight`): the opponent (recorded
+player board or bot, its champion, its items, and for players its run id and record), fight
+length, and both sides' HP left, damage split, armor/MR blocked, healing, shields, attacks, crits,
+casts, stuns and ultimates, the same numbers as the Victory / Defeat screen.
+
+- **SQL**: run `supabase/migrations/0002_ghost_matches.sql` once in the SQL Editor. It adds the
+  view `ghost_matches`, one row per fight with all of that as columns. Example queries
+  (champion vs champion, fight length by round, ghost vs bot) are at the bottom of the file.
+  To save results as a spreadsheet, use Export > Download CSV under the query results.
+- **CSV without SQL**: `npx vite-node scripts/export-matches.ts` writes `matches.csv` with the
+  same columns (`-- --build <build>` to start from a build, `--out <file>` to rename it).
+
+Fights recorded before match logging (Dec 2026) still get rows, with the match columns empty.
+
 ## Balance rule
 
 Each item's value is measured as the win-rate gain it adds to a typical board. The target is
@@ -119,6 +135,7 @@ The latest report is in `docs/balance-report.txt`.
 | `src/data/` | Champions, items, bags, recipes, prices. Tune numbers here. |
 | `src/game/grid.ts` | Placement, rotation, adjacency, recipe merges |
 | `src/game/ghosts.ts`, `ghostStore.ts`, `supabaseStore.ts` | Ghost runs and where they're stored (artifact db, Supabase, localStorage) |
+| `src/game/matchLog.ts` | Per-fight numbers saved with each round, and the match CSV export |
 | `supabase/migrations/` | Supabase table, row-level security and analytics views |
 | `src/game/run.ts` | Run state: shop, gold, buy/sell/move, fight, save/load |
 | `src/game/bot.ts` | Bot boards for each round |

@@ -15,5 +15,5 @@ export function miniBoard(scene: Phaser.Scene, board: Board, x: number, y: numbe
   const cell = Math.min(56, w / (x1 - x0), h / (y1 - y0));
   const ox = x + (w - (x1 - x0) * cell) / 2 - x0 * cell, oy = y + (h - (y1 - y0) * cell) / 2 - y0 * cell;
   for (const p of all) c.add(drawItem(scene, p.defId, p.rot, cell).setPosition(ox + p.x * cell, oy + p.y * cell));
-  return c;
+  return c.setData({ ox, oy, cell });
 }

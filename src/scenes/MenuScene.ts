@@ -53,7 +53,8 @@ export class MenuScene extends Phaser.Scene {
       // Icon on top, short name and role below, so four or more cards still fit across.
       champIcon(this, x + cw / 2, cy + 34, c.id, 58);
       text(this, x + cw / 2, cy + 76, c.name.split(' ')[0], 20, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
-      text(this, x + cw / 2, cy + 102, c.role, 15, hex(C.accent)).setOrigin(0.5);
+      const roleT = text(this, x + cw / 2, cy + 102, c.role, 15, hex(C.accent)).setOrigin(0.5);
+      if (roleT.width > cw - 4) roleT.setScale((cw - 4) / roleT.width); // long roles (Weaponmaster) shrink to fit the card
       this.add.zone(x, cy, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.play('click'); this.pick(c.id); });
       g.setData('rect', [x, cy, cw, ch]);
       return g;

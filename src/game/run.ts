@@ -7,6 +7,7 @@ import { POOL_SIZE, ghosts, newRunId, type GhostRun } from './ghosts';
 import { BAG_REWARD, BAG_REWARD_ID, BOSS_LOSS_LIVES, GAUNTLET_LIVES, GAUNTLET_ROUNDS, bossBoard, bossFor, bossName, dayKey, isGauntlet, rewardOptions } from './gauntlet';
 import { damageProfile, type DamageProfile } from '../sim/damageProfile';
 import { TUTORIAL_CHAMPION, TUTORIAL_GOLD, TUTORIAL_SEED, TUTORIAL_TARGET, tutorialBoard, tutorialEnemy, tutorialShop, type TutorialState } from './tutorial';
+import { matchLog } from './matchLog';
 
 export const WINS_TO_WIN = 10;
 export const START_LIVES = 5;
@@ -501,7 +502,7 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   // Test runs (Legendary from round 1) stay out of the pool so they never face real players.
   // Tutorial runs too: scripted, so they'd only pollute the pool.
   // Gauntlet runs go to their own pool (Roger, Dec 2): their boards carry boss rewards normal runs never get.
-  if (!run.test && !run.tutorial) ghosts.record(run, run.round, setup.playerBoard, won, before, isOver(run));
+  if (!run.test && !run.tutorial) ghosts.record(run, run.round, setup.playerBoard, won, before, matchLog(setup), isOver(run));
   // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
   run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;

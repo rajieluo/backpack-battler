@@ -2,14 +2,17 @@ import Phaser from 'phaser';
 import { CHAMPIONS, ITEM_BY_ID, getDef, isConsumable, type ChampionDef } from '../data';
 import { BOARD_H, BOARD_W, size, type Board } from '../game/grid';
 import { drawItem } from '../ui/itemView';
+import { artKey } from '../ui/artTextures';
 import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
 import { applyResult, isOver, runWon, saveRun, winStreak, type BattleSetup } from '../game/run';
 import { BOSS_LOSS_LIVES, BOSS_ROUNDS, GAUNTLET_ROUNDS, isGauntlet } from '../game/gauntlet';
 import { FIGHT_TIPS, tutorialOver } from '../game/tutorial';
 import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
+import { reviewStats } from '../game/matchLog';
 import { ARENA, TICK, computeStats, hasteMult, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
 import { C, H, W, button, fitText, floatText, hex, text } from '../ui/theme';
+import { CRIT_GLOW, DMG_COLOR, damageKind } from '../ui/damageColors';
 import { sfx, voice, type Sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { ULT_VOICE } from '../data/voiceLines';
@@ -339,7 +342,132 @@ export class BattleScene extends Phaser.Scene {
     this.drawRocks();
     this.drawTraps();
     this.drawMines();
+    this.drawBlades();
   }
+
+  /**
+   * Varrie's blades: small swords stuck point-down in the floor (tilted a little, a shadow at the base), in the owner's colour at
+   * the hilt. During Blade Recall they fly back to him point first, with a bright streak behind them.
+   */
+  private drawBlades() {
+    const snaps = session.battle!.result.snapshots;
+    const f = this.elapsed / TICK;
+    const i = Math.min(snaps.length - 1, Math.floor(f + 1e-6));
+    const j = Math.min(snaps.length - 1, i + 1);
+    const k = Math.min(1, Math.max(0, f - i));
+    const bs = snaps[i].blades;
+    if (!bs) return;
+    const next = new Map((snaps[j].blades ?? []).map((b) => [b[4], b]));
+    const g = this.rockG;
+    for (const [bx, by, side, flying, id] of bs) {
+      const nb = next.get(id);
+      const x = nb ? bx + (nb[0] - bx) * k : bx, y = nb ? by + (nb[1] - by) * k : by;
+      const p = this.screen([x, y]);
+      const col = SIDE_COLOR[side as Side];
+      if (flying) {
+        const o = this.ballPos(side as Side);
+        const ang = Math.atan2(o.y - p.y, o.x - p.x);
+        const c = Math.cos(ang), sn = Math.sin(ang);
+        g.lineStyle(10, 0xe2e8f0, 0.18).lineBetween(p.x - c * 70, p.y - sn * 70, p.x, p.y);
+        g.lineStyle(3, 0xffffff, 0.5).lineBetween(p.x - c * 46, p.y - sn * 46, p.x, p.y);
+        this.drawBlade(g, p.x, p.y, ang, 48, col, 1);
+      } else {
+        // Stuck in the ground: tip down, tilted by its id so a cluster doesn't look stamped.
+        const tilt = ((id * 37) % 40 - 20) * (Math.PI / 180);
+        g.fillStyle(0x000000, 0.28).fillEllipse(p.x, p.y + 2, 28, 9);
+        this.drawBlade(g, p.x, p.y + 2, Math.PI / 2 + tilt, 46, col, 0.95, 0.55);
+      }
+    }
+  }
+
+  /** A short sword with its tip at (x, y) pointing along `ang`; `show` is how much of it is above ground (stuck blades). */
+  private drawBlade(g: Phaser.GameObjects.Graphics, x: number, y: number, ang: number, len: number, hilt: number, alpha: number, show = 1) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const at = (along: number, side: number) => ({ x: x + c * along - s * side, y: y + s * along + c * side });
+    const blade = len * 0.72, w = len * 0.09;
+    const b0 = at(-blade * (1 - (1 - show)), 0);
+    // blade: a long thin diamond from the guard to the tip
+    const g1 = at(-blade, w), g2 = at(-blade, -w), m1 = at(-blade * 0.25, w * 0.9), m2 = at(-blade * 0.25, -w * 0.9);
+    const visTip = show < 1 ? at(-blade * (1 - show), 0) : { x, y };
+    g.fillStyle(0xcbd5e1, alpha).fillTriangle(g1.x, g1.y, g2.x, g2.y, m1.x, m1.y).fillTriangle(g2.x, g2.y, m1.x, m1.y, m2.x, m2.y);
+    g.fillTriangle(m1.x, m1.y, m2.x, m2.y, visTip.x, visTip.y);
+    g.lineStyle(1.5, 0x64748b, alpha).lineBetween(g1.x, g1.y, m1.x, m1.y).lineBetween(g2.x, g2.y, m2.x, m2.y);
+    g.lineStyle(1.5, 0xffffff, 0.6 * alpha).lineBetween(at(-blade, 0).x, at(-blade, 0).y, b0.x, b0.y);
+    // guard and grip in the owner's colour, pommel at the end
+    const q1 = at(-blade, w * 3), q2 = at(-blade, -w * 3);
+    g.lineStyle(4, 0x8b6b3d, alpha).lineBetween(q1.x, q1.y, q2.x, q2.y);
+    const h0 = at(-blade, 0), h1 = at(-len, 0);
+    g.lineStyle(5, hilt, alpha).lineBetween(h0.x, h0.y, h1.x, h1.y);
+    g.fillStyle(0xfbbf24, alpha).fillCircle(h1.x, h1.y, w * 1.4);
+  }
+
+  /**
+   * My Best Weapon: the weapon from the bag (its item art) whips once around Varrie, handle at her edge, with a pale arc trailing
+   * behind it out to the swing's reach. No weapon (or art not loaded yet): a steel arc and a fist.
+   */
+  private weaponSwing(side: Side, weapon: string | null, reach: number, counter: boolean) {
+    const foe = (1 - side) as Side;
+    const start = Math.atan2(this.ballPos(foe).y - this.ballPos(side).y, this.ballPos(foe).x - this.ballPos(side).x) - Math.PI * (counter ? 0.5 : 1);
+    const sweep = counter ? Math.PI : Math.PI * 2;
+    const R0 = this.rad(side) * AS;
+    const R1 = (this.rad(side) + reach) * AS;
+    const trail = this.add.graphics().setDepth(11);
+    let img: Phaser.GameObjects.Image | null = null;
+    let vertical = false;
+    if (weapon && this.textures.exists(artKey(weapon))) {
+      img = this.add.image(0, 0, artKey(weapon)).setDepth(12);
+      vertical = img.height > img.width;
+      // Handle at Varrie's edge: the bottom of an upright item, the left end of a lying one.
+      img.setOrigin(vertical ? 0.5 : 0, vertical ? 1 : 0.5);
+      const long = Math.max(img.width, img.height);
+      img.setScale((R1 - R0 + 10) / long);
+    }
+    const fist = !img ? text(this, 0, 0, weapon ? ITEM_BY_ID[weapon]?.icon ?? '⚔️' : '👊', 34).setOrigin(0.5).setDepth(12) : null;
+    const o = { t: 0 };
+    this.tweens.add({
+      targets: o, t: 1, duration: counter ? 220 : 340, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        const c = this.ballPos(side);
+        const a = start + sweep * o.t;
+        trail.clear();
+        const fade = 1 - Math.max(0, o.t - 0.7) / 0.3;
+        const from = Math.max(start, a - Math.PI * 0.9);
+        trail.fillStyle(counter ? 0x93c5fd : 0xe2e8f0, 0.22 * fade);
+        trail.beginPath();
+        trail.arc(c.x, c.y, R1, from, a, false);
+        trail.arc(c.x, c.y, R0, a, from, true);
+        trail.closePath().fillPath();
+        trail.lineStyle(4, 0xffffff, 0.75 * fade);
+        trail.beginPath().arc(c.x, c.y, R1, from, a, false).strokePath();
+        if (img) img.setPosition(c.x + Math.cos(a) * R0, c.y + Math.sin(a) * R0).setRotation(a + (vertical ? Math.PI / 2 : 0)).setAlpha(fade);
+        if (fist) fist.setPosition(c.x + Math.cos(a) * (R1 - 14), c.y + Math.sin(a) * (R1 - 14)).setAlpha(fade);
+      },
+      onComplete: () => { trail.destroy(); img?.destroy(); fist?.destroy(); },
+    });
+  }
+
+  /** Blade Recall's finishing slash: a big white crescent cut across the enemy. */
+  private recallSlash(side: Side) {
+    const foe = (1 - side) as Side;
+    const g = this.add.graphics().setDepth(13);
+    const o = { t: 0 };
+    const a0 = Math.random() * Math.PI;
+    this.cameras.main.shake(120, 0.005);
+    this.tweens.add({
+      targets: o, t: 1, duration: 260, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        const p = this.ballPos(foe);
+        const L = this.rad(foe) * AS + 60;
+        const c = Math.cos(a0), s = Math.sin(a0);
+        const k = Math.min(1, o.t * 1.6), fade = 1 - Math.max(0, o.t - 0.5) / 0.5;
+        g.clear();
+        g.lineStyle(16, 0xe2e8f0, 0.3 * fade).lineBetween(p.x - c * L, p.y - s * L, p.x - c * L + c * 2 * L * k, p.y - s * L + s * 2 * L * k);
+        g.lineStyle(5, 0xffffff, fade).lineBetween(p.x - c * L, p.y - s * L, p.x - c * L + c * 2 * L * k, p.y - s * L + s * 2 * L * k);
+      },
+      onComplete: () => g.destroy(),
+    });
+  }
+
 
   /**
    * Fizzwick's traps. Mines: a small dark disc with a fuse cap; once armed a red light blinks and a faint ring shows how close
@@ -531,6 +659,60 @@ export class BattleScene extends Phaser.Scene {
     };
     draw();
     this.tweens.add({ targets: o, t: 1, duration: 260, onUpdate: draw, onComplete: () => g.destroy() });
+  }
+
+  /** Alternates Varrie's slash direction (forehand, backhand) per side. */
+  private slashFlip: [number, number] = [0, 0];
+
+  /**
+   * Varrie's basic attack: a curved sword slash cuts across the enemy. A tapered crescent (white edge, steel glow) sweeps through
+   * the target, curving around it from Varrie's side, alternating forehand and backhand; a crit is gold, wider and adds a cross cut.
+   * Follows the enemy while it moves.
+   */
+  private swordSlash(side: Side, crit: boolean) {
+    const foe = (1 - side) as Side;
+    const dir = this.slashFlip[side]++ % 2 ? 1 : -1;
+    const cuts = crit ? [dir, -dir] : [dir];
+    cuts.forEach((d, n) => {
+      const g = this.add.graphics().setDepth(13);
+      const o = { t: 0 };
+      let sparked = false;
+      const draw = () => {
+        const a = this.ballPos(side), b = this.ballPos(foe);
+        const ang = Math.atan2(b.y - a.y, b.x - a.x) + d * 0.35 + (n ? d * 0.5 : 0);
+        const fr = this.rad(foe) * AS;
+        // Arc centre sits on Varrie's side so the cut bows through the target.
+        const R = fr + (crit ? 70 : 58);
+        const cx = b.x - Math.cos(ang) * R * 0.9, cy = b.y - Math.sin(ang) * R * 0.9;
+        const span = 1; // radians either side
+        const head = Math.min(1, o.t / 0.35), tail = Math.max(0, (o.t - 0.2) / 0.6);
+        if (head <= tail) { g.clear(); return; }
+        const W = (crit ? 26 : 20) * (1 - Math.max(0, o.t - 0.55) / 0.45);
+        const N = 22;
+        const outer: Phaser.Math.Vector2[] = [], inner: Phaser.Math.Vector2[] = [], edge: Phaser.Math.Vector2[] = [];
+        for (let k = 0; k <= N; k++) {
+          const u = tail + ((head - tail) * k) / N;
+          const th = ang + d * span * (2 * u - 1);
+          const w = W * Math.sin(Math.PI * ((k / N) * 0.85 + 0.15)) * (0.35 + 0.65 * (k / N)); // thin tail, fat just behind the pointed tip
+          const ox = Math.cos(th), oy = Math.sin(th);
+          outer.push(new Phaser.Math.Vector2(cx + ox * (R + w * 0.3), cy + oy * (R + w * 0.3)));
+          inner.push(new Phaser.Math.Vector2(cx + ox * (R - w), cy + oy * (R - w)));
+          edge.push(new Phaser.Math.Vector2(cx + ox * R, cy + oy * R));
+        }
+        const fade = 1 - Math.max(0, o.t - 0.6) / 0.4;
+        g.clear();
+        const glow = crit ? 0xfbbf24 : 0x94a3b8;
+        g.lineStyle(W * 1.4, glow, 0.15 * fade).strokePoints(edge, false, false);
+        g.fillStyle(crit ? 0xfde68a : 0xe2e8f0, 0.85 * fade).fillPoints([...outer, ...inner.reverse()], true);
+        g.lineStyle(2.5, 0xffffff, fade).strokePoints(outer, false, false);
+        if (!sparked && head >= 0.5) {
+          sparked = true;
+          this.stabSpark(b.x, b.y, ang + d * Math.PI / 2, crit);
+        }
+      };
+      draw();
+      this.tweens.add({ targets: o, t: 1, delay: n * 70, duration: crit ? 300 : 250, ease: 'Sine.easeOut', onUpdate: draw, onComplete: () => g.destroy() });
+    });
   }
 
   /** A four-point flash where a blade lands, stretched along the stab direction. */
@@ -992,12 +1174,17 @@ export class BattleScene extends Phaser.Scene {
         sfx.play(hs, e.side === 0 ? 1 : 0.9);
         if (e.skill === 'Split Shot') {
           // Tempest Bow's extra arrow lands with the main one: a smaller, paler number beside the target so the two don't stack (Roger, Dec 1).
-          floatText(this, p.x + this.rad(foe) * AS + 30, p.y - 8, `-${dmg}`, e.crit ? '#fef08a' : '#fecaca', 22);
+          floatText(this, p.x + this.rad(foe) * AS + 30, p.y - 8, `-${dmg}`, DMG_COLOR.auto, 22, e.crit ? CRIT_GLOW : undefined);
           break;
         }
-        floatText(this, p.x + (Math.random() - 0.5) * 40, p.y - 50, `${e.crit ? 'CRIT ' : ''}-${dmg}`, e.crit ? '#fde047' : e.magic ? '#d8b4fe' : '#fca5a5', e.crit || e.skill ? 34 : 28);
+        // Number color shows where the damage came from (Roger, Dec 3): autos white, physical skills orange, magic skills purple
+        // (ults, burns and item procs count as skills). A crit keeps that color and gets a gold glow, so a crit auto and a crit skill differ.
+        floatText(this, p.x + (Math.random() - 0.5) * 40, p.y - 50, `${e.crit ? 'CRIT ' : ''}-${dmg}`, DMG_COLOR[damageKind(e)],
+          e.crit ? 38 : e.skill ? 34 : 28, e.crit ? CRIT_GLOW : undefined);
         this.burst(p.x, p.y, e.magic ? 0xa855f7 : 0xdc2626, e.skill ? 12 : 6);
+        if (e.skill === 'Recall Slash') this.recallSlash(e.side);
         if (!e.skill && this.champs[e.side].auto?.look === 'dagger') this.daggerJab(e.side, e.crit);
+        else if (!e.skill && this.champs[e.side].auto?.look === 'slash') this.swordSlash(e.side, e.crit);
         else if (!e.skill && !this.champs[e.side].auto?.projectile && !this.champs[e.side].auto?.orbit) {
           // swing: a quick line from attacker to target
           const a = this.ballPos(e.side);
@@ -1032,7 +1219,7 @@ export class BattleScene extends Phaser.Scene {
       case 'armor': {
         if (e.t === 0) break;
         const p = this.ballPos(e.side);
-        floatText(this, p.x, p.y + 50, `+${e.amount} ${e.stat === 'mr' ? '🧿' : '🛡️'}`, '#cbd5e1', 18);
+        floatText(this, p.x, p.y + 50, e.stat === 'dr' ? `🛡️ -${e.amount}% dmg` : `+${e.amount} ${e.stat === 'mr' ? '🧿' : '🛡️'}`, '#cbd5e1', 18);
         break;
       }
       case 'shield': {
@@ -1059,6 +1246,30 @@ export class BattleScene extends Phaser.Scene {
         if (this.champs[e.side].skills.some((s) => s.fx === 'bash' && s.stun === e.duration)) this.stunStars((1 - e.side) as Side, e.duration);
         const p = this.ballPos((1 - e.side) as Side);
         floatText(this, p.x, p.y + 56, 'Stunned', '#fde68a', 18);
+        break;
+      }
+      case 'swing': {
+        sfx.play('swing');
+        this.weaponSwing(e.side, e.weapon, e.reach, !!e.counter);
+        break;
+      }
+      case 'dash': {
+        // Blade Step: a steel wake that follows Varrie from where she started as she charges, then fades.
+        sfx.play('swing');
+        const a = this.screen([e.x0, e.y0]);
+        const g = this.add.graphics().setDepth(8);
+        const o = { k: 0 };
+        this.tweens.add({
+          targets: o, k: 1, duration: (e.dur * 1000 + 350) / this.speed,
+          onUpdate: () => {
+            const b = this.ballPos(e.side);
+            const fade = Math.min(1, Math.max(0, (1 - o.k) * 3));
+            g.clear();
+            g.lineStyle(this.rad(e.side) * AS * 1.6, 0xe2e8f0, 0.16 * fade).lineBetween(a.x, a.y, b.x, b.y);
+            g.lineStyle(5, 0xffffff, 0.7 * fade).lineBetween(a.x, a.y, b.x, b.y);
+          },
+          onComplete: () => g.destroy(),
+        });
         break;
       }
       case 'block': {
@@ -1183,6 +1394,10 @@ export class BattleScene extends Phaser.Scene {
           this.wave(e.side, 170, 0xef4444, true);
           this.cameras.main.shake(160, 0.006);
           floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} +${e.amount} 🔷 🌵`, hex(C.accent), 30);
+        } else if (ult.kind === 'recall') {
+          // Blade Recall: the flying blades are the show; a steel flash and the blade count.
+          this.cameras.main.flash(160, 90, 100, 120);
+          floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} ×${e.amount}`, '#e2e8f0', 30);
         } else if (ult.kind === 'boom') {
           // Big Boom: each mine's own explosion ('mineGone' big) is the show; a warm flash ties them together.
           this.cameras.main.flash(200, 120, 60, 10);
@@ -1236,7 +1451,7 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5).setDepth(55).setScale(0.6);
     this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
     this.tweens.add({ targets: t, y: y - 30, alpha: 0, delay: 1300, duration: 600, onComplete: () => t.destroy() });
-    voice.say(line, { pitch: v.pitch, rate: v.rate });
+    voice.say(line, { pitch: v.pitch, rate: v.rate, voice: v.voice });
   }
 
   /** Wall bounces and the two balls knocking together, read from the snapshots (positions are clamped to the walls). */
@@ -1431,8 +1646,15 @@ export class BattleScene extends Phaser.Scene {
   private reach(side: Side, slot: number): number | null {
     const champ = this.champs[side];
     if (slot === ATTACK) return champ.auto?.orbit ? champ.auto.orbit.length : champ.body.attackRange;
-    if (slot < 2) return champ.skills[slot].range;
-    return champ.ult.kind === 'grow' || champ.ult.kind === 'taunt' ? champ.ult.range : null;
+    if (slot < 2) {
+      const sk = champ.skills[slot];
+      if (sk.weaponSwing) {
+        const board = side === 0 ? session.battle!.playerBoard : session.battle!.enemyBoard;
+        return computeStats(champ.id, session.run!.round, board).swingReach ?? sk.range;
+      }
+      return sk.range;
+    }
+    return champ.ult.kind === 'grow' || champ.ult.kind === 'taunt' || champ.ult.kind === 'recall' ? champ.ult.range : null;
   }
 
   /** Draw the selected ability's range around its champion, following the ball. */
@@ -1494,32 +1716,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** Per-side totals for the end-of-fight review. */
   private reviewStats() {
-    const mk = () => ({ dealt: 0, phys: 0, magic: 0, skillDmg: 0, thorns: 0, biggest: 0, autos: 0, crits: 0, casts: 0, stuns: 0, blocked: 0, heal: 0, shield: 0, ultTimes: [] as number[] });
-    const st = [mk(), mk()];
-    for (const e of session.battle!.result.events) {
-      switch (e.kind) {
-        case 'hit': {
-          const a = st[e.side], d = Math.round(e.amount - e.blocked);
-          a.dealt += d;
-          if (e.magic) a.magic += d; else a.phys += d;
-          if (e.skill) a.skillDmg += d; else a.autos++;
-          if (e.crit) a.crits++;
-          a.biggest = Math.max(a.biggest, d);
-          st[1 - e.side].blocked += Math.round(e.blocked);
-          break;
-        }
-        case 'thorns': st[e.side].thorns += Math.round(e.amount); st[e.side].dealt += Math.round(e.amount); break;
-        case 'cast': st[e.side].casts++; break;
-        case 'stun': st[e.side].stuns++; break;
-        case 'heal': st[e.side].heal += Math.round(e.amount); break;
-        case 'shield': st[e.side].shield += Math.round(e.amount); break;
-        case 'ult':
-          st[e.side].ultTimes.push(e.t);
-          if (this.champs[e.side].ult.kind === 'taunt') st[e.side].shield += Math.round(e.amount);
-          break;
-      }
-    }
-    return st;
+    return reviewStats(session.battle!.result, session.battle!.champions);
   }
 
   private finish() {

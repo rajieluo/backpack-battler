@@ -7,6 +7,7 @@ import { BOSS_ROUNDS } from '../game/gauntlet';
 import { miniBoard } from '../ui/miniBoard';
 import { session } from '../game/session';
 import { champIcon } from '../ui/championView';
+import { BoardTips } from '../ui/itemTooltip';
 import { C, H, W, button, hex, text } from '../ui/theme';
 import { sfx } from '../audio/sfx';
 
@@ -160,6 +161,9 @@ export class EndScene extends Phaser.Scene {
     const g = this.add.graphics().fillStyle(C.panel, 1).fillRoundedRect(24, 40, W - 48, H - 80, 22);
     g.lineStyle(3, rec.won ? C.good : C.bad, 0.8).strokeRoundedRect(24, 40, W - 48, H - 80, 22);
     o.add([dim, g]);
+    // Hover (desktop) or tap (mobile) an item on either board for its tooltip (Roger, Dec 2).
+    const tips = new BoardTips(this, o);
+    dim.on('pointerup', () => tips.hide());
 
     const [me, them] = rec.champions ?? [this.viewing.championId, undefined];
     o.add(text(this, W / 2, 80, `Round ${rec.round} · ${rec.won ? 'Victory' : 'Defeat'}`, 36, rec.won ? '#86efac' : '#fca5a5', { fontStyle: 'bold' }).setOrigin(0.5, 0));
@@ -185,7 +189,12 @@ export class EndScene extends Phaser.Scene {
       if (parts.length) o.add(text(this, 64, y + 64, parts.join('   '), 18, '#c9c3e0'));
       const top = y + (parts.length ? 92 : 62);
       const b = drawableBoard(board);
-      if (b && (b.bags.length || b.items.length)) o.add(miniBoard(this, b, 60, top, boxW - 24, y + boxH - 10 - top));
+      if (b && (b.bags.length || b.items.length)) {
+        const area = { x: 60, y: top, w: boxW - 24, h: y + boxH - 10 - top };
+        const mb = miniBoard(this, b, area.x, area.y, area.w, area.h);
+        o.add(mb);
+        tips.addBoard(b, mb.getData('ox'), mb.getData('oy'), mb.getData('cell'), area);
+      }
       else o.add(text(this, W / 2, (top + y + boxH) / 2, 'Board not recorded for this round.', 20, '#a59fc0').setOrigin(0.5));
     };
     side(166, 0, 'You', me, rec.board);
