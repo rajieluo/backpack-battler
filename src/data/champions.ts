@@ -328,6 +328,7 @@ const VARRO: ChampionDef = {
   blades: { max: 8, perAutos: 2, past: [40, 90] },
   arsenal: { adPer: 2, max: 4 },
   ult: { kind: 'recall', name: 'Blade Recall', icon: '🗡️', charge: 110, chargePerAuto: 6, range: 130, speed: 1100, perBlade: { base: 3, ad: 0.15 }, slash: { base: 10, ad: 0.8 } },
+  auto: { look: 'slash' },
   starter: ['wooden_sword', 'warded_bracer'],
 };
 

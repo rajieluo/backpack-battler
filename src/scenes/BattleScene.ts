@@ -658,6 +658,60 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: o, t: 1, duration: 260, onUpdate: draw, onComplete: () => g.destroy() });
   }
 
+  /** Alternates Varro's slash direction (forehand, backhand) per side. */
+  private slashFlip: [number, number] = [0, 0];
+
+  /**
+   * Varro's basic attack: a curved sword slash cuts across the enemy. A tapered crescent (white edge, steel glow) sweeps through
+   * the target, curving around it from Varro's side, alternating forehand and backhand; a crit is gold, wider and adds a cross cut.
+   * Follows the enemy while it moves.
+   */
+  private swordSlash(side: Side, crit: boolean) {
+    const foe = (1 - side) as Side;
+    const dir = this.slashFlip[side]++ % 2 ? 1 : -1;
+    const cuts = crit ? [dir, -dir] : [dir];
+    cuts.forEach((d, n) => {
+      const g = this.add.graphics().setDepth(13);
+      const o = { t: 0 };
+      let sparked = false;
+      const draw = () => {
+        const a = this.ballPos(side), b = this.ballPos(foe);
+        const ang = Math.atan2(b.y - a.y, b.x - a.x) + d * 0.35 + (n ? d * 0.5 : 0);
+        const fr = this.rad(foe) * AS;
+        // Arc centre sits on Varro's side so the cut bows through the target.
+        const R = fr + (crit ? 70 : 58);
+        const cx = b.x - Math.cos(ang) * R * 0.9, cy = b.y - Math.sin(ang) * R * 0.9;
+        const span = 1; // radians either side
+        const head = Math.min(1, o.t / 0.35), tail = Math.max(0, (o.t - 0.2) / 0.6);
+        if (head <= tail) { g.clear(); return; }
+        const W = (crit ? 26 : 20) * (1 - Math.max(0, o.t - 0.55) / 0.45);
+        const N = 22;
+        const outer: Phaser.Math.Vector2[] = [], inner: Phaser.Math.Vector2[] = [], edge: Phaser.Math.Vector2[] = [];
+        for (let k = 0; k <= N; k++) {
+          const u = tail + ((head - tail) * k) / N;
+          const th = ang + d * span * (2 * u - 1);
+          const w = W * Math.sin(Math.PI * ((k / N) * 0.85 + 0.15)) * (0.35 + 0.65 * (k / N)); // thin tail, fat just behind the pointed tip
+          const ox = Math.cos(th), oy = Math.sin(th);
+          outer.push(new Phaser.Math.Vector2(cx + ox * (R + w * 0.3), cy + oy * (R + w * 0.3)));
+          inner.push(new Phaser.Math.Vector2(cx + ox * (R - w), cy + oy * (R - w)));
+          edge.push(new Phaser.Math.Vector2(cx + ox * R, cy + oy * R));
+        }
+        const fade = 1 - Math.max(0, o.t - 0.6) / 0.4;
+        g.clear();
+        const glow = crit ? 0xfbbf24 : 0x94a3b8;
+        g.lineStyle(W * 1.4, glow, 0.15 * fade).strokePoints(edge, false, false);
+        g.fillStyle(crit ? 0xfde68a : 0xe2e8f0, 0.85 * fade).fillPoints([...outer, ...inner.reverse()], true);
+        g.lineStyle(2.5, 0xffffff, fade).strokePoints(outer, false, false);
+        if (!sparked && head >= 0.5) {
+          sparked = true;
+          this.stabSpark(b.x, b.y, ang + d * Math.PI / 2, crit);
+        }
+      };
+      draw();
+      this.tweens.add({ targets: o, t: 1, delay: n * 70, duration: crit ? 300 : 250, ease: 'Sine.easeOut', onUpdate: draw, onComplete: () => g.destroy() });
+    });
+  }
+
   /** A four-point flash where a blade lands, stretched along the stab direction. */
   private stabSpark(x: number, y: number, ang: number, crit: boolean) {
     const g = this.add.graphics().setDepth(13).setPosition(x, y).setRotation(ang);
@@ -1124,6 +1178,7 @@ export class BattleScene extends Phaser.Scene {
         this.burst(p.x, p.y, e.magic ? 0xa855f7 : 0xdc2626, e.skill ? 12 : 6);
         if (e.skill === 'Recall Slash') this.recallSlash(e.side);
         if (!e.skill && this.champs[e.side].auto?.look === 'dagger') this.daggerJab(e.side, e.crit);
+        else if (!e.skill && this.champs[e.side].auto?.look === 'slash') this.swordSlash(e.side, e.crit);
         else if (!e.skill && !this.champs[e.side].auto?.projectile && !this.champs[e.side].auto?.orbit) {
           // swing: a quick line from attacker to target
           const a = this.ballPos(e.side);

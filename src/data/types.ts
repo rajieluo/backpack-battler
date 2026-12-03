@@ -385,8 +385,8 @@ export interface ChampionDef {
   skills: [SkillDef, SkillDef];
   ult: UltDef;
   /** Basic attacks: melee swing by default, or a homing projectile. Damage is AD (+ apRatio × AP), physical unless magic.
-   *  `look: 'dagger'` draws a melee hit as a quick dagger jab (Kesh); visual only. */
-  auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number; orbit?: OrbitDef; look?: 'dagger' };
+   *  `look: 'dagger'` draws a melee hit as a quick dagger jab (Kesh); `'slash'` as a sweeping sword slash (Varro); visual only. */
+  auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number; orbit?: OrbitDef; look?: 'dagger' | 'slash' };
   /** Multiplier on ability power granted by items. */
   apMult?: number;
   /** Grows during the fight (see GrowthDef). */
