@@ -83,7 +83,7 @@ export function showSkillInfo(
       const vTot = (sw.ap ?? 0) * st.ap;
       if (vTot) scales.push({ key: 'ap', label: `${Math.round((sw.ap ?? 0) * 100)}% of AP (${Math.round(st.ap)}) as magic`, value: vTot });
       const vAp = sw.wpnAp * (w?.ap ?? 0) + vTot;
-      if (w?.ap) scales.push({ key: 'ap', label: `${Math.round(sw.wpnAp * 100)}% of ${name}'s AP (${w.ap}) as magic`, value: sw.wpnAp * w.ap });
+      if (w?.ap && sw.wpnAp) scales.push({ key: 'ap', label: `${Math.round(sw.wpnAp * 100)}% of ${name}'s AP (${w.ap}) as magic`, value: sw.wpnAp * w.ap });
       const extras = [w?.crit ? `${Math.round(w.crit * 100)}% crit chance` : '', w?.lifesteal ? `${Math.round(w.lifesteal * 100)}% lifesteal` : ''].filter(Boolean).join(' and ');
       total = `Weapon: ${name}${w ? ` (reach ${st.swingReach})` : ''}. ${Math.round(sw.base)} base + scaling = ${Math.round(sw.base + vAd + vW)} physical${vAp ? ` + ${Math.round(vAp)} magic` : ''} damage, before the target's armor${extras ? `. Uses the weapon's ${extras}` : ''}`;
     } else if (d) {
