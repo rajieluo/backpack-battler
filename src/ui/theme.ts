@@ -99,7 +99,9 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
 }
 
 /** Floating text that rises and fades. */
-export function floatText(scene: Phaser.Scene, x: number, y: number, s: string, color: string, size = 26) {
+/** `glow` adds a soft colored halo behind the outline (crits use gold). */
+export function floatText(scene: Phaser.Scene, x: number, y: number, s: string, color: string, size = 26, glow?: string) {
   const t = text(scene, x, y, s, size, color, { fontStyle: 'bold', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setDepth(50);
+  if (glow) t.setShadow(0, 0, glow, 12, true, true);
   scene.tweens.add({ targets: t, y: y - 50, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
 }
