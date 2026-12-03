@@ -73,7 +73,7 @@ describe('new mechanics', () => {
     expect(b.mana[0] !== a.mana[0] || r.events.some((e) => e.kind === 'cast' && e.side === 0 && window(e))).toBe(true);
   });
 
-  it('G.A. Sword + Zephyr Blade merge into a 2x4 Boundless Edge', () => {
+  it('H.A. Sword + Zephyr Blade merge into a 2x4 Boundless Edge', () => {
     const board: Board = {
       bags: bigBag(),
       items: [

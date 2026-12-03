@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { CHAMPION_LIST, ITEM_BY_ID } from '../data';
-import { loadRun, newRun, saveRun } from '../game/run';
+import { loadRun, newRun, newTutorialRun, saveRun } from '../game/run';
+import { markTutorialSeen, tutorialSeen } from '../game/tutorial';
+import { loadPastRuns } from '../game/runHistory';
 import { session } from '../game/session';
 import { ghosts } from '../game/ghosts';
 import { C, H, W, button, hex, text } from '../ui/theme';
@@ -69,6 +71,8 @@ export class MenuScene extends Phaser.Scene {
       saveRun(session.run);
       this.scene.start('shop');
     }, { size: 30, fill: saved ? C.button : 0x166534 }));
+    // Tutorial (Roger, Dec 2): a short scripted run; offered once to new players, replayable from here.
+    this.runButtons.push(button(this, W / 2, 0, 500, 60, '🎓 How to play (tutorial)', () => this.startTutorial(), { size: 22 }));
     this.pick(this.picked);
     if (TEST_LEGENDARY) text(this, W / 2, H - 72, '🧪 Test mode: start with your Legendary + a Satchel · not saved as a ghost', 17, '#fbbf24').setOrigin(0.5);
     // Item index: every item's shape, price, effect and recipe (top left).
@@ -90,6 +94,30 @@ export class MenuScene extends Phaser.Scene {
    * Player name (Roger, Dec 1): top bar, tap to change. Saved with your ghost runs so opponents see it.
    * Asked once on a device's first visit (Skip is fine: ghosts then show as "A player").
    */
+  private startTutorial() {
+    markTutorialSeen();
+    session.run = newTutorialRun();
+    session.battle = null;
+    this.scene.start('shop');
+  }
+
+  /** First visit (no runs, never offered): suggest the tutorial. */
+  private offerTutorial() {
+    if (tutorialSeen() || loadRun() || loadPastRuns().length) return;
+    const root = this.add.container(0, 0).setDepth(90);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.7).setOrigin(0).setInteractive());
+    const BW = W - 100, BH = 460, bx = 50, by = (H - BH) / 2;
+    const g = this.add.graphics();
+    g.fillStyle(0x221d36, 1).fillRoundedRect(bx, by, BW, BH, 22);
+    g.lineStyle(3, 0xfde68a, 1).strokeRoundedRect(bx, by, BW, BH, 22);
+    root.add(g);
+    root.add(text(this, W / 2, by + 70, '🎒', 70).setOrigin(0.5));
+    root.add(text(this, W / 2, by + 150, 'New here?', 38, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5));
+    root.add(text(this, W / 2, by + 205, 'Learn by playing: 3 quick practice rounds.', 21, '#c9c2e6', { align: 'center', wordWrap: { width: BW - 60 } }).setOrigin(0.5));
+    root.add(button(this, W / 2, by + BH - 150, BW - 80, 80, '🎓 Play the tutorial', () => { root.destroy(); this.startTutorial(); }, { size: 28, fill: 0x166534 }));
+    root.add(button(this, W / 2, by + BH - 60, BW - 80, 56, 'Skip, I know how to play', () => { markTutorialSeen(); root.destroy(); }, { size: 20 }));
+  }
+
   private nameChip() {
     const label = () => `👤 ${getPlayerName() || 'Set your name'} ✏️`;
     const chip = button(this, 280, 44, 290, 50, label(), () => edit(false), { size: 19 });
@@ -102,7 +130,9 @@ export class MenuScene extends Phaser.Scene {
       if (chip.scene) fit();
     };
     fit();
-    if (shouldAskName()) void edit(true);
+    // First visit: the name first, then the tutorial offer.
+    if (shouldAskName()) void edit(true).then(() => { if (chip.scene) this.offerTutorial(); });
+    else this.offerTutorial();
   }
 
   private pick(id: string) {
@@ -145,7 +175,8 @@ export class MenuScene extends Phaser.Scene {
       .on('pointerup', () => { sfx.play('click'); showBuildInfo(this, c); }));
     this.panelBottom = Math.max(900, ry + rh + 18);
     g.fillStyle(C.panel, 1).fillRoundedRect(40, 460, W - 80, this.panelBottom - 460, 20);
-    this.runButtons.forEach((b, i) => b.setY(this.panelBottom + 58 + i * 92));
+    // Run buttons (76 tall), then the shorter tutorial button.
+    this.runButtons.forEach((b, i) => b.setY(this.panelBottom + 58 + i * 92 - (i === this.runButtons.length - 1 ? 8 : 0)));
   }
 }
 

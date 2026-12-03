@@ -46,11 +46,11 @@ export type Sfx =
   | 'click' | 'buy' | 'sell' | 'pickup' | 'place' | 'rotate' | 'combine' | 'reroll' | 'lock' | 'unlock' | 'deny' | 'fightStart'
   // battle
   | 'hit' | 'hitRanged' | 'hitMagic' | 'crit' | 'critMagic' | 'shield' | 'stun' | 'slow' | 'knock' | 'block' | 'thorns'
-  | 'grow' | 'revive' | 'stasis' | 'veil' | 'fatigue' | 'wall' | 'clash' | 'rockDrop' | 'rockBlock' | 'rockBreak' | 'rockBump' | 'death' | 'win' | 'lose' | 'runWon' | 'runLost';
+  | 'grow' | 'revive' | 'stasis' | 'veil' | 'fatigue' | 'wall' | 'clash' | 'rockDrop' | 'rockBlock' | 'rockBreak' | 'rockBump' | 'mineSet' | 'mineBoom' | 'minePop' | 'death' | 'win' | 'lose' | 'runWon' | 'runLost';
 
 /** Minimum gap between two plays of the same sound, so 4x speed fights don't turn into noise. */
 const GAP: Partial<Record<Sfx, number>> = {
-  hit: 0.05, hitRanged: 0.05, hitMagic: 0.05, crit: 0.06, critMagic: 0.06, thorns: 0.12, wall: 0.07, clash: 0.1, rockBlock: 0.06, rockBump: 0.08, rockBreak: 0.12,
+  hit: 0.05, hitRanged: 0.05, hitMagic: 0.05, crit: 0.06, critMagic: 0.06, thorns: 0.12, wall: 0.07, clash: 0.1, rockBlock: 0.06, rockBump: 0.08, rockBreak: 0.12, mineBoom: 0.06, mineSet: 0.1, minePop: 0.1,
   shield: 0.15, stun: 0.15, slow: 0.2, click: 0.03, rotate: 0.04,
 };
 
@@ -459,6 +459,20 @@ const SOUNDS: Record<Sfx, Synth> = {
     a.tone({ type: 'sine', freq: jit(150 * p, 0.1), to: 80 * p, dur: 0.08, gain: 0.25 });
     a.noise({ filter: 'bandpass', freq: 800, q: 2, dur: 0.03, gain: 0.08 });
   },
+  // Fizzwick's traps: a soft metallic click as one is set down
+  mineSet: (a, p) => {
+    a.tone({ type: 'square', freq: 1800 * p, dur: 0.03, gain: 0.05, lp: 4000 });
+    a.tone({ type: 'square', freq: 1300 * p, dur: 0.03, gain: 0.05, lp: 4000, at: 0.05 });
+  },
+  // A mine goes off: sharp crack and a low boom
+  mineBoom: (a, p) => {
+    a.noise({ filter: 'lowpass', freq: 2400, to: 200, dur: 0.35, gain: 0.4 });
+    a.tone({ type: 'sine', freq: jit(110 * p, 0.15), to: 35 * p, dur: 0.4, gain: 0.5 });
+  },
+  // An old trap pops: a small fizzle
+  minePop: (a, p) => {
+    a.noise({ filter: 'highpass', freq: 3000 * p, dur: 0.15, gain: 0.08 });
+  },
   death: (a, p) => {
     a.tone({ type: 'sawtooth', freq: 380 * p, to: 50 * p, dur: 0.9, gain: 0.14, lp: 1400 });
     a.noise({ filter: 'lowpass', freq: 2500, to: 150, dur: 0.8, gain: 0.18 });
@@ -560,6 +574,18 @@ const SKILLS: Record<string, [Synth, Synth]> = {
       });
     },
   ],
+  fizzwick: [
+    // Blast Mine: a fuse hiss and a clunk as the mine drops
+    (a, p) => {
+      a.noise({ filter: 'highpass', freq: 4500, dur: 0.18, gain: 0.08 });
+      a.tone({ type: 'triangle', freq: 300 * p, to: 180 * p, dur: 0.08, gain: 0.2, at: 0.1 });
+    },
+    // Tar Pot: a glugging splat
+    (a, p) => {
+      [0, 0.07, 0.14].forEach((at, i) => a.tone({ type: 'sine', freq: (220 - i * 40) * p, to: 120 * p, dur: 0.08, gain: 0.2, at }));
+      a.noise({ filter: 'lowpass', freq: 600, dur: 0.15, gain: 0.15, at: 0.18 });
+    },
+  ],
 };
 
 const ULTS: Record<string, Synth> = {
@@ -592,6 +618,14 @@ const ULTS: Record<string, Synth> = {
     a.tone({ type: 'sine', freq: 90 * p, to: 55 * p, dur: 0.6, gain: 0.2, attack: 0.2 });
     a.noise({ filter: 'bandpass', freq: 250, to: 900, q: 2, dur: 0.4, gain: 0.12, attack: 0.3 });
     for (let i = 0; i < 4; i++) a.noise({ filter: 'highpass', freq: 3200 + i * 500, dur: 0.05, gain: 0.16, at: 0.35 + i * 0.15 });
+  },
+  // Big Boom: a rising fuse hiss, then a rolling chain of blasts
+  fizzwick: (a, p) => {
+    a.noise({ filter: 'highpass', freq: 3000, to: 7000, dur: 0.3, gain: 0.08, attack: 0.25 });
+    for (let i = 0; i < 4; i++) {
+      a.noise({ filter: 'lowpass', freq: jit(2200, 0.3), to: 150, dur: 0.35, gain: 0.3, at: 0.3 + i * 0.09 });
+      a.tone({ type: 'sine', freq: jit(90 * p, 0.2), to: 30 * p, dur: 0.4, gain: 0.35, at: 0.3 + i * 0.09 });
+    }
   },
 };
 

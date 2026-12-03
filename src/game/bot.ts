@@ -40,6 +40,7 @@ export const EXTRA_WEIGHT: Record<string, Partial<Record<keyof Stats, number>>> 
   pebble: { armor: 0.5, regen: 0.4 },
   wren: { as: 0.6, lifesteal: 0.4 },
   kesh: { manaRegen: 0.3, as: 0.2 },
+  fizzwick: { manaRegen: 0.5, mana: 0.3 },
 };
 
 /** Final say over a champion's weights where the recommended order alone builds badly. */
@@ -198,7 +199,7 @@ function rollBotShop(rng: Rng, championId: string, round: number): string[] {
 
 /** Filler (off-plan) items must give at least this much fit per gold. */
 const FILLER_MIN = 0.12;
-/** Gold a bot holds back for goal parts (a G.A. Sword or Big Staff costs 7) until its last shop. */
+/** Gold a bot holds back for goal parts (a H.A. Sword or Big Staff costs 7) until its last shop. */
 const GOAL_RESERVE = 7;
 /** Rerolls a bot will pay for per round while hunting for goal parts. */
 const MAX_REROLLS = 2;

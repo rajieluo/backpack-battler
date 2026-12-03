@@ -4,6 +4,7 @@ import { BOARD_H, BOARD_W, size, type Board } from '../game/grid';
 import { drawItem } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo, ultTrigger } from '../ui/skillInfo';
 import { applyResult, isOver, saveRun, winStreak, type BattleSetup } from '../game/run';
+import { FIGHT_TIPS, tutorialOver } from '../game/tutorial';
 import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
 import { ARENA, TICK, computeStats, hasteMult, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
@@ -12,6 +13,8 @@ import { sfx, voice, type Sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { ULT_VOICE } from '../data/voiceLines';
 import { champIcon, type ChampIcon } from '../ui/championView';
+import { DAMAGE_TEXT, damageBadge, damageTip } from '../ui/damageBadge';
+import { damageProfile } from '../sim/damageProfile';
 
 // Arena on screen
 const AX = 40;
@@ -135,9 +138,14 @@ export class BattleScene extends Phaser.Scene {
     }, { size: 24 });
     button(this, W - 150, H - 56, 200, 70, 'Skip ⏭', () => this.finish(), { size: 24 });
     soundButton(this, W / 2, H - 56, 80, 70);
+    // Tutorial: one line about what to watch.
+    const tip = run.tutorial ? FIGHT_TIPS[run.round] : undefined;
+    if (tip) text(this, W / 2, H - 128, `🎓 ${tip}`, 19, '#fde68a', { fontStyle: 'bold', backgroundColor: '#3a2d0a', padding: { x: 14, y: 7 } }).setOrigin(0.5).setDepth(20);
     this.infoBtn = this.makeInfoButton();
     // Tapping anywhere other than an ability tile (or the Details button) hides the range.
     this.input.on('pointerup', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      // The tap on "Next round" also lands here after the fight is cleared: nothing left to redraw.
+      if (!session.battle) return;
       if (!over.some((o) => o.getData('keepRange'))) this.selectRange(undefined);
     });
     this.drawState();
@@ -155,10 +163,25 @@ export class BattleScene extends Phaser.Scene {
     badge.fillStyle(0x2a2440, 1).fillCircle(84, y + 46, 15).lineStyle(2, 0xc8a24a, 1).strokeCircle(84, y + 46, 15);
     text(this, 84, y + 46, '🎒', 17).setOrigin(0.5);
     this.add.zone(14, y - 16, 90, 80).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.showBackpack(side));
-    text(this, 104, y - 14, `${name} · ${this.champs[side].name}`, 18, '#f3efe0', { fontStyle: 'bold' });
+    const nameT = text(this, 104, y - 14, `${name} · ${this.champs[side].name}`, 18, '#f3efe0', { fontStyle: 'bold' });
+    // Opponent only: mostly physical or magic damage (Roger, Dec 2). Tap for the split.
+    if (side === 1 && session.battle?.enemyBoard) this.damageIcon(nameT.x + nameT.width + 16, nameT.y + nameT.height / 2);
     const hpText = text(this, W - 30, y - 14, '', 18, '#f3efe0', { fontStyle: 'bold' }).setOrigin(1, 0);
     const statText = text(this, 104, y + 46, '', 15, '#a59fc0');
     return { g: this.add.graphics(), hpText, statText, y };
+  }
+
+  private damageIcon(x: number, y: number) {
+    const p = damageProfile(this.champs[1].id, session.battle!.enemyBoard, session.run!.round);
+    damageBadge(this, x, y, p, 11);
+    let tip: Phaser.GameObjects.Text | undefined;
+    this.add.zone(x - 20, y - 20, 40, 40).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+      tip?.destroy();
+      const t = text(this, x - 12, y + 18, damageTip(p), 16, DAMAGE_TEXT[p.kind], { backgroundColor: '#14121c', padding: { x: 10, y: 6 } }).setDepth(60);
+      if (t.x + t.width > W - 12) t.setX(W - 12 - t.width);
+      tip = t;
+      this.time.delayedCall(2500, () => t.destroy());
+    });
   }
 
   private drawArena() {
@@ -314,6 +337,67 @@ export class BattleScene extends Phaser.Scene {
     this.drawProjectiles();
     this.drawRocks();
     this.drawTraps();
+    this.drawMines();
+  }
+
+  /**
+   * Fizzwick's traps. Mines: a small dark disc with a fuse cap; once armed a red light blinks and a faint ring shows how close
+   * the enemy must come. Tar Pot puddles: a glossy dark-brown blob. Drawn half see-through, since they are hidden traps.
+   */
+  private drawMines() {
+    const snaps = session.battle!.result.snapshots;
+    const i = Math.min(snaps.length - 1, Math.floor(this.elapsed / TICK + 1e-6));
+    const g = this.rockG;
+    const ms = snaps[i].mines ?? [];
+    for (const [x, y, r, side, armed, look] of ms) {
+      if (look !== 1) continue;
+      const p = this.screen([x, y]);
+      const R = r * AS * 0.85;
+      g.fillStyle(0x2b1a0e, armed ? 0.6 : 0.35).fillEllipse(p.x, p.y, R * 2.1, R * 1.6);
+      g.fillStyle(0x4a2d16, armed ? 0.55 : 0.3).fillEllipse(p.x - R * 0.25, p.y - R * 0.1, R * 1.1, R * 0.7);
+      g.fillStyle(0xffffff, 0.25).fillEllipse(p.x - R * 0.35, p.y - R * 0.3, R * 0.5, R * 0.2);
+      g.lineStyle(2, SIDE_COLOR[side as Side], 0.4).strokeEllipse(p.x, p.y, R * 2.1, R * 1.6);
+    }
+    const blink = Math.sin(this.elapsed * 12) > 0;
+    for (const [x, y, r, side, armed, look] of ms) {
+      if (look === 1) continue;
+      const p = this.screen([x, y]);
+      // Blast Powder Barrel: bouncing mines glow orange and pulse as they roll.
+      if (look === 2) {
+        g.fillStyle(0xff7a1a, 0.4 + 0.2 * Math.sin(this.elapsed * 14)).fillCircle(p.x, p.y, r * AS * 0.65);
+        g.lineStyle(4, 0xffb347, 0.9).strokeCircle(p.x, p.y, r * AS * 0.65);
+      }
+      // Body is about 40% of the trigger reach (Roger: bigger mines); the faint ring shows the full reach once armed.
+      const B = Math.round(r * AS * 0.4);
+      if (armed) {
+        g.fillStyle(SIDE_COLOR[side as Side], 0.06).fillCircle(p.x, p.y, r * AS);
+        g.lineStyle(2, SIDE_COLOR[side as Side], 0.3).strokeCircle(p.x, p.y, r * AS);
+      }
+      g.fillStyle(0x000000, 0.3).fillEllipse(p.x + 3, p.y + B * 0.65, B * 2.3, B * 0.75);
+      g.fillStyle(0x2a2a36, armed ? 0.95 : 0.55).fillCircle(p.x, p.y, B);
+      g.lineStyle(3, 0x8796a8, armed ? 1 : 0.5).strokeCircle(p.x, p.y, B);
+      g.fillStyle(0xffffff, armed ? 0.25 : 0.12).fillCircle(p.x - B * 0.35, p.y - B * 0.35, B * 0.28);
+      g.fillStyle(0x8796a8, 1).fillRect(p.x - B * 0.3, p.y - B - 7, B * 0.6, 9);
+      g.fillStyle(armed ? (blink ? 0xff3b30 : 0x7f1d1d) : 0x6b7280, 1).fillCircle(p.x, p.y, B * 0.3);
+    }
+  }
+
+  /** A mine blowing up: an orange fireball that swells and fades, with sparks and a small shake. */
+  private explosion(x: number, y: number, radius: number, big: boolean) {
+    const g = this.add.graphics().setDepth(17).setPosition(x, y);
+    const o = { r: 10, a: 1 };
+    this.tweens.add({
+      targets: o, r: radius, a: 0, duration: big ? 520 : 380, ease: 'Cubic.easeOut',
+      onUpdate: () => {
+        g.clear();
+        g.fillStyle(0xff7a1a, o.a * 0.55).fillCircle(0, 0, o.r);
+        g.fillStyle(0xffd84d, o.a * 0.8).fillCircle(0, 0, o.r * 0.55);
+        g.lineStyle(5, 0xfff1c2, o.a).strokeCircle(0, 0, o.r);
+      },
+      onComplete: () => g.destroy(),
+    });
+    this.burst(x, y, 0xff9a3d, big ? 12 : 8);
+    this.cameras.main.shake(big ? 160 : 90, big ? 0.006 : 0.003);
   }
 
   /** Trapper's Snarebow snare traps: a toothed ring in the owner's colour. */
@@ -932,6 +1016,7 @@ export class BattleScene extends Phaser.Scene {
         else if (sk.fx === 'blink') this.wave(e.side, this.rad(e.side) * AS + 50, 0x6d28d9, true); // Shadowstep: a dark burst where Kesh lands
         else if (sk.fx === 'fist') this.rockfist(e.side); // Rockfist: a punch lands on the enemy
         else if (sk.fx === 'rock') { /* Stonewall: the boulder's landing ('rock' event) is the effect */ }
+        else if (sk.fx === 'mine' || sk.fx === 'tar') this.wave(e.side, this.rad(e.side) * AS + 22, sk.fx === 'mine' ? 0xff9a3d : 0x6b4423, false); // traps: a small ring where it is set
         else if (sk.fx === 'buff') this.wave(e.side, this.rad(e.side) * AS + 40, 0xfacc15, true); // Quickdraw: a yellow pulse on the caster
         else this.wave(e.side, this.rad(e.side) * AS + 24, 0xe879f9, false); // bolt: a small flash; the bolt itself flies
         const p = this.ballPos(e.side);
@@ -1020,6 +1105,27 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'trapGone':
         break;
+      case 'mine': {
+        sfx.play('mineSet');
+        break;
+      }
+      case 'mineGone': {
+        const p = this.screen([e.x, e.y]);
+        if (e.how === 'pop') {
+          sfx.play('minePop');
+          this.burst(p.x, p.y, 0x9ca3af, 4);
+        } else if (e.look === 'tar') {
+          sfx.play('slow');
+          this.burst(p.x, p.y, 0x4a2d16, 10);
+          const foe = this.ballPos((1 - e.side) as Side);
+          floatText(this, foe.x, foe.y + 56, 'Tarred!', '#d6a56b', 22);
+        } else {
+          sfx.play('mineBoom');
+          const ult = this.champs[e.side].ult;
+          this.explosion(p.x, p.y, (e.how === 'big' && ult.kind === 'boom' ? ult.blast : 70) * AS, e.how === 'big');
+        }
+        break;
+      }
       case 'snare': {
         sfx.play('stun');
         const p = this.ballPos((1 - e.side) as Side);
@@ -1076,6 +1182,10 @@ export class BattleScene extends Phaser.Scene {
           this.wave(e.side, 170, 0xef4444, true);
           this.cameras.main.shake(160, 0.006);
           floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} +${e.amount} 🔷 🌵`, hex(C.accent), 30);
+        } else if (ult.kind === 'boom') {
+          // Big Boom: each mine's own explosion ('mineGone' big) is the show; a warm flash ties them together.
+          this.cameras.main.flash(200, 120, 60, 10);
+          floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} ×${e.amount}`, '#fb923c', 30);
         } else {
           this.wave(e.side, 200, 0xfde047, false);
           this.cameras.main.flash(180, 60, 40, 120);
@@ -1454,6 +1564,7 @@ export class BattleScene extends Phaser.Scene {
       const line = g0
         ? `👻 You fought ${battle.enemyName}'s recorded board from round ${run.history[run.history.length - 1].round} (they had 🏆${g0.wins} ❤️${g0.lives})` +
           (g0.dropped.length ? `\nNo longer in the game, left out: ${g0.dropped.join(', ')}` : '')
+        : run.tutorial ? '🎓 Practice fight. In real runs you fight other players\' recorded boards.'
         : '🤖 No player board recorded for this round yet, so you fought a bot';
       box.add(text(this, 0, y, line, 16, g0 ? '#c4b5fd' : '#a59fc0', { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0));
       y += g0?.dropped.length ? 50 : 28;
@@ -1545,7 +1656,7 @@ export class BattleScene extends Phaser.Scene {
     box.add(text(this, -316, y + 6, 'Damage is counted after the target\'s armor and MR. "Stopped by armor / MR" is what your own defenses blocked.', 13, '#6b6585', { wordWrap: { width: 632 } }));
 
     const over = isOver(run);
-    box.add(button(this, 0, BH / 2 - 52, 440, 72, over ? 'See results' : 'Next round', () => {
+    box.add(button(this, 0, BH / 2 - 52, 440, 72, over ? 'See results' : tutorialOver(run) ? 'Finish tutorial' : 'Next round', () => {
       session.battle = null;
       // Always pass data: Phaser reuses a scene's last start data otherwise (an old run's history).
       this.scene.start(over ? 'end' : 'shop', over ? { finished: true } : undefined);
@@ -1557,6 +1668,7 @@ export class BattleScene extends Phaser.Scene {
 
 /** Short label for the opponent's source, shown at the top of the fight. */
 function opponentTag(battle: BattleSetup): string {
+  if (session.run?.tutorial) return '🎓 Practice fight';
   if (battle.enemySource !== 'ghost' || !battle.ghost) return '🤖 Bot opponent';
   return `👻 Player ghost · 🏆${battle.ghost.wins} ❤️${battle.ghost.lives}`;
 }
