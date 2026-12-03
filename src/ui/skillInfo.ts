@@ -79,6 +79,8 @@ export function showSkillInfo(
         scales.push({ key: k, label: `${Math.round(r * 100)}% of ${STAT_LABEL[k].name} (${Math.round(st[k])})`, value: v });
       }
       total = `${d.base} base + scaling = ${Math.round(sum)} ${d.magic ? 'magic' : 'physical'} damage, before the target's ${d.magic ? 'MR' : 'armor'}${st.skillCrit ? `. Can crit (${Math.round(st.crit * 100)}% chance, ${st.skillCritMult}x)` : ''}`;
+      const bd = sk.rock?.bounceDamage;
+      if (bd) total += `. Boulder bounce: ${bd.base} + ${Math.round(bd.maxHp * 100)}% Max HP${bd.ap ? ` + ${Math.round(bd.ap * 100)}% AP` : ''} = ${Math.round(bd.base + bd.maxHp * st.maxHp + (bd.ap ?? 0) * st.ap)} ${d.magic ? 'magic' : 'physical'} damage`;
     }
   } else {
     const ult = champ.ult;
