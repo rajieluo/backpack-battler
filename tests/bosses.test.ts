@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { simulate, computeStats } from '../src/sim/combat';
-import { botBoard } from '../src/game/bot';
-import { CHAMPIONS } from '../src/data';
+import { botBoard, itemPoolFor } from '../src/game/bot';
+import { CHAMPIONS, isConsumable } from '../src/data';
 
 const empty = { bags: [], items: [] };
 const vs = (player: string, boss: string, round: number, seed: number, board = botBoard(round, 900 + seed, 1.1, player, 'focused').board) =>
@@ -71,3 +71,24 @@ describe('unique Gauntlet bosses', () => {
 });
 
 const r0 = (r: ReturnType<typeof simulate>) => r.snapshots[0];
+
+describe('Damage Switcher (Gauntlet only)', () => {
+  it('swaps physical and magic damage for the fight', () => {
+    const board = botBoard(10, 31, 1.1, 'wren', 'focused').board;
+    const withPotion = structuredClone(board);
+    withPotion.items.push({ uid: 999, defId: 'switch_potion', x: -1, y: -1, rot: 0 });
+    const a = simulate({ name: 'p', championId: 'wren', round: 10, board }, { name: 'b', championId: 'colossus', round: 10, board: empty }, 5);
+    const b = simulate({ name: 'p', championId: 'wren', round: 10, board: withPotion }, { name: 'b', championId: 'colossus', round: 10, board: empty }, 5);
+    const phys = (r: typeof a) => r.totals[0].dealt.physical, mag = (r: typeof a) => r.totals[0].dealt.magic;
+    expect(phys(a)).toBeGreaterThan(mag(a));
+    expect(mag(b)).toBeGreaterThan(phys(b));
+    // Shown as magic hits too.
+    expect(b.events.some((e) => e.kind === 'hit' && e.side === 0 && !e.skill && e.magic)).toBe(true);
+  });
+
+  it('is only sold in the Gauntlet', () => {
+    expect(itemPoolFor('wren').some((i) => i.id === 'switch_potion')).toBe(false);
+    expect(itemPoolFor('wren', true).some((i) => i.id === 'switch_potion')).toBe(true);
+    expect(isConsumable('switch_potion')).toBe(true);
+  });
+});

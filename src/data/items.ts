@@ -9,6 +9,9 @@ export const ITEMS: ItemDef[] = [
     desc: '+25 armor (cuts physical damage).', stats: { armor: 25 } },
   { kind: 'item', id: 'health_potion', name: 'Healing Draught', rarity: 'Common', w: 1, h: 1, tags: ['Potion'], icon: '🧪',
     desc: 'At 50% HP: heal 45 (once). Consumable: used up after the fight.', lowHpHeal: { threshold: 0.5, amount: 45 } },
+  // Gauntlet only (Roger, Dec 3): for bosses with high armor or high magic resist.
+  { kind: 'item', id: 'switch_potion', name: 'Damage Switcher', rarity: 'Common', w: 1, h: 1, tags: ['Potion'], icon: '⚗️', price: 4, gauntletOnly: true,
+    desc: 'This fight, all your physical damage hits as magic damage and your magic damage as physical (armor and MR swap roles). Gauntlet only. Consumable: used up after the fight.', swapDamage: true },
   { kind: 'item', id: 'apple', name: 'Apple', rarity: 'Common', w: 1, h: 1, tags: ['Food'], icon: '🍎',
     desc: '+2 HP regen per second. Consumable: used up after the fight.', stats: { regen: 2 } },
   { kind: 'item', id: 'whetstone', name: 'Whetstone', rarity: 'Common', w: 1, h: 1, tags: ['Trinket'], icon: '🪨', price: 6,

@@ -95,6 +95,14 @@ export const ITEM_ART: Record<string, string> = {
     line('M50 60 v15 M42.5 67.5 h15', '#fff', 5, 'stroke-linecap="round"') +
     ell(38, 50, 6, 10, HI, `${NS} transform="rotate(30 38 50)"`),
 
+  switch_potion: // 1x1, Damage Switcher: a flask split half orange (physical) and half violet (magic), with swap arrows
+    rect(39, 14, 22, 22, glass, 3) + rect(35, 7, 30, 12, wood, 4) +
+    circ(50, 63, 31, glass) +
+    path('M50 37 A26 26 0 0 0 50 89Z', '#f59e0b', NS) + path('M50 37 A26 26 0 0 1 50 89Z', '#8b5cf6', NS) +
+    line('M36 56 Q50 46 64 56', '#fff', 4, 'stroke-linecap="round"') + poly([64, 50, 70, 58, 60, 60], '#fff', NS) +
+    line('M64 72 Q50 82 36 72', '#fff', 4, 'stroke-linecap="round"') + poly([36, 78, 30, 70, 40, 68], '#fff', NS) +
+    ell(38, 50, 6, 10, HI, `${NS} transform="rotate(30 38 50)"`),
+
   apple: // 1x1, regen
     path('M50 34 C30 16 8 32 13 58 C18 84 36 93 50 86 C64 93 82 84 87 58 C92 32 70 16 50 34Z', '#e2383f') +
     ell(31, 52, 7, 13, HI, `${NS} transform="rotate(20 31 52)"`) +

@@ -1097,14 +1097,14 @@ export class BattleScene extends Phaser.Scene {
       const d = r * 0.7 + (tip - 14 - r * 0.7) * u;
       // a slight curve: later segments lag behind the swing
       const a = ang - u * 0.35;
-      const w = 11 * (1 - u * 0.6);
+      const w = 18 * (1 - u * 0.55);
       g.fillStyle(k % 2 ? 0xc0281f : 0x9a1f1a, 1).fillCircle(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, w);
     }
     const ta = ang - 0.35;
     const tx = c.x + Math.cos(ta) * (tip - 14), ty = c.y + Math.sin(ta) * (tip - 14);
     const ux = Math.cos(ta), uy = Math.sin(ta), px = -uy, py = ux;
-    g.fillStyle(0xf2b631, 1).fillTriangle(tx + px * 12, ty + py * 12, tx - px * 12, ty - py * 12, tx + ux * 22, ty + uy * 22);
-    g.lineStyle(2, 0x3a1a10, 1).strokeTriangle(tx + px * 12, ty + py * 12, tx - px * 12, ty - py * 12, tx + ux * 22, ty + uy * 22);
+    g.fillStyle(0xf2b631, 1).fillTriangle(tx + px * 18, ty + py * 18, tx - px * 18, ty - py * 18, tx + ux * 32, ty + uy * 32);
+    g.lineStyle(3, 0x3a1a10, 1).strokeTriangle(tx + px * 18, ty + py * 18, tx - px * 18, ty - py * 18, tx + ux * 32, ty + uy * 32);
   }
 
   /** Boss pieces from the snapshots: Morwen's phylactery and skeleton, Vyraxis's fireball targets and burning ground. */

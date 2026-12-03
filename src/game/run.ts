@@ -194,7 +194,7 @@ export function rollShop(run: RunState): void {
     return;
   }
   const rng = new Rng(hashSeed(run.seed, 'shop', run.round, run.rerolls));
-  const pool = itemPoolFor(run.championId).filter((i) => RARITY_MIN_ROUND[i.rarity] <= run.round);
+  const pool = itemPoolFor(run.championId, isGauntlet(run)).filter((i) => RARITY_MIN_ROUND[i.rarity] <= run.round);
   const odds = rarityOdds(run.round);
   const tiers = (Object.keys(odds) as Rarity[]).filter((r) => odds[r] > 0 && pool.some((i) => i.rarity === r));
   const tierTotal = tiers.reduce((s, r) => s + odds[r], 0);
@@ -639,7 +639,7 @@ export const SPOILS_GOLD_DISCOUNT = 1;
 export function spoilsFor(run: RunState): RunState['spoils'] {
   const tier = spoilsTier(run.round);
   const rng = new Rng(hashSeed(run.seed, 'spoils', run.round));
-  const list = itemPoolFor(run.championId).filter((i) => i.rarity === tier && RARITY_MIN_ROUND[i.rarity] <= run.round);
+  const list = itemPoolFor(run.championId, true).filter((i) => i.rarity === tier && RARITY_MIN_ROUND[i.rarity] <= run.round);
   const w = tierWeights(list, run.championId);
   const options: string[] = [];
   while (options.length < 3 && options.length < list.length) {

@@ -16,7 +16,8 @@ export function starterBoard(nextUid: () => number, championId = 'brakka'): Boar
 }
 
 /** Items a champion can be offered: neutral ones plus its own. */
-export const itemPoolFor = (championId: string) => ITEMS.filter((i) => !i.champion || i.champion === championId);
+/** Items a champion can find: neutral ones and its own. Gauntlet-only items join only when `gauntlet` is set. */
+export const itemPoolFor = (championId: string, gauntlet = false) => ITEMS.filter((i) => (!i.champion || i.champion === championId) && (gauntlet || !i.gauntletOnly));
 
 /** Picks the champion a bot plays this fight. */
 export const botChampion = (seed: number) => new Rng(seed ^ 0x5bd1e995).pick(CHAMPION_LIST).id;

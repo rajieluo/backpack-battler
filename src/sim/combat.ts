@@ -336,6 +336,7 @@ interface FighterRt extends FighterStats {
   nextFire: number;
   phylUsed: boolean;
   boonDamage: number;
+  swapDamage: boolean;
 }
 
 /** Varrie's My Best Weapon weapon: the Weapon in the bag with the highest shop price; ties go to more AD. */
@@ -530,6 +531,7 @@ function buildFighter(f: FighterInput): FighterRt {
     nextFire: Infinity,
     phylUsed: false,
     boonDamage: f.boons?.damage ?? 0,
+    swapDamage: items.some((i) => i.def.swapDamage),
   };
 }
 
@@ -1142,6 +1144,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       return { dealt: 0, hpLost: 0, blocked: amount };
     }
     const attacker = F[1 - F.indexOf(f)];
+    // Damage Switcher: the attacker's physical damage lands as magic and its magic as physical (not Thorns).
+    if (attacker.swapDamage && src !== 'thorns') magic = !magic;
     // Kesh: bonus damage against ranged champions.
     if (src !== 'thorns' && attacker.champ.bonusVsRanged && f.champ.auto?.projectile) amount *= 1 + attacker.champ.bonusVsRanged;
     // Fallen King's Edge: physical damage grows against enemies with more max HP than you (answers Pebble's HP stacking).
@@ -2011,6 +2015,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   }
 
   if (winner === null) winner = F[0].hp / F[0].maxHp > F[1].hp / F[1].maxHp ? 0 : 1;
+  // Damage Switcher: hits were worked out with swapped damage types; show them that way too.
+  for (const e of events) if (e.kind === 'hit' && F[e.side].swapDamage) e.magic = !e.magic;
   return { winner, duration: t, events, snapshots, totals };
 }
 

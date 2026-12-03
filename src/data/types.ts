@@ -41,6 +41,10 @@ export interface ItemDef {
   icon: string;
   desc: string;
   champion?: string;
+  /** Sold only in Gauntlet shops (Roger, Dec 3); never in normal runs or bot boards. */
+  gauntletOnly?: boolean;
+  /** Damage Switcher: your physical damage lands as magic and your magic as physical (Thorns unchanged). */
+  swapDamage?: boolean;
   // ---- combat behaviour (all optional, read by the sim) ----
   /** Stats this item gives your champion, League-style. */
   stats?: Stats;
