@@ -193,7 +193,7 @@ export interface SkillDef {
    * base + ad × AD + wpnAd × the weapon's own AD physical, plus wpnAp × the weapon's own AP as a separate magic hit.
    * Rolls the weapon's own crit chance and heals by its own lifesteal. No weapon: fists, reach `reach`. Drops `blades` blades.
    */
-  weaponSwing?: { base: number; ad: number; wpnAd: number; wpnAp: number; reach: number; perCell: number; blades: number };
+  weaponSwing?: { base: number; ad: number; ap?: number; wpnAd: number; wpnAp: number; reach: number; perCell: number; blades: number };
   /**
    * Blade Step (Varro): a visible charge at `speed` straight through the enemy, ending `past` units beyond its far edge
    * (stopped early by a wall). A blade drops where the charge starts and every `every` units along the path, so the

@@ -310,12 +310,12 @@ const VARRO: ChampionDef = {
   skills: [
     {
       name: 'Arsenal Swing',
-      desc: 'Arsenal Swing (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (longer weapons reach further) for 8 + 35% AD + 50% of that weapon\'s AD physical damage (staffs add 25% of their AP as magic damage). Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
+      desc: 'Arsenal Swing (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (longer weapons reach further) for 8 + 35% AD + 50% of that weapon\'s AD physical damage plus 25% AP as magic damage (staffs add another 25% of their own AP). Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
       cost: 30,
       cooldown: 5,
       range: 80,
       fx: 'swing',
-      weaponSwing: { base: 8, ad: 0.35, wpnAd: 0.5, wpnAp: 0.25, reach: 80, perCell: 15, blades: 2 },
+      weaponSwing: { base: 8, ad: 0.35, ap: 0.25, wpnAd: 0.5, wpnAp: 0.25, reach: 80, perCell: 15, blades: 2 },
     },
     {
       name: 'Blade Step',

@@ -754,11 +754,13 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const healed = heal(f, dealt * w.lifesteal, 'lifesteal');
       if (healed > 0) events.push({ t, kind: 'heal', side, uid: -1, amount: round1(healed) });
     }
-    if (w && w.ap > 0) {
-      const mag = Math.round(sw.wpnAp * w.ap * magicMult(f, foe));
+    // Magic part: a share of her total AP on every swing, plus a share of a swung staff's own AP.
+    if ((sw.ap ?? 0) * f.ap > 0 || (w && w.ap > 0)) {
+      // A crit swing crits its magic part too.
+      const mag = Math.round(((sw.ap ?? 0) * f.ap + sw.wpnAp * (w?.ap ?? 0)) * magicMult(f, foe) * (crit ? f.critMult : 1));
       if (mag > 0) {
         const r = takeDamage(foe, mag, t, true, 'skill');
-        events.push({ t, kind: 'hit', side, uid: -1, amount: mag, blocked: r.blocked, crit: false, magic: true, skill: name });
+        events.push({ t, kind: 'hit', side, uid: -1, amount: mag, blocked: r.blocked, crit, magic: true, skill: name });
       }
     }
     reflectThorns(side, t);
