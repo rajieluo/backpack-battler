@@ -78,7 +78,7 @@ describe('Varro, the Hundred Blades', () => {
     expect(seen).toBe(1);
   });
 
-  it('Blade Step: 15% less damage taken from the charge until 2s after it (no armor change)', () => {
+  it('Blade Step: 30% less damage taken from the charge until 2s after it (no armor change)', () => {
     let checked = 0;
     for (let seed = 1; seed <= 30 && checked < 3; seed++) {
       const r = simulate(fighter('varro', ['wooden_sword']), fighter('brakka', ['iron_plate']), seed);
@@ -94,7 +94,7 @@ describe('Varro, the Hundred Blades', () => {
         const plain = (e.amount * 100) / (100 + snap.armor[0]);
         const inside = e.t >= d.t && e.t < until - 0.06;
         const outside = e.t < d.t - 0.06 || e.t > until + 0.06;
-        if (inside) { expect(e.amount - e.blocked).toBeCloseTo(plain * 0.85, 1); checked++; }
+        if (inside) { expect(e.amount - e.blocked).toBeCloseTo(plain * 0.7, 1); checked++; }
         else if (outside && e.t < d.t) expect(e.amount - e.blocked).toBeCloseTo(plain, 1);
       }
     }
