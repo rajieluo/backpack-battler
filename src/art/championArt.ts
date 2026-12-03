@@ -164,39 +164,44 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       spark(50, 74, 10, '#eafffb'),
   },
 
-  // Varro, the Hundred Blades (Weaponmaster): a weathered swordmaster with a grey topknot, red headband and a scar,
-  // two crossed swords over his shoulders and small blades stuck in his bandolier.
+  // Varro, the Hundred Blades (Weaponmaster): a battle-scarred swordswoman with a long dark braid over her shoulder, a steel circlet,
+  // a scar over one eye, two crossed swords behind her and small blades stuck in her bandolier.
   varro: {
     bg: ['#5b7fa6', '#18243a'],
     art:
-      // crossed swords behind him
+      // crossed swords behind her
       both(line('M30 196 L150 26', '#c9d2dc', 11) + line('M30 196 L150 26', 'rgba(255,255,255,0.55)', 3) +
         line('M54 150 L80 168', '#8b6b3d', 9) + line('M38 176 L24 196', '#3a2a1a', 9)) +
+      // hair falling behind the head
+      path('M58 96 Q50 150 70 168 L130 168 Q150 150 142 96 Q140 52 100 48 Q60 52 58 96Z', '#4a2a22') +
       // shoulders: leather coat, steel pauldron on one side
-      path('M-4 204 Q6 146 66 140 L134 140 Q194 146 204 204Z', '#6b3f2a') +
-      path('M120 140 Q178 140 196 186 Q160 170 124 168Z', '#9aa8b8') + line('M134 150 Q166 152 184 176', HI, 4) +
+      path('M-4 204 Q6 150 66 144 L134 144 Q194 150 204 204Z', '#6b3f2a') +
+      path('M120 144 Q178 144 196 188 Q160 172 124 170Z', '#9aa8b8') + line('M134 154 Q166 156 184 178', HI, 4) +
       // bandolier with little blades
-      path('M44 158 L150 204 L134 204 L40 170Z', '#3a2a1a', 'stroke-width="3"') +
-      [70, 92, 114].map((x, i) => path(`M${x} ${172 + i * 9} l6 -22 l6 22Z`, '#d8dee6', 'stroke-width="3"')).join('') +
-      // neck and face
-      rect(84, 120, 32, 26, '#d99a74') +
-      path('M62 92 Q60 140 100 146 Q140 140 138 92 Q136 58 100 56 Q64 58 62 92Z', '#e2a984') +
-      // short grey beard
-      path('M66 110 Q68 146 100 150 Q132 146 134 110 Q124 132 100 132 Q76 132 66 110Z', '#8f949c') +
-      path('M88 128 Q100 134 112 128', 'none', `stroke="${O}" stroke-width="4"`) +
+      path('M44 160 L150 204 L134 204 L40 172Z', '#3a2a1a', 'stroke-width="3"') +
+      [70, 92, 114].map((x, i) => path(`M${x} ${174 + i * 9} l6 -22 l6 22Z`, '#d8dee6', 'stroke-width="3"')).join('') +
+      // neck and face: narrower jaw, pointed chin
+      rect(88, 122, 24, 26, '#d99a74') +
+      path('M66 92 Q66 132 100 146 Q134 132 134 92 Q132 58 100 56 Q68 58 66 92Z', '#e8b08c') +
+      // cheeks
+      both(ell(80, 118, 7, 4, 'rgba(214,96,96,0.35)', NS)) +
+      // firm mouth
+      path('M90 128 Q100 133 110 128 Q100 131 90 128Z', '#b44a4a', 'stroke-width="2.5"') +
       // nose
-      path('M100 96 L94 116 L104 116', 'none', `stroke="${O}" stroke-width="3.5"`) +
-      // eyes: narrow and focused, heavy brows
-      both(path('M74 98 Q82 92 90 98 Q82 102 74 98Z', '#fff', 'stroke-width="3"') + circ(83, 98, 3, O, NS) + line('M70 88 L92 92', O, 6)) +
+      path('M100 98 L96 114 L103 114', 'none', `stroke="${O}" stroke-width="3"`) +
+      // eyes: focused, with lashes and sharp brows
+      both(path('M74 100 Q82 93 91 99 Q82 104 74 100Z', '#fff', 'stroke-width="3"') + circ(83, 99, 3.2, '#3b6ea5', NS) + circ(83, 99, 1.4, O, NS) +
+        line('M73 99 L68 95', O, 3) + line('M72 89 Q82 84 92 90', O, 4.5)) +
       // scar over the left eye
-      line('M76 80 L90 112', '#b5523b', 3.5) +
-      // hair and red headband with trailing tails
-      path('M60 90 Q58 52 100 48 Q142 52 140 90 Q120 70 100 72 Q80 70 60 90Z', '#a7adb6') +
-      rect(60, 72, 80, 11, '#c0392b', 'stroke-width="3"') +
-      path('M138 76 Q160 82 170 100 Q154 92 140 86Z', '#c0392b', 'stroke-width="3"') +
-      // topknot
-      ell(100, 36, 15, 13, '#a7adb6') + rect(94, 44, 12, 8, '#c0392b', 'stroke-width="3"') +
-      path('M92 30 Q98 26 104 30', HI, NS),
+      line('M76 82 L88 112', '#b5523b', 3) +
+      // fringe and a steel circlet with a red gem
+      path('M64 92 Q60 52 100 48 Q140 52 136 92 Q126 72 108 70 Q96 82 74 80 Q68 86 64 92Z', '#5a3428') +
+      path('M64 74 Q100 62 136 74 L136 81 Q100 69 64 81Z', '#b9c3cf', 'stroke-width="3"') +
+      path('M100 60 L107 69 L100 78 L93 69Z', '#c0392b', 'stroke-width="3"') +
+      // long braid over her right shoulder, tied with red
+      [0, 1, 2, 3, 4].map((k) => ell(56 - k * 3, 118 + k * 16, 11 - k, 10, '#5a3428')).join('') +
+      rect(37, 196, 12, 7, '#c0392b', 'stroke-width="3"') +
+      path('M70 64 Q86 54 102 56', 'rgba(255,255,255,0.25)', NS),
   },
 
   // Fizzwick, the Sapper Gnome (Trapper): a tiny gnome with huge pointed ears, brass goggles pushed up on a leather cap,

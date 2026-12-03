@@ -283,12 +283,12 @@ export const FIZZWICK: ChampionDef = {
 };
 
 /**
- * Balance (Dec 3, scripts/varro.ts vs bots, N=60): ~52% overall (r1 48, r5 56, r9 51, r13 46). He came in far too strong
+ * Balance (Dec 3, scripts/varro.ts vs bots, N=60): ~52% overall (r1 48, r5 56, r9 51, r13 46). She came in far too strong
  * (r1 80%), so base HP/AD, Arsenal and the swing were cut and HP moved into per-round growth.
- * Roger then felt his damage was still too high (Dec 3): Arsenal +1/weapon, swing 15% AD, recall 1/blade + 8 slash,
+ * Roger then felt her damage was still too high (Dec 3): Arsenal +1/weapon, swing 15% AD, recall 1/blade + 8 slash,
  * Blade Step 15% damage reduction instead of armor/MR. Now ~43% (r1 39, r5 45, r9 42, r13 42).
  */
-/** Varro, the Hundred Blades (Roger, Dec 3): melee weaponmaster. Swings the best weapon in his bag, dashes through the enemy (Blade Step won over Riposte in Roger's test), and leaves blades to recall. */
+/** Varro, the Hundred Blades (Roger, Dec 3): melee weaponmaster (made a woman, Roger Dec 3). Swings the best weapon in her bag, dashes through the enemy (Blade Step won over Riposte in Roger's test), and leaves blades to recall. */
 const VARRO: ChampionDef = {
   id: 'varro',
   name: 'Varro',
@@ -300,8 +300,8 @@ const VARRO: ChampionDef = {
   attackSpeed: 0.75,
   body: { radius: 30, speed: 280, attackRange: 130, chase: 0 },
   icon: '⚔️',
-  passive: 'Arsenal: +1 AD for each different Weapon in your bag (no limit). Every 2nd basic attack, and his skills, drop blades that stick in the ground past the enemy (up to 8; a new one pushes out the oldest).',
-  ultimate: 'Blade Recall: charges as you spend mana on skills and land basic attacks. Each time it fills with the enemy in basic attack range, every blade flies back to Varro, hurting the enemy each time one passes through it, then he slashes the enemy.',
+  passive: 'Arsenal: +1 AD for each different Weapon in your bag (no limit). Every 2nd basic attack, and her skills, drop blades that stick in the ground past the enemy (up to 8; a new one pushes out the oldest).',
+  ultimate: 'Blade Recall: charges as you spend mana on skills and land basic attacks. Each time it fills with the enemy in basic attack range, every blade flies back to Varro, hurting the enemy each time one passes through it, then she slashes the enemy.',
   armorMult: 1,
   baseArmor: 15,
   baseMr: 15,

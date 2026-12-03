@@ -399,7 +399,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * Arsenal Swing: the weapon from the bag (its item art) whips once around Varro, handle at his edge, with a pale arc trailing
+   * Arsenal Swing: the weapon from the bag (its item art) whips once around Varro, handle at her edge, with a pale arc trailing
    * behind it out to the swing's reach. No weapon (or art not loaded yet): a steel arc and a fist.
    */
   private weaponSwing(side: Side, weapon: string | null, reach: number, counter: boolean) {
@@ -1248,7 +1248,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'dash': {
-        // Blade Step: a steel wake that follows Varro from where he started as he charges, then fades.
+        // Blade Step: a steel wake that follows Varro from where she started as she charges, then fades.
         sfx.play('swing');
         const a = this.screen([e.x0, e.y0]);
         const g = this.add.graphics().setDepth(8);

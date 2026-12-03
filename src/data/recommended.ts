@@ -83,11 +83,11 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
   },
   varro: {
     stats: [
-      { stat: 'ad', why: 'Arsenal Swing, Blade Recall and his basic attacks all scale with AD, and the swing counts the swung weapon\'s AD again.' },
-      { stat: 'hp', why: 'He fights in melee range and needs to live long enough to recall a full set of blades.' },
+      { stat: 'ad', why: 'Arsenal Swing, Blade Recall and her basic attacks all scale with AD, and the swing counts the swung weapon\'s AD again.' },
+      { stat: 'hp', why: 'She fights in melee range and needs to live long enough to recall a full set of blades.' },
       { stat: 'crit', why: 'Arsenal Swing rolls the swung weapon\'s own crit chance, so a crit blade makes the swing spike.' },
     ],
     item: 'boundless_edge',
-    why: 'His core item: a weapon he can swing, and it lets his skills and Blade Recall crit, so the swing, Blade Step, every recalled blade and the slash can all spike. The attack speed drops blades faster.',
+    why: 'Her core item: a weapon she can swing, and it lets her skills and Blade Recall crit, so the swing, Blade Step, every recalled blade and the slash can all spike. The attack speed drops blades faster.',
   },
 };
