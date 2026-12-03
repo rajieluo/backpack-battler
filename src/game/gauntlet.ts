@@ -39,8 +39,8 @@ export function bossBoons(lives: number): { shield?: number; ult?: number; damag
 /** The boons in words, for the shop's boss card and the scouting popup. */
 export function boonText(lives: number): string {
   const b = bossBoons(lives);
-  if (!b) return 'No boons: reach a boss with 6+ lives for a shield';
-  return [`🔷 ${Math.round(b.shield! * 100)}% HP shield`, b.ult ? '⚡ half ult charge' : '', b.damage ? `⚔️ +${Math.round(b.damage * 100)}% damage` : ''].filter(Boolean).join(' · ');
+  if (!b) return 'No boons (6+ lives at a boss gives some)';
+  return ['Boons:', `🔷 ${Math.round(b.shield! * 100)}% shield`, b.ult ? '⚡ ½ ult' : '', b.damage ? `⚔️ +${Math.round(b.damage * 100)}% dmg` : ''].filter(Boolean).join(' ');
 }
 
 export const isGauntlet = (run: Pick<RunState, 'mode'> | null | undefined) => run?.mode === 'gauntlet';

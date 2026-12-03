@@ -17,7 +17,7 @@ export const MORWEN = boss({
   baseHp: 230,
   baseAd: 10,
   attackSpeed: 0.7,
-  body: { radius: 42, speed: 230, attackRange: 300, chase: 0 },
+  body: { radius: 50, speed: 230, attackRange: 300, chase: 0 },
   icon: '💀',
   passive: 'Phylactery: a soul jar sits in the arena. While it is whole, Morwen comes back once at half HP. Bounce into it to smash it. Bone bolts deal magic damage.',
   ultimate: 'Raise Dead: with the enemy in reach, a frost blast and a skeleton that chases the enemy for 6s.',

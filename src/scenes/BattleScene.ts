@@ -169,7 +169,7 @@ export class BattleScene extends Phaser.Scene {
     badge.fillStyle(0x2a2440, 1).fillCircle(84, y + 46, 15).lineStyle(2, 0xc8a24a, 1).strokeCircle(84, y + 46, 15);
     text(this, 84, y + 46, '🎒', 17).setOrigin(0.5);
     this.add.zone(14, y - 16, 90, 80).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.showBackpack(side));
-    const nameT = text(this, 104, y - 14, `${name} · ${this.champs[side].name}`, 18, '#f3efe0', { fontStyle: 'bold' });
+    const nameT = text(this, 104, y - 14, this.champs[side].boss ? name : `${name} · ${this.champs[side].name}`, 18, '#f3efe0', { fontStyle: 'bold' });
     // Opponent only: mostly physical or magic damage (Roger, Dec 2). Tap for the split.
     if (side === 1 && session.battle?.enemyBoard) this.damageIcon(nameT.x + nameT.width + 16, nameT.y + nameT.height / 2);
     const hpText = text(this, W - 30, y - 14, '', 18, '#f3efe0', { fontStyle: 'bold' }).setOrigin(1, 0);
