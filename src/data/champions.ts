@@ -295,7 +295,7 @@ const VARRO: ChampionDef = {
   body: { radius: 30, speed: 280, attackRange: 130, chase: 0 },
   icon: '⚔️',
   passive: 'Arsenal: +3 AD for each different Weapon in your bag (up to 4). Every 2nd basic attack, and his skills, drop blades that stick in the ground past the enemy (up to 8; a new one pushes out the oldest).',
-  ultimate: 'Blade Recall: charges as you spend mana on skills and land basic attacks. Each time it fills with the enemy within 90 (close range), every blade flies back to Varro, hurting the enemy each time one passes through it, then he slashes the enemy.',
+  ultimate: 'Blade Recall: charges as you spend mana on skills and land basic attacks. Each time it fills with the enemy in basic attack range, every blade flies back to Varro, hurting the enemy each time one passes through it, then he slashes the enemy.',
   armorMult: 1,
   baseArmor: 15,
   baseMr: 15,
@@ -322,7 +322,7 @@ const VARRO: ChampionDef = {
   ],
   blades: { max: 8, perAutos: 2, past: [40, 90] },
   arsenal: { adPer: 3, max: 4 },
-  ult: { kind: 'recall', name: 'Blade Recall', icon: '🗡️', charge: 80, chargePerAuto: 6, range: 90, speed: 1100, perBlade: { base: 3, ad: 0.15 }, slash: { base: 10, ad: 0.8 } },
+  ult: { kind: 'recall', name: 'Blade Recall', icon: '🗡️', charge: 80, chargePerAuto: 6, range: 130, speed: 1100, perBlade: { base: 3, ad: 0.15 }, slash: { base: 10, ad: 0.8 } },
   starter: ['wooden_sword', 'warded_bracer'],
 };
 
