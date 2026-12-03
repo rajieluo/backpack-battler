@@ -286,7 +286,7 @@ export const FIZZWICK: ChampionDef = {
  * Balance (Dec 3, scripts/varro.ts vs bots, N=60): ~52% overall (r1 48, r5 56, r9 51, r13 46). She came in far too strong
  * (r1 80%), so base HP/AD, Arsenal and the swing were cut and HP moved into per-round growth.
  * Roger then felt her damage was still too high (Dec 3): Arsenal +1/weapon, swing 15% AD, recall 1/blade + 8 slash,
- * Blade Step 15% damage reduction instead of armor/MR. Now ~43% (r1 39, r5 45, r9 42, r13 42).
+ * Blade Step 15% damage reduction instead of armor/MR. HP 95 + 10/round (Roger). Now ~44% (r1 55, r5 44, r9 41, r13 41).
  */
 /** Varro, the Hundred Blades (Roger, Dec 3): melee weaponmaster (made a woman, Roger Dec 3). Swings the best weapon in her bag, dashes through the enemy (Blade Step won over Riposte in Roger's test), and leaves blades to recall. */
 const VARRO: ChampionDef = {
@@ -294,8 +294,8 @@ const VARRO: ChampionDef = {
   name: 'Varro',
   title: 'the Hundred Blades',
   role: 'Weaponmaster',
-  baseHp: 80,
-  hpPerRound: 13,
+  baseHp: 95,
+  hpPerRound: 10,
   baseAd: 5,
   attackSpeed: 0.75,
   body: { radius: 30, speed: 280, attackRange: 130, chase: 0 },

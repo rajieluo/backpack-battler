@@ -164,7 +164,7 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       spark(50, 74, 10, '#eafffb'),
   },
 
-  // Varro, the Hundred Blades (Weaponmaster): a battle-scarred swordswoman with a long dark braid over her shoulder, a steel circlet,
+  // Varro, the Hundred Blades (Weaponmaster): a battle-scarred swordswoman with a long dark-blue braid over her shoulder, a steel circlet,
   // a scar over one eye, two crossed swords behind her and small blades stuck in her bandolier.
   varro: {
     bg: ['#5b7fa6', '#18243a'],
@@ -173,7 +173,7 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       both(line('M30 196 L150 26', '#c9d2dc', 11) + line('M30 196 L150 26', 'rgba(255,255,255,0.55)', 3) +
         line('M54 150 L80 168', '#8b6b3d', 9) + line('M38 176 L24 196', '#3a2a1a', 9)) +
       // hair falling behind the head
-      path('M58 96 Q50 150 70 168 L130 168 Q150 150 142 96 Q140 52 100 48 Q60 52 58 96Z', '#4a2a22') +
+      path('M58 96 Q50 150 70 168 L130 168 Q150 150 142 96 Q140 52 100 48 Q60 52 58 96Z', '#14244a') +
       // shoulders: leather coat, steel pauldron on one side
       path('M-4 204 Q6 150 66 144 L134 144 Q194 150 204 204Z', '#6b3f2a') +
       path('M120 144 Q178 144 196 188 Q160 172 124 170Z', '#9aa8b8') + line('M134 154 Q166 156 184 178', HI, 4) +
@@ -195,13 +195,13 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       // scar over the left eye
       line('M76 82 L88 112', '#b5523b', 3) +
       // fringe and a steel circlet with a red gem
-      path('M64 92 Q60 52 100 48 Q140 52 136 92 Q126 72 108 70 Q96 82 74 80 Q68 86 64 92Z', '#5a3428') +
+      path('M64 92 Q60 52 100 48 Q140 52 136 92 Q126 72 108 70 Q96 82 74 80 Q68 86 64 92Z', '#1e3a6e') +
       path('M64 74 Q100 62 136 74 L136 81 Q100 69 64 81Z', '#b9c3cf', 'stroke-width="3"') +
       path('M100 60 L107 69 L100 78 L93 69Z', '#c0392b', 'stroke-width="3"') +
       // long braid over her right shoulder, tied with red
-      [0, 1, 2, 3, 4].map((k) => ell(56 - k * 3, 118 + k * 16, 11 - k, 10, '#5a3428')).join('') +
+      [0, 1, 2, 3, 4].map((k) => ell(56 - k * 3, 118 + k * 16, 11 - k, 10, '#1e3a6e')).join('') +
       rect(37, 196, 12, 7, '#c0392b', 'stroke-width="3"') +
-      path('M70 64 Q86 54 102 56', 'rgba(255,255,255,0.25)', NS),
+      path('M70 64 Q86 54 102 56', 'rgba(160,200,255,0.35)', NS),
   },
 
   // Fizzwick, the Sapper Gnome (Trapper): a tiny gnome with huge pointed ears, brass goggles pushed up on a leather cap,
