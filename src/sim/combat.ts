@@ -832,7 +832,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         if (bd) {
           // Same damage type as the skill that dropped the boulder (Stonewall is magic).
           const magic = !!rockSkill?.damage?.magic;
-          let raw = bd.base + bd.maxHp * F[k.side].maxHp;
+          // The AP ratio always comes from Stonewall, also when Worldspine Core raises the base and max HP parts.
+          let raw = bd.base + bd.maxHp * F[k.side].maxHp + (rockSkill?.rock?.bounceDamage?.ap ?? 0) * F[k.side].ap;
           if (magic) raw *= magicMult(F[k.side], f);
           const dmg = Math.round(raw);
           const { blocked } = takeDamage(f, dmg, t, magic, 'skill');
