@@ -140,7 +140,9 @@ const sameRot = (a: Rot, b: Rot) => a % 2 === b % 2;
 const BRACER = { defId: 'warded_bracer', x: 5, y: 1, rot: 0 as Rot };
 const SATCHEL = { defId: 'satchel', x: 6, y: 1, rot: 0 as Rot };
 const POUCH = { defId: 'pouch', x: 6, y: 3, rot: 1 as Rot };
-const SWORD_SPOT = { defId: 'wooden_sword', x: 6, y: 1, rot: 0 as Rot };
+/** Round 3: the Wooden Sword turned sideways fills the Pouch. */
+const SWORD_SPOT = { defId: 'wooden_sword', x: 6, y: 3, rot: 1 as Rot };
+const swordTurned = (r: RunState) => r.board.items.some((i) => i.defId === 'wooden_sword' && i.rot % 2 === 1);
 
 export const STEPS: TutorialStep[] = [
   // ---- round 1: buy, combine, build target, fight ----
@@ -234,13 +236,23 @@ export const STEPS: TutorialStep[] = [
     done: () => false,
     allows: (a) => a.kind === 'fight',
   },
-  // ---- round 3: move, finish the build, fight ----
+  // ---- round 3: turn a weapon, move it, finish the build, fight ----
+  {
+    id: 'turn-sword', round: 3,
+    text: 'Weapons turn too. Tap the Wooden Sword twice.',
+    tip: 'Or, while dragging it, tap with a second finger.',
+    tap: { at: 'item', defId: 'wooden_sword' },
+    done: (r) => swordTurned(r) || owned(r, TUTORIAL_TARGET),
+    allows: (a) => (a.kind === 'rotate' && a.defId === 'wooden_sword') ||
+      (a.kind === 'move' && a.defId === 'wooden_sword' && a.to === 'board' && a.x === SWORD_SPOT.x && a.y === SWORD_SPOT.y && sameRot(a.rot, SWORD_SPOT.rot)),
+  },
   {
     id: 'move', round: 3,
-    text: 'Make room: drag the Wooden Sword to the glow.',
+    text: 'Make room: drag it sideways into the Pouch.',
     from: { at: 'item', defId: 'wooden_sword' }, to: { at: 'spot', ...SWORD_SPOT },
-    done: (r) => itemAt(r, 'wooden_sword', SWORD_SPOT.x, SWORD_SPOT.y) || owned(r, TUTORIAL_TARGET),
-    allows: (a) => a.kind === 'move' && a.defId === 'wooden_sword' && a.to === 'board' && a.x === SWORD_SPOT.x && a.y === SWORD_SPOT.y && sameRot(a.rot, SWORD_SPOT.rot),
+    done: (r) => itemAt(r, 'wooden_sword', SWORD_SPOT.x, SWORD_SPOT.y) && swordTurned(r) || owned(r, TUTORIAL_TARGET),
+    allows: (a) => (a.kind === 'move' && a.defId === 'wooden_sword' && a.to === 'board' && a.x === SWORD_SPOT.x && a.y === SWORD_SPOT.y && sameRot(a.rot, SWORD_SPOT.rot)) ||
+      (a.kind === 'rotate' && a.defId === 'wooden_sword'),
   },
   {
     id: 'build', round: 3,
