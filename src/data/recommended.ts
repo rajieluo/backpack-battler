@@ -87,7 +87,7 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
       { stat: 'hp', why: 'He fights in melee range and needs to live long enough to recall a full set of blades.' },
       { stat: 'crit', why: 'Arsenal Swing rolls the swung weapon\'s own crit chance, so a crit blade makes the swing spike.' },
     ],
-    item: 'crimson_drinker',
-    why: 'His core item: the most AD of any weapon, so it becomes the weapon he swings, and its lifesteal heals on every swing.',
+    item: 'boundless_edge',
+    why: 'His core item: a weapon he can swing, and it lets his skills and Blade Recall crit, so the swing, Blade Step, every recalled blade and the slash can all spike. The attack speed drops blades faster.',
   },
 };
