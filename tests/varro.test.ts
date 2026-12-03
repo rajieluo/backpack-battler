@@ -20,13 +20,13 @@ describe('Varro, the Hundred Blades', () => {
     expect(strongestWeapon(board(['iron_plate', 'garnet_shard']))).toBeNull();
   });
 
-  it('Arsenal: +3 AD per different weapon, up to 4; swing reach grows with the weapon length', () => {
+  it('Arsenal: +2 AD per different weapon, up to 4; swing reach grows with the weapon length', () => {
     const base = computeStats('varro', 1, board([])).ad;
-    expect(computeStats('varro', 1, board(['wooden_sword'])).ad).toBe(base + 8 + 3);
-    expect(computeStats('varro', 1, board(['wooden_sword', 'wooden_sword'])).ad).toBe(base + 16 + 3);
+    expect(computeStats('varro', 1, board(['wooden_sword'])).ad).toBe(base + 8 + 2);
+    expect(computeStats('varro', 1, board(['wooden_sword', 'wooden_sword'])).ad).toBe(base + 16 + 2);
     const five = ['wooden_sword', 'quill_dagger', 'ga_sword', 'leech_blade', 'blasting_wand'];
     const st5 = computeStats('varro', 1, board(five));
-    expect(st5.ad - base - 8 - 20 - 13).toBe(12);
+    expect(st5.ad - base - 8 - 20 - 13).toBe(8);
     const fists = computeStats('varro', 1, board([])).swingReach!;
     const sword = computeStats('varro', 1, board(['wooden_sword'])).swingReach!; // 1x2
     const big = computeStats('varro', 1, board(['ga_sword'])).swingReach!; // 2x4
