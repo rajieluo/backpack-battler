@@ -256,12 +256,12 @@ export const FIZZWICK: ChampionDef = {
   skills: [
     {
       name: 'Blast Mine',
-      desc: 'Blast Mine (20 mana, 3s cooldown): drop a mine at your feet. When the enemy touches it, it blows for 6 + 20% AP magic damage.',
+      desc: 'Blast Mine (20 mana, 3s cooldown): drop a mine at your feet. When the enemy touches it, it blows for 6 + 15% AP magic damage.',
       cost: 20,
       cooldown: 3,
       range: 9999,
       fx: 'mine',
-      damage: { base: 6, ap: 0.2, magic: true },
+      damage: { base: 6, ap: 0.15, magic: true },
       trap: { radius: 55, arm: 0.5, max: 6, look: 'mine' },
     },
     {
@@ -278,7 +278,7 @@ export const FIZZWICK: ChampionDef = {
     },
   ],
   skillGap: 1,
-  ult: { kind: 'boom', name: 'Big Boom', icon: '💥', charge: 100, chargePerAuto: 6, blast: 220, mult: 1, reseed: 3, ring: 90, stun: 1.5 },
+  ult: { kind: 'boom', name: 'Big Boom', icon: '💥', charge: 120, chargePerAuto: 6, blast: 220, mult: 1, reseed: 3, ring: 90, stun: 1.5 },
   starter: ['blasting_wand', 'glimmer_mote'],
 };
 
