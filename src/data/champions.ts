@@ -282,7 +282,7 @@ export const FIZZWICK: ChampionDef = {
   starter: ['blasting_wand', 'glimmer_mote'],
 };
 
-/** Varro, the Hundred Blades (Roger, Dec 3): melee weaponmaster. Swings the best weapon in his bag, parries, and leaves blades to recall. */
+/** Varro, the Hundred Blades (Roger, Dec 3): melee weaponmaster. Swings the best weapon in his bag, dashes through the enemy (Blade Step won over Riposte in Roger's test), and leaves blades to recall. */
 const VARRO: ChampionDef = {
   id: 'varro',
   name: 'Varro',
@@ -311,13 +311,14 @@ const VARRO: ChampionDef = {
       weaponSwing: { base: 5, ad: 0.3, wpnAd: 1.2, wpnAp: 0.4, reach: 80, perCell: 15, blades: 2 },
     },
     {
-      name: 'Riposte',
-      desc: 'Riposte (20 mana, 7s cooldown): parry for 1s. The next basic attack or skill hit is blocked. Melee: counter with 60% of an Arsenal Swing hit and stun for 0.3s. Projectile: send it back for 50% of its damage. Drops 2 blades.',
+      name: 'Blade Step',
+      desc: 'Blade Step (20 mana, 7s cooldown): dash straight through the enemy to its far side, dealing 5 + 30% AD physical damage, and leave a blade where you started (Blade Recall pulls it back through the enemy).',
       cost: 20,
       cooldown: 7,
       range: 200,
-      fx: 'parry',
-      parry: { duration: 1, counter: 0.6, stun: 0.3, reflect: 0.5, blades: 2 },
+      fx: 'dash',
+      damage: { base: 5, ad: 0.3 },
+      dashThrough: { blades: 1 },
     },
   ],
   blades: { max: 8, perAutos: 2, past: [40, 90] },

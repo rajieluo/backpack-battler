@@ -157,7 +157,7 @@ export interface SkillDef {
   /** Casts only when the enemy is within this gap (edge to edge, arena units). */
   range: number;
   /** How the battle screen draws it. */
-  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist' | 'mine' | 'tar' | 'swing' | 'parry';
+  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist' | 'mine' | 'tar' | 'swing' | 'dash';
   /** maxHp is a share of the caster's current max HP (grows with Pebble's Growth). */
   damage?: { base: number; ad?: number; ap?: number; armor?: number; mr?: number; maxHp?: number; magic?: boolean };
   stun?: number;
@@ -195,12 +195,10 @@ export interface SkillDef {
    */
   weaponSwing?: { base: number; ad: number; wpnAd: number; wpnAp: number; reach: number; perCell: number; blades: number };
   /**
-   * Riposte (Varro): a parry stance for `duration` s. The next basic attack or skill hit is blocked (ultimates, burns, traps and
-   * Thorns go through). A blocked melee hit is answered with `counter` × an Arsenal Swing hit plus a `stun`; a blocked projectile
-   * is sent back at the shooter for `reflect` × its damage (damage only). Either way `blades` blades drop.
-   * Casts when the enemy is within `range` or one of its projectiles is in flight.
+   * Blade Step (Varro): dash straight through the enemy to its far side and leave `blades` blades where the dash started
+   * (so a recall pulls them back through the enemy). Its `damage` lands like any other skill's.
    */
-  parry?: { duration: number; counter: number; stun: number; reflect: number; blades: number };
+  dashThrough?: { blades: number };
   /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */
   mineAmp?: number;
   rock?: {

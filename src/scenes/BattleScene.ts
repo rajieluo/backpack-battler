@@ -74,8 +74,6 @@ export class BattleScene extends Phaser.Scene {
   private projG!: Phaser.GameObjects.Graphics;
   /** Stonewall boulders (Pebble), drawn from the snapshots under the balls. */
   private rockG!: Phaser.GameObjects.Graphics;
-  /** Riposte guard drawing per side; calling it ends it early (the parry was used). */
-  private parryFx: [(() => void) | undefined, (() => void) | undefined] = [undefined, undefined];
   private galaxyStarR?: number;
   /** Orbiting weapons (Brakka's sword, Pebble's boulder), drawn just under the balls. */
   private wpnG!: Phaser.GameObjects.Graphics;
@@ -104,7 +102,6 @@ export class BattleScene extends Phaser.Scene {
     this.paused = false;
     this.peek = undefined;
     this.ultCount = [0, 0];
-    this.parryFx = [undefined, undefined];
     this.tauntEnd = [-1, -1];
     this.chain = undefined;
     this.bounceSnap = 0;
@@ -468,35 +465,6 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  /** Riposte: the weapon held crosswise in front of Varro, facing the enemy, with a pale blue guard arc while the parry lasts. */
-  private parryStance(side: Side, weapon: string | null, duration: number) {
-    const g = this.add.graphics().setDepth(12);
-    let img: Phaser.GameObjects.Image | null = null;
-    if (weapon && this.textures.exists(artKey(weapon))) {
-      img = this.add.image(0, 0, artKey(weapon)).setOrigin(0.5).setDepth(12);
-      img.setScale((this.rad(side) * AS * 2.2) / Math.max(img.width, img.height));
-    }
-    const o = { t: 0 };
-    this.parryFx[side]?.();
-    const end = () => { g.destroy(); img?.destroy(); this.parryFx[side] = undefined; };
-    this.parryFx[side] = end;
-    this.tweens.add({
-      targets: o, t: 1, duration: duration * 1000,
-      onUpdate: () => {
-        const c = this.ballPos(side), f = this.ballPos((1 - side) as Side);
-        const a = Math.atan2(f.y - c.y, f.x - c.x);
-        const R = this.rad(side) * AS + 12;
-        const pulse = 0.55 + 0.25 * Math.sin(this.elapsed * 18);
-        g.clear();
-        g.lineStyle(7, 0x93c5fd, pulse).beginPath().arc(c.x, c.y, R, a - 1.1, a + 1.1, false).strokePath();
-        g.lineStyle(2, 0xffffff, pulse).beginPath().arc(c.x, c.y, R + 5, a - 0.9, a + 0.9, false).strokePath();
-        const vertical = img ? img.height > img.width : false;
-        if (img) img.setPosition(c.x + Math.cos(a) * R * 0.8, c.y + Math.sin(a) * R * 0.8).setRotation(a + (vertical ? 0 : Math.PI / 2));
-        else g.lineStyle(8, 0xcbd5e1, 1).lineBetween(c.x + Math.cos(a) * R - Math.sin(a) * R * 0.8, c.y + Math.sin(a) * R + Math.cos(a) * R * 0.8, c.x + Math.cos(a) * R + Math.sin(a) * R * 0.8, c.y + Math.sin(a) * R - Math.cos(a) * R * 0.8);
-      },
-      onComplete: end,
-    });
-  }
 
   /**
    * Fizzwick's traps. Mines: a small dark disc with a fuse cap; once armed a red light blinks and a faint ring shows how close
@@ -1064,11 +1032,6 @@ export class BattleScene extends Phaser.Scene {
         this.drawArrow(g, p.x, p.y, ang, q[3] as 0 | 1 | 2 | 3);
         return;
       }
-      if (this.champs[q[2] as Side].id === 'varro') {
-        // Riposte sends the shot back as a spinning steel blade.
-        this.drawBlade(g, p.x, p.y, this.elapsed * 20 + n, 36, SIDE_COLOR[q[2] as Side], 1);
-        return;
-      }
       const [r, color] = q[3] === 0 ? [7, 0xc4b5fd] : q[3] === 1 ? [13, 0xe879f9] : [11, 0xfde047];
       // Starfall (Lyra's bolt ultimate) flies as spinning gold stars, like the Galaxy's (Roger).
       if (q[3] === 2 && this.champs[q[2] as Side].ult.kind === 'barrage') {
@@ -1229,17 +1192,21 @@ export class BattleScene extends Phaser.Scene {
         this.weaponSwing(e.side, e.weapon, e.reach, !!e.counter);
         break;
       }
-      case 'parry': {
-        this.parryStance(e.side, e.weapon, e.duration);
-        break;
-      }
-      case 'parried': {
-        sfx.play('parry');
-        this.parryFx[e.side]?.();
-        const p = this.ballPos(e.side);
-        this.burst(p.x, p.y, 0xe2e8f0, 10);
-        this.wave(e.side, this.rad(e.side) * AS + 34, 0xbfdbfe, false);
-        floatText(this, p.x, p.y - 64, e.ranged ? 'Reflected!' : 'Parry!', '#bfdbfe', 28);
+      case 'dash': {
+        // Blade Step: a steel streak from where Varro was to where he lands.
+        sfx.play('swing');
+        const a = this.screen([e.x0, e.y0]), b = this.screen([e.x1, e.y1]);
+        const g = this.add.graphics().setDepth(11);
+        const o = { a: 1 };
+        this.tweens.add({
+          targets: o, a: 0, duration: 380, ease: 'Cubic.easeIn',
+          onUpdate: () => {
+            g.clear();
+            g.lineStyle(26, 0xe2e8f0, 0.25 * o.a).lineBetween(a.x, a.y, b.x, b.y);
+            g.lineStyle(6, 0xffffff, 0.85 * o.a).lineBetween(a.x, a.y, b.x, b.y);
+          },
+          onComplete: () => g.destroy(),
+        });
         break;
       }
       case 'block': {

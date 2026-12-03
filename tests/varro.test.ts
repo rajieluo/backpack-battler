@@ -51,31 +51,39 @@ describe('Varro, the Hundred Blades', () => {
     for (const s of r.snapshots) expect((s.blades ?? []).filter((b) => b[2] === 0 && b[3] === 0).length).toBeLessThanOrEqual(8);
   });
 
-  it('Riposte blocks a melee hit and counters with a stun', () => {
+  it('Blade Step dashes through the enemy, hits like a normal skill and leaves a blade where Varro started', () => {
     let seen = 0;
-    for (let seed = 1; seed <= 30 && !seen; seed++) {
-      const r = simulate(fighter('varro', ['wooden_sword']), fighter('brakka', ['wooden_sword']), seed);
-      const p = r.events.find((e) => e.kind === 'parried' && e.side === 0);
-      if (!p || p.kind !== 'parried' || p.ranged) continue;
+    for (let seed = 1; seed <= 20 && !seen; seed++) {
+      const r = simulate(fighter('varro', ['wooden_sword']), fighter('brakka', ['iron_plate']), seed);
+      const d = r.events.find((e) => e.kind === 'dash' && e.side === 0);
+      if (!d || d.kind !== 'dash') continue;
       seen++;
-      expect(r.events.some((e) => e.kind === 'hit' && e.side === 0 && e.skill === 'Riposte' && e.t === p.t)).toBe(true);
-      expect(r.events.some((e) => e.kind === 'stun' && e.side === 0 && e.t === p.t)).toBe(true);
-      // the blocked hit dealt nothing to Varro at that moment
-      expect(r.events.some((e) => e.kind === 'hit' && e.side === 1 && e.t === p.t && !e.skill)).toBe(false);
+      const hit = r.events.find((e) => e.kind === 'hit' && e.side === 0 && e.skill === 'Blade Step' && e.t === d.t);
+      expect(hit).toBeTruthy();
+      const snap = r.snapshots.find((s) => s.t >= d.t - 1e-9)!;
+      expect((snap.blades ?? []).some((b) => b[2] === 0 && Math.hypot(b[0] - d.x0, b[1] - d.y0) < 2)).toBe(true);
+      // landed on the far side: the enemy sits between the start and the end of the dash
+      const foe = snap.pos[1];
+      const ax = d.x1 - d.x0, ay = d.y1 - d.y0, u = ((foe[0] - d.x0) * ax + (foe[1] - d.y0) * ay) / (ax * ax + ay * ay);
+      expect(u).toBeGreaterThan(0);
+      expect(u).toBeLessThan(1);
     }
     expect(seen).toBe(1);
   });
 
-  it('Riposte sends a blocked projectile back for half its damage', () => {
-    let seen = 0;
-    for (let seed = 1; seed <= 40 && !seen; seed++) {
-      const r = simulate(fighter('varro', ['wooden_sword']), fighter('wren', ['quill_dagger']), seed);
-      const p = r.events.find((e) => e.kind === 'parried' && e.side === 0 && e.ranged);
-      if (!p) continue;
-      seen++;
-      expect(r.events.some((e) => e.kind === 'hit' && e.side === 0 && e.skill === 'Riposte' && e.t > p.t && e.t < p.t + 1)).toBe(true);
-    }
-    expect(seen).toBe(1);
+  it('Blade Step damage does not depend on the weapon', () => {
+    const dmg = (items: string[]) => {
+      for (let seed = 1; seed <= 20; seed++) {
+        const r = simulate(fighter('varro', items, 1), fighter('brakka', [], 1), seed);
+        const e = r.events.find((x) => x.kind === 'hit' && x.side === 0 && x.skill === 'Blade Step');
+        if (e && e.kind === 'hit') return e.amount;
+      }
+      return -1;
+    };
+    // Big Staff (60 AP, no AD) and Sparkcaster Wand (15 AP, no AD) are both weapons with no AD: same Blade Step damage,
+    // though Arsenal Swing would hit very differently with them.
+    expect(dmg(['big_staff'])).toBe(dmg(['blasting_wand']));
+    expect(dmg(['big_staff'])).toBeGreaterThan(0);
   });
 
   it('Blade Recall pulls blades back through the enemy, then slashes', () => {

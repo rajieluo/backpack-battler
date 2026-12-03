@@ -79,10 +79,8 @@ export type BattleEvent =
   | { t: number; kind: 'mineGone'; side: Side; id: number; x: number; y: number; look: 'mine' | 'tar'; how: 'boom' | 'big' | 'pop' }
   /** Arsenal Swing (Varro): `side` swung `weapon` (item id, null = fists) reaching `reach` past its body's edge. */
   | { t: number; kind: 'swing'; side: Side; weapon: string | null; reach: number; counter?: boolean }
-  /** Riposte (Varro): `side` raised its guard for `duration` s. */
-  | { t: number; kind: 'parry'; side: Side; duration: number; weapon: string | null }
-  /** Riposte: `side` blocked a hit (a projectile it sends back when `ranged`). */
-  | { t: number; kind: 'parried'; side: Side; ranged: boolean }
+  /** Blade Step (Varro): `side` dashed from (x0, y0) to (x1, y1). */
+  | { t: number; kind: 'dash'; side: Side; x0: number; y0: number; x1: number; y1: number }
   | { t: number; kind: 'fatigue'; amount: number };
 
 export interface Snapshot {
@@ -304,8 +302,6 @@ interface FighterRt extends FighterStats {
   mineAmp: number;
   /** Blast Powder Barrel (Fizzwick legendary): the ultimate's mines bounce around and blast the enemy away. */
   bouncingMines: { speed: number; knock: { speed: number; duration: number } } | null;
-  /** Riposte: parrying until this time (-1 = not, or the parry was used). */
-  parryUntil: number;
   /** Blade Recall: blades are flying back; the slash lands when the last one arrives. */
   recalling: boolean;
   /** Hundredfold Scabbard (Varro legendary): more blades allowed, and Arsenal Swing drops extra. */
@@ -488,7 +484,6 @@ function buildFighter(f: FighterInput): FighterRt {
     mineAmp: 0,
     bouncingMines: items.map((i) => i.def.bouncingMines).find((b) => !!b) ?? null,
     ...weaponOf(champ, f.board),
-    parryUntil: -1,
     recalling: false,
     bladeSheath: items.map((i) => i.def.bladeSheath).filter((b) => !!b).sort((a, b) => b!.max - a!.max)[0] ?? null,
   };
@@ -661,6 +656,15 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   let blades: Blade[] = [];
   let bladeIds = 0;
   /** Drop `n` blades a little past the enemy (seen from the caster), so the recall line crosses it. */
+  /** Blade Step: a blade stuck exactly at (x, y). */
+  const dropBladeAt = (side: Side, x: number, y: number) => {
+    const f = F[side];
+    const bd = f.champ.blades;
+    if (!bd) return;
+    blades.push({ id: bladeIds++, side, flying: false, hit: false, since: 0, x: Math.min(ARENA.w - 14, Math.max(14, x)), y: Math.min(ARENA.h - 14, Math.max(14, y)) });
+    const grounded = blades.filter((b) => b.side === side && !b.flying);
+    if (grounded.length > (f.bladeSheath?.max ?? bd.max)) blades = blades.filter((b) => b !== grounded[0]);
+  };
   const dropBlades = (side: Side, n: number) => {
     const f = F[side], foe = F[1 - side];
     const bd = f.champ.blades;
@@ -728,16 +732,16 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   };
 
   /**
-   * One Arsenal Swing hit from `side` at `mult` strength (Riposte's counter uses 0.6): physical from AD and the weapon's AD,
+   * One Arsenal Swing hit from `side`: physical from AD and the weapon's AD,
    * plus a magic hit from a staff's AP. Rolls the weapon's crit chance and heals by its lifesteal.
    */
-  const swingHit = (side: Side, t: number, mult: number, name: string) => {
+  const swingHit = (side: Side, t: number, name: string) => {
     const f = F[side], foeSide = (1 - side) as Side, foe = F[foeSide];
     const sw = f.champ.skills.find((k) => k.weaponSwing)?.weaponSwing;
     if (!sw || foe.hp <= 0) return;
     const w = f.weapon;
     const crit = !!w && w.crit > 0 && rng.next() < Math.min(1, w.crit);
-    const phys = Math.round((sw.base + sw.ad * f.ad + sw.wpnAd * (w?.ad ?? 0)) * mult * (crit ? f.critMult : 1));
+    const phys = Math.round((sw.base + sw.ad * f.ad + sw.wpnAd * (w?.ad ?? 0)) * (crit ? f.critMult : 1));
     const { blocked, dealt } = takeDamage(foe, phys, t, false, 'skill');
     events.push({ t, kind: 'hit', side, uid: -1, amount: phys, blocked, crit, magic: false, skill: name });
     if (w && w.lifesteal > 0 && dealt > 0) {
@@ -745,49 +749,13 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (healed > 0) events.push({ t, kind: 'heal', side, uid: -1, amount: round1(healed) });
     }
     if (w && w.ap > 0) {
-      const mag = Math.round(sw.wpnAp * w.ap * mult * magicMult(f, foe));
+      const mag = Math.round(sw.wpnAp * w.ap * magicMult(f, foe));
       if (mag > 0) {
         const r = takeDamage(foe, mag, t, true, 'skill');
         events.push({ t, kind: 'hit', side, uid: -1, amount: mag, blocked: r.blocked, crit: false, magic: true, skill: name });
       }
     }
     reflectThorns(side, t);
-  };
-
-  /**
-   * Riposte: if `defSide` is parrying, the hit (`raw` damage before mitigation) is blocked. A melee hit is countered with a
-   * weaker Arsenal Swing and a short stun; a projectile is sent back for a share of its damage. Returns true if it was blocked.
-   */
-  const tryParry = (defSide: Side, t: number, ranged: boolean, raw: number, magic: boolean): boolean => {
-    const f = F[defSide];
-    if (f.parryUntil < 0 || t > f.parryUntil + 1e-9 || f.hp <= 0) return false;
-    const pr = f.champ.skills.find((k) => k.parry)?.parry;
-    if (!pr) return false;
-    f.parryUntil = -1;
-    const atkSide = (1 - defSide) as Side;
-    events.push({ t, kind: 'parried', side: defSide, ranged });
-    if (ranged) {
-      const back = Math.round(raw * pr.reflect);
-      launch(defSide, 800, 1, (t2) => {
-        const atk = F[atkSide];
-        if (atk.hp <= 0) return;
-        const { blocked } = takeDamage(atk, back, t2, magic, 'skill');
-        events.push({ t: t2, kind: 'hit', side: defSide, uid: -1, amount: back, blocked, crit: false, magic, skill: 'Riposte' });
-        reflectThorns(defSide, t2);
-        dropBlades(defSide, pr.blades);
-      });
-    } else {
-      events.push({ t, kind: 'swing', side: defSide, weapon: f.weapon?.id ?? null, reach: f.swingReach ?? 0, counter: true });
-      swingHit(defSide, t, pr.counter, 'Riposte');
-      if (pr.stun > 0 && F[atkSide].hp > 0) {
-        stunFoe(F[atkSide], pr.stun, t);
-        events.push({ t, kind: 'stun', side: defSide, uid: -1, duration: pr.stun });
-      }
-      dropBlades(defSide, pr.blades);
-      checkSaves(atkSide, t);
-      checkSaves(defSide, t);
-    }
-    return true;
   };
 
   /** Starcaller's Galaxy: stars spinning around a fixed point; each hits the enemy once on touch. */
@@ -1133,8 +1101,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Bullseye (Wren): every Nth basic attack is a sure crit.
     const crit = (f.champ.critEvery ? f.autosFired % f.champ.critEvery === 0 : false) || (f.autoCrit && rng.next() < f.crit);
     const dmg = Math.round(((auto?.adRatio ?? 1) * f.ad + (auto?.apRatio ?? 0) * f.ap) * (crit ? f.critMult : 1));
-    if (auto?.projectile) launch(side, auto.projectile.speed, 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic, true));
-    else landAuto(side, t, dmg, crit, !!auto?.magic, false);
+    if (auto?.projectile) launch(side, auto.projectile.speed, 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic));
+    else landAuto(side, t, dmg, crit, !!auto?.magic);
     // Tempest Bow: a second arrow for a share of the damage (no further on-hit effects).
     if (f.splitShot > 0) {
       const extra = Math.round(dmg * f.splitShot);
@@ -1146,12 +1114,10 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   };
 
   /** A basic attack lands: on-hit effects, lifesteal, Thorns and ult charge. */
-  const landAuto = (side: Side, t: number, dmg: number, crit: boolean, magic: boolean, ranged: boolean) => {
+  const landAuto = (side: Side, t: number, dmg: number, crit: boolean, magic: boolean) => {
     const f = F[side];
     const foeSide = (1 - side) as Side;
     const foe = F[foeSide];
-    // Riposte (Varro): a parried basic attack does nothing (no on-hit, lifesteal or ult charge).
-    if (tryParry(foeSide, t, ranged, dmg, magic)) return;
     // On-hit bonus physical damage from items (Leviathan Slayer, Fallen King's Edge).
     f.autosLanded++;
     // Fallen King's Edge: current-HP damage at most once every HP_ON_HIT_CD s, so fast attackers don't stack it.
@@ -1227,11 +1193,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.attackCd = 0;
     }
     // Quickdraw's tumble: dash away from the enemy to keep the distance.
-    // Riposte: raise the guard.
-    if (sk.parry) {
-      f.parryUntil = t + sk.parry.duration;
-      events.push({ t, kind: 'parry', side, duration: sk.parry.duration, weapon: f.weapon?.id ?? null });
-      return;
+    // Blade Step (Varro): dash through to the enemy's far side and leave a blade where you started; the damage lands like any skill.
+    if (sk.dashThrough && t > foe.stasisUntil) {
+      const x0 = f.x, y0 = f.y;
+      blinkBehind(side, t);
+      events.push({ t, kind: 'dash', side, x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(f.x), y1: Math.round(f.y) });
+      for (let n = 0; n < sk.dashThrough.blades; n++) dropBladeAt(side, x0 + n * 10, y0);
     }
     // Arsenal Swing: one full circle with the best weapon in the bag.
     if (sk.weaponSwing) {
@@ -1242,9 +1209,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         events.push({ t, kind: 'block', side: foeSide });
         return;
       }
-      const w = f.weapon, sw = sk.weaponSwing;
-      if (tryParry(foeSide, t, false, sw.base + sw.ad * f.ad + sw.wpnAd * (w?.ad ?? 0) + sw.wpnAp * (w?.ap ?? 0), false)) return;
-      swingHit(side, t, 1, sk.name);
+      const sw = sk.weaponSwing;
+      swingHit(side, t, sk.name);
       dropBlades(side, sw.blades + (f.bladeSheath?.swing ?? 0));
       return;
     }
@@ -1267,8 +1233,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         events.push({ t, kind: 'block', side: foeSide });
         return;
       }
-      // Riposte (Varro): a damaging skill hit is parried (traps and the ultimate go through).
-      if (src === 'skill' && !sk.trap && sk.damage && t > guardUntil && tryParry(foeSide, t, !!sk.projectile, dmg * mult, !!sk.damage.magic)) return;
       if (f.echo) {
         const e = f.echo;
         const echoDmg = Math.round((e.base + e.ap * f.ap) * magicMult(f, foe));
@@ -1480,10 +1444,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         const sk = f.champ.skills[slot];
         // Nightfall Kris: the next cast of the reset skill is free.
         const cost = f.freeSkill === slot ? 0 : sk.cost;
-        // Arsenal Swing reaches as far as the weapon is long; Riposte also goes up when an enemy projectile is on its way.
+        // Arsenal Swing reaches as far as the weapon is long.
         const reach = sk.weaponSwing ? f.swingReach ?? sk.range : sk.range;
-        const incoming = !!sk.parry && projs.some((q) => q.side === foeSide && q.kind !== 2);
-        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && (g <= reach || incoming || (slot === 0 && f.snareQ))) {
+        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && (g <= reach || (slot === 0 && f.snareQ))) {
           if (f.freeSkill === slot) f.freeSkill = null;
           f.mana -= cost;
           if (ultCharging(f, t)) f.ultCharge += cost;

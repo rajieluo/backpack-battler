@@ -3,7 +3,7 @@ import { ITEM_BY_ID, type ChampionDef } from '../data';
 import { hasteMult, type FighterStats } from '../sim/combat';
 import { C, H, W, hex, text } from './theme';
 
-export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨', fist: '👊', mine: '💣', tar: '🛢️', swing: '⚔️', parry: '🤺' };
+export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨', fist: '👊', mine: '💣', tar: '🛢️', swing: '⚔️', dash: '💨' };
 /** Ultimate icon for a champion. */
 export const ultIcon = (champ: ChampionDef) => champ.ult.icon;
 /** Short trigger label for the ultimate tile, e.g. "R · 50% HP" or "R · 8s". */
@@ -27,7 +27,7 @@ const critNote = (st: FighterStats) =>
 /** Short "what does it scale with" label for a skill button, e.g. "AD · Armor". Slot 2 is the ultimate. */
 export function scalingTag(champ: ChampionDef, slot: number): string {
   if (slot === 2) return champ.ult.kind === 'taunt' ? 'Armor'  : champ.ult.kind === 'grow' ? 'Max HP' : champ.ult.kind === 'volley' || champ.ult.kind === 'recall' ? 'AD' : 'AP';
-  if (champ.skills[slot].weaponSwing || champ.skills[slot].parry) return 'AD · Weapon';
+  if (champ.skills[slot].weaponSwing) return 'AD · Weapon';
   const d = champ.skills[slot].damage;
   if (!d) return '';
   return (Object.keys(STAT_LABEL) as ScaleKey[]).filter((k) => d[k]).map((k) => STAT_LABEL[k].name).join(' · ');
@@ -72,19 +72,18 @@ export function showSkillInfo(
     body = clean(sk.desc) + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate Q, W, Q, W. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
     const d = sk.damage;
     const sw = champ.skills.find((k) => k.weaponSwing)?.weaponSwing;
-    if (sw && (sk.weaponSwing || sk.parry)) {
-      // Arsenal Swing / Riposte's counter: damage comes from AD and the swung weapon.
-      const mult = sk.parry ? sk.parry.counter : 1;
+    if (sw && sk.weaponSwing) {
+      // Arsenal Swing: damage comes from AD and the swung weapon.
       const w = st.weapon ?? null;
       const name = w ? ITEM_BY_ID[w.id]?.name ?? w.id : 'fists (no Weapon in the bag)';
-      const vAd = sw.ad * st.ad * mult;
-      scales.push({ key: 'ad', label: `${Math.round(sw.ad * mult * 100)}% of AD (${Math.round(st.ad)})`, value: vAd });
-      const vW = sw.wpnAd * (w?.ad ?? 0) * mult;
-      if (w?.ad) scales.push({ key: 'ad', label: `${Math.round(sw.wpnAd * mult * 100)}% of ${name}'s AD (${w.ad})`, value: vW });
-      const vAp = sw.wpnAp * (w?.ap ?? 0) * mult;
-      if (w?.ap) scales.push({ key: 'ap', label: `${Math.round(sw.wpnAp * mult * 100)}% of ${name}'s AP (${w.ap}) as magic`, value: vAp });
+      const vAd = sw.ad * st.ad;
+      scales.push({ key: 'ad', label: `${Math.round(sw.ad * 100)}% of AD (${Math.round(st.ad)})`, value: vAd });
+      const vW = sw.wpnAd * (w?.ad ?? 0);
+      if (w?.ad) scales.push({ key: 'ad', label: `${Math.round(sw.wpnAd * 100)}% of ${name}'s AD (${w.ad})`, value: vW });
+      const vAp = sw.wpnAp * (w?.ap ?? 0);
+      if (w?.ap) scales.push({ key: 'ap', label: `${Math.round(sw.wpnAp * 100)}% of ${name}'s AP (${w.ap}) as magic`, value: vAp });
       const extras = [w?.crit ? `${Math.round(w.crit * 100)}% crit chance` : '', w?.lifesteal ? `${Math.round(w.lifesteal * 100)}% lifesteal` : ''].filter(Boolean).join(' and ');
-      total = `Weapon: ${name}${w ? ` (reach ${st.swingReach})` : ''}. ${Math.round(sw.base * mult)} base + scaling = ${Math.round(sw.base * mult + vAd + vW)} physical${vAp ? ` + ${Math.round(vAp)} magic` : ''} damage, before the target's armor${extras ? `. Uses the weapon's ${extras}` : ''}${sk.parry ? `. A blocked projectile goes back for ${Math.round(sk.parry.reflect * 100)}% of its damage instead` : ''}`;
+      total = `Weapon: ${name}${w ? ` (reach ${st.swingReach})` : ''}. ${Math.round(sw.base)} base + scaling = ${Math.round(sw.base + vAd + vW)} physical${vAp ? ` + ${Math.round(vAp)} magic` : ''} damage, before the target's armor${extras ? `. Uses the weapon's ${extras}` : ''}`;
     } else if (d) {
       let sum = d.base;
       for (const k of Object.keys(STAT_LABEL) as ScaleKey[]) {
