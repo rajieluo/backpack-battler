@@ -245,14 +245,14 @@ export const FIZZWICK: ChampionDef = {
   attackSpeed: 0.7,
   body: { radius: 24, speed: 270, attackRange: 230, chase: 0 },
   icon: '💣',
-  passive: 'Volatile: skills drop hidden traps where Fizzwick stands. They arm after 0.5s and last the whole fight (up to 6 mines and 2 tar pots; a new one pops the oldest), cast at least 1s apart. Basic attacks are blowdarts that deal 60% AD + 10% AP magic damage.',
+  passive: 'Volatile: skills drop hidden traps where Fizzwick stands. They arm after 0.5s and last the whole fight (up to 6 mines and 2 tar pots; a new one pops the oldest), cast at least 1s apart. Basic attacks are blowdarts that deal 60% AD + 5% AP magic damage.',
   ultimate: 'Big Boom: charges as you spend mana on skills and land basic attacks. Each time it fills, every mine blast range swells to 220 and they all go off at once for normal mine damage, stunning the enemy for 1.5s if any hit. Then 3 armed mines land around the enemy.',
   armorMult: 1,
   apMult: 1,
   baseArmor: 14,
   baseMr: 18,
   mana: { start: 30, regen: 7, max: 100 },
-  auto: { projectile: { speed: 700 }, adRatio: 0.6, apRatio: 0.1, magic: true },
+  auto: { projectile: { speed: 700 }, adRatio: 0.6, apRatio: 0.05, magic: true },
   skills: [
     {
       name: 'Blast Mine',
