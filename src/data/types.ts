@@ -328,7 +328,68 @@ export interface UltRecallDef {
   slash: { base: number; ad: number };
 }
 
-export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef | UltBoomDef | UltRecallDef;
+/**
+ * Nova-style (Gauntlet bosses): held, fully charged, until the enemy is within `range` (edge to edge), then one big hit:
+ * base + ad × AD + ap × AP + maxHp × the caster's max HP, plus an optional stun, move slow, self heal (share of max HP)
+ * and a summoned minion that chases the enemy for a while, hurting it on touch. `look` is how the battle screen draws it.
+ */
+export interface UltNovaDef {
+  kind: 'nova';
+  name: string;
+  icon: string;
+  /** Charge needed to fill the ultimate: 1 per mana spent on skills, plus chargePerAuto per basic attack that lands. */
+  charge: number;
+  chargePerAuto: number;
+  range: number;
+  damage: { base: number; ad?: number; ap?: number; maxHp?: number; magic?: boolean };
+  stun?: number;
+  moveSlow?: { pct: number; duration: number };
+  heal?: number;
+  /** A minion ball (Morwen's skeleton): `radius`, `speed`, lasts `duration` s, hits the enemy for dmg (magic) at most every `every` s while touching. */
+  summon?: { radius: number; speed: number; duration: number; every: number; dmg: { base: number; ap: number } };
+  look: 'beam' | 'crown' | 'raise' | 'inferno';
+}
+
+export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef | UltBoomDef | UltRecallDef | UltNovaDef;
+
+/**
+ * Gauntlet boss mechanics (Roger, Dec 3): bosses are their own characters, not champion boards.
+ */
+export interface BossKit {
+  /** Shown on the scouting card: one line per mechanic. */
+  traits: string[];
+  /** Clockwork Colossus: starts with `count` armor plates worth `armor` armor and `mr` magic resist in all; one falls off for each 1/count of max HP lost. */
+  plates?: { count: number; armor: number; mr: number };
+  /** Morwen: a phylactery sits in the arena (radius `radius`). While it is whole she revives once at `hpPct` of max HP; the enemy ball touching it smashes it. */
+  phylactery?: { radius: number; hpPct: number };
+  /** Hollow King: gains `share` of the stats the enemy's own items give (HP, AD, AP, attack speed, armor, MR, crit, lifesteal, haste...). */
+  mirror?: { share: number };
+  /** Once, when HP first drops to `at` of max: the boss changes (enrages, takes flight...). */
+  phase?: BossPhase;
+}
+
+export interface BossPhase {
+  at: number;
+  /** Banner on the battle screen, e.g. "ENRAGED". */
+  name: string;
+  /** Bonus attack speed, AD, armor and MR, lifesteal; `orbitSpeed` multiplies an orbiting weapon's spin; `speed` multiplies move speed. */
+  as?: number;
+  ad?: number;
+  armor?: number;
+  lifesteal?: number;
+  orbitSpeed?: number;
+  speed?: number;
+  /** Heal this share of max HP. */
+  heal?: number;
+  /** Takes flight: can't be hit or targeted for this many seconds. */
+  fly?: number;
+  /**
+   * Rains fireballs for the rest of the fight: every `every` s one is aimed where the enemy stands, lands `delay` s later
+   * (its target circle shows meanwhile), hits for impact damage within `radius`, and leaves a burning zone for `duration` s
+   * that deals `dps` magic damage per second while the enemy stands in it.
+   */
+  fireRain?: { every: number; delay: number; radius: number; duration: number; impact: { base: number; ap: number }; dps: { base: number; ap: number } };
+}
 
 /**
  * Growth (Pebble): each skill cast and each ultimate adds stacks for the rest of the fight.
@@ -357,7 +418,7 @@ export interface OrbitDef {
   /** How far the weapon reaches past the body's edge. */
   length: number;
   /** How it is drawn: a long sword (default, Brakka) or a boulder on a chain (Pebble; grows with Growth). */
-  look?: 'sword' | 'boulder';
+  look?: 'sword' | 'boulder' | 'gears' | 'tail';
 }
 
 export interface ChampionDef {
@@ -413,6 +474,8 @@ export interface ChampionDef {
   critCharge?: number;
   /** Bots favour attack damage, attack speed and crit items (marksmen). */
   autoBuild?: boolean;
+  /** Gauntlet bosses only (never playable): extra mechanics. */
+  boss?: BossKit;
   /** Starting bag id (default 'backpack', 4x3). */
   startBag?: string;
   /** Items you start a run with. */

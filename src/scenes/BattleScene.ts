@@ -25,6 +25,8 @@ const AX = 40;
 const AY = 262;
 const AS = 640 / ARENA.w; // arena units -> pixels
 const SIDE_COLOR = [0x3b82f6, 0xef4444] as const; // you, enemy
+/** Gauntlet bosses' area skills are drawn as a wave in their own colour (frost, steam, fire, grave magic). */
+const BOSS_TINT: Record<string, number> = { morwen: 0x7ff0ff, colossus: 0xe5e7eb, vyraxis: 0xff7a1a, hollowking: 0x8b5cf6 };
 
 interface Bars {
   g: Phaser.GameObjects.Graphics;
@@ -235,6 +237,8 @@ export class BattleScene extends Phaser.Scene {
     parts.body.clear();
     parts.body.fillStyle(0x15121f, 1).fillCircle(0, 0, r);
     parts.body.lineStyle(5, SIDE_COLOR[side], 1).strokeCircle(0, 0, r);
+    // Gauntlet bosses: a gold rim, so they read as bosses at a glance.
+    if (this.champs[side].boss) parts.body.lineStyle(3, 0xfde68a, 1).strokeCircle(0, 0, r + 4);
     parts.icon.setSize(r * 2 - 4);
   }
 
@@ -251,7 +255,7 @@ export class BattleScene extends Phaser.Scene {
     };
     // Basic attack tile, first in the row.
     const ax = tileX(ATTACK);
-    text(this, ax + 40, y + 30, champ.auto?.orbit ? (champ.auto.orbit.look === 'boulder' ? '🪨' : '🗡️') : champ.auto?.projectile ? '🎯' : champ.auto?.look === 'dagger' ? '🔪' : '⚔️', 30).setOrigin(0.5);
+    text(this, ax + 40, y + 30, champ.auto?.orbit ? ({ boulder: '🪨', gears: '⚙️', tail: '🐉', sword: '🗡️' } as const)[champ.auto.orbit.look ?? 'sword'] : champ.auto?.projectile ? '🎯' : champ.auto?.look === 'dagger' ? '🔪' : '⚔️', 30).setOrigin(0.5);
     text(this, ax + 40, y + 74, 'Attack', 13, '#a59fc0').setOrigin(0.5);
     this.add.zone(ax - 8, y - 6, 96, 96).setOrigin(0).setData('keepRange', true).setInteractive({ useHandCursor: true }).on('pointerup', tap(ATTACK));
     const cdText = [0, 1, 2].map((i) => {
@@ -342,6 +346,7 @@ export class BattleScene extends Phaser.Scene {
     this.drawRocks();
     this.drawTraps();
     this.drawMines();
+    this.drawBossStuff();
     this.drawBlades();
   }
 
@@ -989,6 +994,10 @@ export class BattleScene extends Phaser.Scene {
         this.drawBoulderFlail(g, side, c, r, tip, ang);
         continue;
       }
+      if (orbit.look === 'gears' || orbit.look === 'tail') {
+        this.drawBossOrbit(g, side, c, r, tip, ang, orbit.look);
+        continue;
+      }
       const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
       const ux = Math.cos(ang), uy = Math.sin(ang), px = -uy, py = ux;
       const at = (d: number, w = 0) => V(c.x + ux * d + px * w, c.y + uy * d + py * w);
@@ -1045,6 +1054,109 @@ export class BattleScene extends Phaser.Scene {
     g.fillStyle(0x8a7a66, 1).fillCircle(bx - R * 0.2, by - R * 0.22, R * 0.55);
     g.fillStyle(0xb3a58f, 0.8).fillCircle(bx - R * 0.35, by - R * 0.38, R * 0.2);
     g.lineStyle(3, 0x3b3128, 1).strokePoints(pts, true, true);
+  }
+
+  /**
+   * Boss orbits: the Clockwork Colossus's two grinding gears on opposite sides, or Vyraxis's spiked tail sweeping out
+   * from her body.
+   */
+  private drawBossOrbit(g: Phaser.GameObjects.Graphics, side: Side, c: { x: number; y: number }, r: number, tip: number, ang: number, look: 'gears' | 'tail') {
+    if (look === 'gears') {
+      const R = (tip - r) / 2 + 4;
+      const d = tip - R;
+      for (const off of [0, Math.PI]) {
+        const a = ang + off;
+        const gx = c.x + Math.cos(a) * d, gy = c.y + Math.sin(a) * d;
+        // fading trail
+        for (let i = 1; i <= 4; i++) {
+          const b = a - i * 0.12;
+          g.fillStyle(SIDE_COLOR[side], 0.14 * (1 - i / 5)).fillCircle(c.x + Math.cos(b) * d, c.y + Math.sin(b) * d, R);
+        }
+        const teeth: Phaser.Math.Vector2[] = [];
+        for (let k = 0; k < 20; k++) {
+          const ta = (k / 20) * Math.PI * 2 + ang * 3;
+          const rr = k % 2 ? R : R * 0.78;
+          teeth.push(new Phaser.Math.Vector2(gx + Math.cos(ta) * rr, gy + Math.sin(ta) * rr));
+        }
+        g.fillStyle(0xb08a3a, 1).fillPoints(teeth, true);
+        g.lineStyle(3, 0x4a3418, 1).strokePoints(teeth, true, true);
+        g.fillStyle(0x5a4020, 1).fillCircle(gx, gy, R * 0.32);
+        g.lineStyle(3, SIDE_COLOR[side], 0.8).strokeCircle(gx, gy, R * 0.55);
+      }
+      return;
+    }
+    // Tail: a tapering line of crimson segments out to a spiked tip.
+    const n = 9;
+    for (let i = 1; i <= 5; i++) {
+      const a0 = ang - i * 0.1, a1 = ang - (i - 1) * 0.1;
+      g.fillStyle(0xff7a1a, 0.12 * (1 - i / 6));
+      g.slice(c.x, c.y, tip, a0, a1, false).fillPath();
+    }
+    for (let k = 0; k < n; k++) {
+      const u = k / (n - 1);
+      const d = r * 0.7 + (tip - 14 - r * 0.7) * u;
+      // a slight curve: later segments lag behind the swing
+      const a = ang - u * 0.35;
+      const w = 11 * (1 - u * 0.6);
+      g.fillStyle(k % 2 ? 0xc0281f : 0x9a1f1a, 1).fillCircle(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, w);
+    }
+    const ta = ang - 0.35;
+    const tx = c.x + Math.cos(ta) * (tip - 14), ty = c.y + Math.sin(ta) * (tip - 14);
+    const ux = Math.cos(ta), uy = Math.sin(ta), px = -uy, py = ux;
+    g.fillStyle(0xf2b631, 1).fillTriangle(tx + px * 12, ty + py * 12, tx - px * 12, ty - py * 12, tx + ux * 22, ty + uy * 22);
+    g.lineStyle(2, 0x3a1a10, 1).strokeTriangle(tx + px * 12, ty + py * 12, tx - px * 12, ty - py * 12, tx + ux * 22, ty + uy * 22);
+  }
+
+  /** Boss pieces from the snapshots: Morwen's phylactery and skeleton, Vyraxis's fireball targets and burning ground. */
+  private drawBossStuff() {
+    const snaps = session.battle!.result.snapshots;
+    const i = Math.min(snaps.length - 1, Math.floor(this.elapsed / TICK + 1e-6));
+    const s = snaps[i];
+    if (!s.phyl && !s.zones && !s.minions) return;
+    const g = this.rockG;
+    const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 6);
+    for (const [x, y, r, side, landed] of s.zones ?? []) {
+      const p = this.screen([x, y]);
+      const R = r * AS;
+      if (!landed) {
+        // Target circle: a red ring that pulses until the fireball lands.
+        g.fillStyle(0xef4444, 0.12 + 0.1 * pulse).fillCircle(p.x, p.y, R);
+        g.lineStyle(4, 0xef4444, 0.9).strokeCircle(p.x, p.y, R);
+        g.lineStyle(2, 0xfca5a5, 0.7).strokeCircle(p.x, p.y, R * (0.3 + 0.7 * ((this.elapsed * 2) % 1)));
+      } else {
+        // Burning ground: layered flames that flicker.
+        g.fillStyle(0x7c2d12, 0.55).fillCircle(p.x, p.y, R);
+        for (let k = 0; k < 7; k++) {
+          const a = (k / 7) * Math.PI * 2 + this.elapsed * 1.5;
+          const fr = R * (0.25 + 0.15 * Math.sin(this.elapsed * 9 + k * 2));
+          g.fillStyle(k % 2 ? 0xff7a1a : 0xffd84d, 0.55).fillCircle(p.x + Math.cos(a) * R * 0.5, p.y + Math.sin(a) * R * 0.5, fr);
+        }
+        g.lineStyle(3, SIDE_COLOR[side as Side], 0.35).strokeCircle(p.x, p.y, R);
+      }
+    }
+    for (const [x, y, r, side] of s.phyl ?? []) {
+      // Phylactery: a glowing soul jar on a little plinth.
+      const p = this.screen([x, y]);
+      const R = r * AS;
+      g.fillStyle(0x7ff0ff, 0.12 + 0.12 * pulse).fillCircle(p.x, p.y, R * 1.6);
+      g.fillStyle(0x3c3560, 1).fillRect(p.x - R * 0.8, p.y + R * 0.55, R * 1.6, R * 0.4);
+      g.fillStyle(0x7ff0ff, 0.85).fillEllipse(p.x, p.y, R * 1.2, R * 1.5);
+      g.fillStyle(0xe0fdff, 0.9).fillEllipse(p.x - R * 0.15, p.y - R * 0.2, R * 0.35, R * 0.5);
+      g.lineStyle(3, 0x1a1428, 1).strokeEllipse(p.x, p.y, R * 1.2, R * 1.5);
+      g.fillStyle(0xd8cfb2, 1).fillRect(p.x - R * 0.35, p.y - R * 0.95, R * 0.7, R * 0.25);
+      g.lineStyle(2, SIDE_COLOR[side as Side], 0.7).strokeCircle(p.x, p.y, R * 1.6);
+    }
+    for (const [x, y, r] of s.minions ?? []) {
+      // Skeleton: a small skull ball.
+      const p = this.screen([x, y]);
+      const R = r * AS;
+      g.fillStyle(0x000000, 0.3).fillEllipse(p.x + 3, p.y + R * 0.8, R * 2, R * 0.6);
+      g.fillStyle(0xe9e4d4, 1).fillCircle(p.x, p.y, R);
+      g.lineStyle(3, 0x241a14, 1).strokeCircle(p.x, p.y, R);
+      g.fillStyle(0x1a1428, 1).fillCircle(p.x - R * 0.38, p.y - R * 0.1, R * 0.26).fillCircle(p.x + R * 0.38, p.y - R * 0.1, R * 0.26);
+      g.fillStyle(0x7ff0ff, 1).fillCircle(p.x - R * 0.38, p.y - R * 0.1, R * 0.1).fillCircle(p.x + R * 0.38, p.y - R * 0.1, R * 0.1);
+      g.lineStyle(2, 0x241a14, 1).lineBetween(p.x - R * 0.4, p.y + R * 0.5, p.x + R * 0.4, p.y + R * 0.5);
+    }
   }
 
   /** Taunt: a glowing chain from the taunter to the enemy it is dragging in. */
@@ -1198,7 +1310,9 @@ export class BattleScene extends Phaser.Scene {
         const sk = this.champs[e.side].skills[e.slot];
         sfx.cast(this.champs[e.side].id, e.slot);
         const reach = (this.rad(e.side) + sk.range) * AS;
-        if (sk.fx === 'bash') this.shieldBash(e.side, reach); // Shield Bash: a shield thrusts into the enemy
+        const bossTint = BOSS_TINT[this.champs[e.side].id];
+        if (bossTint && (sk.fx === 'ring' || sk.fx === 'push')) this.wave(e.side, reach, bossTint, true); // boss area skills: a wave in the boss's colour
+        else if (sk.fx === 'bash') this.shieldBash(e.side, reach); // Shield Bash: a shield thrusts into the enemy
         else if (sk.fx === 'ring') this.seismicSlam(e.side, reach); // Seismic Slam: the ground quakes out to the range
         else if (sk.fx === 'push') this.wave(e.side, reach, 0x67e8f9, true);
         else if (sk.fx === 'blink') this.wave(e.side, this.rad(e.side) * AS + 50, 0x6d28d9, true); // Shadowstep: a dark burst where Kesh lands
@@ -1402,6 +1516,9 @@ export class BattleScene extends Phaser.Scene {
           // Big Boom: each mine's own explosion ('mineGone' big) is the show; a warm flash ties them together.
           this.cameras.main.flash(200, 120, 60, 10);
           floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} ×${e.amount}`, '#fb923c', 30);
+        } else if (ult.kind === 'nova') {
+          this.bossUlt(e.side, ult.look, ult.range);
+          floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon}`, '#fde68a', 30);
         } else {
           this.wave(e.side, 200, 0xfde047, false);
           this.cameras.main.flash(180, 60, 40, 120);
@@ -1430,6 +1547,40 @@ export class BattleScene extends Phaser.Scene {
         floatText(this, p.x, p.y - 80, `INVULNERABLE ${e.duration}s`, '#fde68a', 26);
         break;
       }
+      case 'phase': {
+        // A boss hits half HP and changes: a banner, a shake, and for Vyraxis a lift into the air.
+        const p = this.ballPos(e.side);
+        sfx.ult(this.champs[e.side].id);
+        this.cameras.main.shake(260, 0.01);
+        this.wave(e.side, 160, 0xfde68a, false);
+        floatText(this, W / 2, AY + 80, `${this.champs[e.side].name.toUpperCase()} · ${e.name}!`, '#fde68a', 30);
+        if (e.fly) {
+          const ball = this.balls[e.side];
+          this.tweens.add({ targets: ball, scale: 1.35, alpha: 0.45, duration: 300, yoyo: true, hold: Math.max(0, e.fly * 1000 / this.speed - 600), onComplete: () => ball.setScale(1).setAlpha(1) });
+          floatText(this, p.x, p.y + 60, 'In the air', '#fca5a5', 18);
+        }
+        break;
+      }
+      case 'plate': {
+        const p = this.ballPos(e.side);
+        this.burst(p.x, p.y, 0xc9a24a, 10);
+        sfx.play('block');
+        floatText(this, p.x, p.y + 60, `Plate off! ${e.left} left`, '#fde68a', 20);
+        break;
+      }
+      case 'phylGone': {
+        const p = this.screen([e.x, e.y]);
+        this.burst(p.x, p.y, 0x7ff0ff, 14);
+        this.cameras.main.flash(140, 60, 160, 180);
+        sfx.play('block');
+        floatText(this, p.x, p.y - 40, 'Phylactery smashed!', '#7ff0ff', 22);
+        break;
+      }
+      case 'fireball': {
+        const p = this.screen([e.x, e.y]);
+        this.explosion(p.x, p.y, e.r * AS * 1.1, false);
+        break;
+      }
       case 'fatigue': {
         sfx.play('fatigue');
         this.frame.clear();
@@ -1438,6 +1589,36 @@ export class BattleScene extends Phaser.Scene {
         floatText(this, W / 2, AY + 30, `Fatigue -${e.amount}`, '#c084fc', 24);
         break;
       }
+    }
+  }
+
+  /** Boss ultimates: a steam beam at the enemy, a dragonfire blast, a crown of ash or a grave-cold burst. */
+  private bossUlt(side: Side, look: 'beam' | 'crown' | 'raise' | 'inferno', range: number) {
+    const a = this.ballPos(side), b = this.ballPos((1 - side) as Side);
+    if (look === 'beam') {
+      const g = this.add.graphics().setDepth(16);
+      const o = { w: 34, a: 1 };
+      this.tweens.add({
+        targets: o, w: 6, a: 0, duration: 520, ease: 'Cubic.easeIn',
+        onUpdate: () => {
+          g.clear();
+          g.lineStyle(o.w * 2, 0xff7a1a, o.a * 0.35).lineBetween(a.x, a.y, b.x, b.y);
+          g.lineStyle(o.w, 0xffd84d, o.a).lineBetween(a.x, a.y, b.x, b.y);
+          g.lineStyle(o.w * 0.35, 0xffffff, o.a).lineBetween(a.x, a.y, b.x, b.y);
+        },
+        onComplete: () => g.destroy(),
+      });
+      this.cameras.main.shake(200, 0.007);
+    } else if (look === 'inferno') {
+      this.wave(side, (this.rad(side) + range) * AS, 0xff7a1a, true);
+      this.explosion(b.x, b.y, 90, true);
+    } else if (look === 'crown') {
+      this.wave(side, (this.rad(side) + range) * AS, 0x8b5cf6, true);
+      this.burst(b.x, b.y, 0xc084fc, 12);
+      this.cameras.main.flash(160, 60, 20, 90);
+    } else {
+      this.wave(side, 180, 0x7ff0ff, true);
+      this.cameras.main.flash(140, 40, 120, 140);
     }
   }
 
@@ -1654,7 +1835,7 @@ export class BattleScene extends Phaser.Scene {
       }
       return sk.range;
     }
-    return champ.ult.kind === 'grow' || champ.ult.kind === 'taunt' || champ.ult.kind === 'recall' ? champ.ult.range : null;
+    return champ.ult.kind === 'grow' || champ.ult.kind === 'taunt' || champ.ult.kind === 'recall' || champ.ult.kind === 'nova' ? champ.ult.range : null;
   }
 
   /** Draw the selected ability's range around its champion, following the ball. */

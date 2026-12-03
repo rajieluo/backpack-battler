@@ -11,7 +11,7 @@ import { drawItem, inlineItems, itemIcon, outlineCells } from '../ui/itemView';
 import { SKILL_ICON, scalingTag, showSkillInfo } from '../ui/skillInfo';
 import { isRecommendedItem, showBuildInfo } from '../ui/buildInfo';
 import { drawShapeFit, recipesUsing, resultCard, showRecipesFor } from '../ui/recipeView';
-import { C, H, RARITY_COLOR, RARITY_FILL, W, button, floatText, hex, text } from '../ui/theme';
+import { C, H, RARITY_COLOR, RARITY_FILL, W, button, fitText, floatText, hex, text } from '../ui/theme';
 import { sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { champIcon } from '../ui/championView';
@@ -19,8 +19,8 @@ import { DAMAGE_TEXT, damageBadge, damageShort } from '../ui/damageBadge';
 import { SECONDARY_TAP } from '../ui/singleTouch';
 import { tutorialEnemy } from '../game/tutorial';
 import { setTarget, targetPlan, type TargetPlan } from '../game/target';
-import { BOSS_ROUNDS, GAUNTLET_ROUNDS, bossFor, bossName, dayKey, isGauntlet, nextBoss } from '../game/gauntlet';
-import { showBossInfo, showRewardPicker } from '../ui/gauntletView';
+import { BOSS_ROUNDS, GAUNTLET_ROUNDS, boonText, bossFor, bossName, dayKey, isGauntlet, nextBoss } from '../game/gauntlet';
+import { showBossInfo, showRewardPicker, showSpoilsPicker } from '../ui/gauntletView';
 import { tutorialAllows, type Action } from '../game/tutorial';
 import { TutorialCoach, type CoachLayout } from '../ui/tutorialCoach';
 
@@ -90,12 +90,21 @@ export class ShopScene extends Phaser.Scene {
     // A second finger tapping while you drag rotates the dragged item (Roger, Dec 1); see ui/singleTouch.ts.
     this.input.on(SECONDARY_TAP, () => this.rotateDrag?.());
     this.render();
-    // Gauntlet: a boss reward waiting to be picked opens straight away.
-    if (this.run.reward) this.openReward();
+    // Gauntlet: a boss reward waiting to be picked opens straight away, then the fight's spoils.
+    if (this.run.reward) this.openReward(true);
+    else if (this.run.spoils) this.openSpoils();
   }
 
-  private openReward() {
-    showRewardPicker(this, this.run, () => this.commit());
+  /** `chain`: once the boss reward is dealt with, offer the spoils too. */
+  private openReward(chain = false) {
+    showRewardPicker(this, this.run, () => {
+      this.commit();
+      if (chain && this.run.spoils && !this.run.reward) this.openSpoils();
+    });
+  }
+
+  private openSpoils() {
+    showSpoilsPicker(this, this.run, () => this.commit());
   }
 
   /** Gauntlet scouting popup for a boss (the next one by default), marking bosses already fought. */
@@ -242,6 +251,7 @@ export class ShopScene extends Phaser.Scene {
     }, { size: 21 }).setEnabled(run.gold >= REROLL_COST);
     L(rr);
     if (run.reward) L(button(this, 190 + (W - 16 - 190) / 2, SHOP_BOTTOM, W - 16 - 190, 54, '🎁 Pick your boss reward', () => this.openReward(), { size: 22, fill: 0x92400e }));
+    else if (run.spoils) L(button(this, 190 + (W - 16 - 190) / 2, SHOP_BOTTOM, W - 16 - 190, 54, `🎁 Spoils: 1 of 3 ${run.spoils.tier} items or 🪙 ${run.spoils.gold}`, () => this.openSpoils(), { size: 20, fill: 0x92400e }));
     else if (plan) this.renderTarget(plan, 190, SHOP_BOTTOM - 27, W - 16 - 190, 54);
     else L(text(this, 190, SHOP_BOTTOM, 'Drag a card into your bag or storage to buy it. 🔒 keeps it. Tap an item to rotate. Drop a part on its partner to combine. 📖 → 🎯 to pick an item to build.', 16, '#a59fc0', { wordWrap: { width: 510 } }).setOrigin(0, 0.5));
 
@@ -312,10 +322,13 @@ export class ShopScene extends Phaser.Scene {
     // ---- fight ----
     // Fight sits beside this round's opponent pool (Roger, Dec 1: see which champions you might face).
     // Gauntlet (Roger, Dec 2): the next boss instead, so you can scout it from round 1.
-    if (isGauntlet(run)) this.renderBoss(24, H - 14 - FIGHT_H, POOL_W, FIGHT_H);
-    else this.renderPool(24, H - 14 - FIGHT_H, POOL_W, FIGHT_H);
-    const fx = 24 + POOL_W + 12;
+    // Gauntlet rounds between bosses (Roger, Dec 3): the opponent pool too, with a small next-boss tile beside Fight.
     const bossNow = !!bossFor(run);
+    const bossTile = isGauntlet(run) && !bossNow && !!nextBoss(run);
+    if (isGauntlet(run) && bossNow) this.renderBoss(24, H - 14 - FIGHT_H, POOL_W, FIGHT_H);
+    else this.renderPool(24, H - 14 - FIGHT_H, POOL_W, FIGHT_H);
+    const fx = 24 + POOL_W + 12 + (bossTile ? 88 : 0);
+    if (bossTile) this.renderBossTile(24 + POOL_W + 12, H - 14 - FIGHT_H, 76, FIGHT_H);
     L(button(this, (fx + W - 24) / 2, H - 14 - FIGHT_H / 2, W - 24 - fx, FIGHT_H, bossNow ? '👑  Fight the boss!' : '⚔️  Fight!', () => this.startFight(), { fill: bossNow ? 0x7c2d12 : 0x9a3412, size: bossNow ? 28 : 34 }));
     this.coach?.render(run);
   }
@@ -334,8 +347,25 @@ export class ShopScene extends Phaser.Scene {
     box.add(champIcon(this, 38, h / 2, boss.championId, 52).root);
     const left = boss.round - run.round;
     box.add(text(this, 74, 10, now ? '👑 BOSS FIGHT' : `👑 Boss in ${left} ${left === 1 ? 'round' : 'rounds'} (R${boss.round})`, 15, now ? '#fdba74' : '#fde68a', { fontStyle: 'bold' }));
-    box.add(text(this, 74, 32, bossName(boss), 19, '#f3efe0', { fontStyle: 'bold' }));
-    box.add(text(this, w - 10, h - 8, 'Scout ›', 13, '#a59fc0').setOrigin(1, 1));
+    box.add(fitText(text(this, 74, 30, bossName(boss), 17, '#f3efe0', { fontStyle: 'bold' }), w - 84));
+    // Boons for the lives you bring (Roger, Dec 3).
+    box.add(fitText(text(this, 74, 52, boonText(run.lives), 12, '#93c5fd'), w - 84));
+    box.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
+    box.on('pointerup', () => { if (!this.dragging) { sfx.play('click'); this.scout(boss); } });
+    this.layer.add(box);
+  }
+
+  /** Gauntlet, between bosses: the next boss's portrait and round; tap to scout it. */
+  private renderBossTile(x: number, y: number, w: number, h: number) {
+    const boss = nextBoss(this.run);
+    if (!boss) return;
+    const box = this.add.container(x, y);
+    const g = this.add.graphics();
+    g.fillStyle(0x2a2414, 1).fillRoundedRect(0, 0, w, h, 14);
+    g.lineStyle(2, C.gold, 0.8).strokeRoundedRect(0, 0, w, h, 14);
+    box.add(g);
+    box.add(champIcon(this, w / 2, h / 2 - 7, boss.championId, 44).root);
+    box.add(text(this, w / 2, h - 4, `👑 R${boss.round}`, 13, '#fde68a', { fontStyle: 'bold' }).setOrigin(0.5, 1));
     box.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
     box.on('pointerup', () => { if (!this.dragging) { sfx.play('click'); this.scout(boss); } });
     this.layer.add(box);

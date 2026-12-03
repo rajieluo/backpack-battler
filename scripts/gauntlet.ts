@@ -11,7 +11,7 @@ const only = process.env.ONLY?.split(',');
 const champs = CHAMPION_LIST.map((c) => c.id);
 const pct = (x: number) => `${Math.round(x * 100)}%`.padStart(5);
 console.log(`Player win rate vs each boss (${P} boards per champion). Target: r5 ~45%, r10 ~40%, r15 ~35% overall.`);
-console.log('boss'.padEnd(22) + champs.map((c) => c.padStart(7)).join('') + '    all   fight s');
+console.log('boss'.padEnd(38) + champs.map((c) => c.padStart(7)).join('') + '    all   fight s');
 for (const b of BOSSES) {
   if (only && !only.includes(b.id)) continue;
   const board = bossBoard(b);
@@ -27,5 +27,5 @@ for (const b of BOSSES) {
     all += w;
     return w / P;
   });
-  console.log(bossName(b).padEnd(22) + row.map((x) => pct(x).padStart(7)).join('') + pct(all / (P * champs.length)).padStart(7) + (dur / (P * champs.length)).toFixed(1).padStart(9));
+  console.log(bossName(b).padEnd(38) + row.map((x) => pct(x).padStart(7)).join('') + pct(all / (P * champs.length)).padStart(7) + (dur / (P * champs.length)).toFixed(1).padStart(9));
 }

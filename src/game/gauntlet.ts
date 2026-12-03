@@ -1,12 +1,13 @@
 /**
  * Gauntlet (Roger, Dec 2): a 15-round run with a boss at rounds 5, 10 and 15.
- * - Bosses are hand-built signature boards (data/bosses.ts). Three are picked each UTC day, the same for everyone.
+ * - Round 5: a champion Gatekeeper board; rounds 10 and 15: unique bosses with their own kits (data/bosses.ts,
+ *   data/bossChampions.ts). One per round is picked each UTC day, the same for everyone.
  * - Stakes: losing to a boss costs 2 lives; beating one gives a pick of 1 of 3 Epics or a free bag expansion.
  * - Scouting: the shop shows the next boss's board from round 1.
  * Rounds in between are fights against other Gauntlet players' recorded boards (their own ghost pool,
  * Roger, Dec 2), with bots filling empty slots. Gauntlet and normal runs never meet.
  */
-import { CHAMPION_LIST, ITEMS, ITEM_BY_ID, RARITY_MIN_ROUND } from '../data';
+import { CHAMPIONS, CHAMPION_LIST, ITEMS, ITEM_BY_ID, RARITY_MIN_ROUND } from '../data';
 import { BOSSES, type BossDef } from '../data/bosses';
 import { BOSS_LAYOUTS } from '../data/bossLayouts';
 import { Rng, hashSeed } from '../sim/rng';
@@ -27,22 +28,38 @@ export const BAG_REWARD_ID = 'bags';
 /** Player stand-in budget for balancing (scripts/gauntlet.ts): full income, plus roughly one Epic per boss already beaten. */
 export const PROXY_MULT: Record<number, number> = { 5: 1, 10: 1.12, 15: 1.15 };
 
+/**
+ * Boons for reaching a boss with lives to spare (Roger, Dec 3), by lives left going into the fight:
+ * 6+ a shield of 10% max HP, 8+ also half the ultimate charged, 10 (none lost) also +15% damage.
+ */
+export function bossBoons(lives: number): { shield?: number; ult?: number; damage?: number } | undefined {
+  if (lives < 6) return undefined;
+  return { shield: 0.1, ...(lives >= 8 ? { ult: 0.5 } : {}), ...(lives >= 10 ? { damage: 0.15 } : {}) };
+}
+/** The boons in words, for the shop's boss card and the scouting popup. */
+export function boonText(lives: number): string {
+  const b = bossBoons(lives);
+  if (!b) return 'No boons: reach a boss with 6+ lives for a shield';
+  return [`🔷 ${Math.round(b.shield! * 100)}% HP shield`, b.ult ? '⚡ half ult charge' : '', b.damage ? `⚔️ +${Math.round(b.damage * 100)}% damage` : ''].filter(Boolean).join(' · ');
+}
+
 export const isGauntlet = (run: Pick<RunState, 'mode'> | null | undefined) => run?.mode === 'gauntlet';
 export const isBossRound = (round: number) => (BOSS_ROUNDS as readonly number[]).includes(round);
 
 /** Today's key in UTC, so everyone in the world gets the same bosses on the same day. */
 export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
 
-/** The three bosses of a day: three different champions, for rounds 5, 10 and 15. */
+/** The three bosses of a day: a champion Gatekeeper at round 5, then one of the two unique bosses at rounds 10 and 15. */
 export function dailyBosses(day: string): BossDef[] {
   const rng = new Rng(hashSeed('gauntlet', day));
-  const ids = CHAMPION_LIST.map((c) => c.id);
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(rng.next() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-  }
-  return BOSS_ROUNDS.map((round, k) => BOSSES.find((b) => b.championId === ids[k] && b.round === round)!).filter(Boolean);
+  return BOSS_ROUNDS.map((round) => {
+    const pool = BOSSES.filter((b) => b.round === round);
+    return pool[Math.floor(rng.next() * pool.length)];
+  });
 }
+
+/** Is this a unique boss (its own character) rather than a champion board? */
+export const isUniqueBoss = (b: BossDef) => !CHAMPION_LIST.some((c) => c.id === b.championId);
 
 export const bossFor = (run: RunState, round = run.round): BossDef | null =>
   isGauntlet(run) && isBossRound(round) ? dailyBosses(run.day ?? dayKey()).find((b) => b.round === round) ?? null : null;
@@ -53,7 +70,14 @@ export function nextBoss(run: RunState): BossDef | null {
   return r ? bossFor(run, r) : null;
 }
 
-export const bossName = (b: BossDef) => `${b.title} ${CHAMPION_LIST.find((c) => c.id === b.championId)?.name.split(' ')[0] ?? b.championId}`;
+export const bossName = (b: BossDef) => {
+  const c = CHAMPIONS[b.championId];
+  if (isUniqueBoss(b)) return c ? `${c.name}, ${c.title}` : b.championId;
+  return `${b.title} ${c?.name.split(' ')[0] ?? b.championId}`;
+};
+
+/** Short label for tabs and the menu: "Gatekeeper" for champion boards, the boss's name for unique ones. */
+export const bossShortName = (b: BossDef) => (isUniqueBoss(b) ? (CHAMPIONS[b.championId]?.name ?? b.championId).replace(/^(The|Clockwork) /, '') : b.title);
 
 const boardCache = new Map<string, Board>();
 /** A boss's board (cached; callers get a copy): its stored layout, or packed now if the layout is stale. */

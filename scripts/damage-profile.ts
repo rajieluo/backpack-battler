@@ -1,12 +1,12 @@
 // Prints the damage split damageProfile() finds for bot boards of every champion (both personas) by round.
-import { CHAMPIONS } from '../src/data';
+import { CHAMPIONS, CHAMPION_LIST } from '../src/data';
 import { botBoard } from '../src/game/bot';
 import { damageProfile } from '../src/sim/damageProfile';
 
 const N = Number(process.env.N ?? 6);
 const t0 = performance.now();
 let runs = 0;
-for (const id of Object.keys(CHAMPIONS)) {
+for (const id of CHAMPION_LIST.map((c) => c.id)) {
   const row: string[] = [];
   for (const round of [1, 3, 5, 7, 9, 11]) {
     const tally = { physical: 0, magic: 0, mixed: 0 };

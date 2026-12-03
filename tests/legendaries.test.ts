@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../src/sim/combat';
-import { ITEMS, ITEM_BY_ID, CHAMPIONS, RECIPES, priceOf, migrateId } from '../src/data';
+import { ITEMS, ITEM_BY_ID, CHAMPIONS, CHAMPION_LIST, RECIPES, priceOf, migrateId } from '../src/data';
 import { cellCount, type Board, type Placed } from '../src/game/grid';
 import { itemPoolFor } from '../src/game/bot';
 
@@ -23,7 +23,7 @@ const LEGENDARY: Record<string, string> = {
 
 describe('Legendary items: one per champion', () => {
   it('every champion has exactly one Legendary, locked to it, shop only, 15 gold, a plain 2x3 (Roger)', () => {
-    for (const id of Object.keys(CHAMPIONS)) {
+    for (const id of CHAMPION_LIST.map((c) => c.id)) {
       const own = ITEMS.filter((i) => i.rarity === 'Legendary' && i.champion === id);
       expect(own.map((i) => i.id), id).toEqual([LEGENDARY[id]]);
       const d = own[0];
@@ -32,7 +32,7 @@ describe('Legendary items: one per champion', () => {
       expect([d.w, d.h, cellCount(d.id)]).toEqual([2, 3, 6]);
       expect(d.desc).toMatch(/Unique:/);
       // other champions never see it
-      for (const other of Object.keys(CHAMPIONS)) if (other !== id) expect(itemPoolFor(other).some((i) => i.id === d.id)).toBe(false);
+      for (const other of CHAMPION_LIST.map((c) => c.id)) if (other !== id) expect(itemPoolFor(other).some((i) => i.id === d.id)).toBe(false);
     }
   });
 
@@ -199,7 +199,7 @@ describe('Legendary items: one per champion', () => {
 describe('Legendary test runs (?legendary)', () => {
   it('start with the champion\'s Legendary in storage, marked as a test run', async () => {
     const { newRun } = await import('../src/game/run');
-    for (const id of Object.keys(CHAMPIONS)) {
+    for (const id of CHAMPION_LIST.map((c) => c.id)) {
       const run = newRun(7, id, { legendary: true });
       expect(run.test).toBe(true);
       expect(run.bench.map((b) => b.defId)).toEqual([LEGENDARY[id], 'satchel']);

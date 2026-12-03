@@ -1,10 +1,10 @@
-import { BAG_BY_ID, ITEMS, RECIPES, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
+import { BAG_BY_ID, ITEMS, PRICE, RECIPES, REMOVED_IDS, RARITY_MIN_ROUND, isConsumable, migrateId, getDef, priceOf, sellValue, ITEM_BY_ID, type ItemDef, type Rarity } from '../data';
 import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './bot';
 import { POOL_SIZE, ghosts, newRunId, type GhostRun } from './ghosts';
-import { BAG_REWARD, BAG_REWARD_ID, BOSS_LOSS_LIVES, GAUNTLET_LIVES, GAUNTLET_ROUNDS, bossBoard, bossFor, bossName, dayKey, isGauntlet, rewardOptions } from './gauntlet';
+import { BAG_REWARD, BAG_REWARD_ID, BOSS_LOSS_LIVES, GAUNTLET_LIVES, GAUNTLET_ROUNDS, bossBoard, bossBoons, bossFor, bossName, dayKey, isGauntlet, rewardOptions } from './gauntlet';
 import { damageProfile, type DamageProfile } from '../sim/damageProfile';
 import { TUTORIAL_CHAMPION, TUTORIAL_GOLD, TUTORIAL_SEED, TUTORIAL_TARGET, tutorialBoard, tutorialEnemy, tutorialShop, type TutorialState } from './tutorial';
 import { matchLog } from './matchLog';
@@ -57,6 +57,8 @@ export interface RunState {
   bosses?: number;
   /** Gauntlet: a boss reward waiting to be picked (1 of 3 Epics or the bag option). */
   reward?: { round: number; options: string[] };
+  /** Gauntlet spoils after every fight (Roger, Dec 3): 1 of 3 items of one tier, or `gold`. Unclaimed spoils turn into the gold at the next fight. */
+  spoils?: { round: number; tier: Rarity; options: string[]; gold: number };
   /** Tutorial run (game/tutorial.ts): scripted shop and fights, never saved, recorded as a ghost or kept in history. */
   tutorial?: TutorialState;
 }
@@ -431,7 +433,8 @@ export function fight(run: RunState, useGhosts = true): BattleSetup {
     const playerBoard: Board = structuredClone(run.board);
     const enemyBoard = bossBoard(boss);
     const result = simulate(
-      { name: 'You', championId: run.championId, round: run.round, board: playerBoard },
+      // Boons for arriving with lives to spare (Roger, Dec 3).
+      { name: 'You', championId: run.championId, round: run.round, board: playerBoard, boons: bossBoons(run.lives) },
       { name: bossName(boss), championId: boss.championId, round: run.round, board: enemyBoard },
       hashSeed(run.seed, 'battle', run.round),
     );
@@ -482,6 +485,8 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   const before = { wins: run.wins, lives: run.lives };
   if (won) run.wins++;
   else run.lives = Math.max(0, run.lives - (setup.boss ? BOSS_LOSS_LIVES : 1));
+  // Spoils left unpicked from last round: take the gold.
+  if (run.spoils) claimSpoils(run, 'gold');
   // Gauntlet: beating a boss earns a reward pick, offered in the next shop.
   if (won && setup.boss) {
     run.bosses = (run.bosses ?? 0) + 1;
@@ -509,7 +514,10 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   run.round++;
   run.rerolls = 0;
   const coins = run.board.items.reduce((s, i) => s + (ITEM_BY_ID[i.defId].goldPerRound ?? 0), 0);
-  run.gold += incomeFor(run.round) + coins + (won ? 1 : 0);
+  // Gauntlet (Roger, Dec 3): part of the income comes as spoils, a pick of 3 items of one tier or a little less gold.
+  const spoils = isGauntlet(run) && !run.test ? spoilsFor(run) : undefined;
+  run.gold += incomeFor(run.round) - (spoils ? PRICE[spoils.tier] : 0) + coins + (won ? 1 : 0);
+  if (spoils) run.spoils = spoils;
   // Tutorial: exactly the gold each scripted round needs.
   if (run.tutorial) run.gold = TUTORIAL_GOLD[run.round] ?? run.gold;
   rollShop(run);
@@ -620,6 +628,45 @@ export function buyTo(run: RunState, idx: number, to: BuyTarget): { ok: boolean;
   o.defId = null;
   o.locked = false;
   return { ok: true, result };
+}
+
+/** Gauntlet spoils tier by the round you are going into: Common early, Rare from round 4, Epic from round 9. */
+export const spoilsTier = (round: number): Rarity => (round >= 9 ? 'Epic' : round >= 4 ? 'Rare' : 'Common');
+/** Taking gold instead of an item gives this much less than the item's shop price. */
+export const SPOILS_GOLD_DISCOUNT = 1;
+
+/** Three different items of the round's spoils tier from your champion's pool (shop weights), plus the gold option. */
+export function spoilsFor(run: RunState): RunState['spoils'] {
+  const tier = spoilsTier(run.round);
+  const rng = new Rng(hashSeed(run.seed, 'spoils', run.round));
+  const list = itemPoolFor(run.championId).filter((i) => i.rarity === tier && RARITY_MIN_ROUND[i.rarity] <= run.round);
+  const w = tierWeights(list, run.championId);
+  const options: string[] = [];
+  while (options.length < 3 && options.length < list.length) {
+    const total = list.reduce((sum, it, k) => sum + (options.includes(it.id) ? 0 : w[k]), 0);
+    let x = rng.next() * total;
+    const pick = list.find((it, k) => !options.includes(it.id) && (x -= w[k]) < 0) ?? list.find((it) => !options.includes(it.id))!;
+    options.push(pick.id);
+  }
+  return { round: run.round, tier, options, gold: PRICE[tier] - SPOILS_GOLD_DISCOUNT };
+}
+
+/** Takes the spoils: an item goes into the backpack if it fits, else storage (fails when both are full), or the gold. */
+export function claimSpoils(run: RunState, id: string): { ok: boolean; reason?: string } {
+  const sp = run.spoils;
+  if (!sp) return { ok: false };
+  if (id === 'gold') {
+    run.gold += sp.gold;
+    run.spoils = undefined;
+    return { ok: true };
+  }
+  if (!sp.options.includes(id)) return { ok: false };
+  const s = findSpot(run.board, id);
+  if (s) run.board.items.push({ ...s, uid: nextUid(run) });
+  else if (run.bench.length < BENCH_SIZE) run.bench.push({ uid: nextUid(run), defId: id, rot: 0 });
+  else return { ok: false, reason: 'Storage is full: sell or place something first' };
+  run.spoils = undefined;
+  return { ok: true };
 }
 
 /**

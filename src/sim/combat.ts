@@ -35,7 +35,11 @@ export interface FighterInput {
   championId: string;
   round: number;
   board: Board;
+  /** Gauntlet boons for arriving at a boss with lives to spare: a starting shield (share of max HP), ult charge (share) and a damage bonus. */
+  boons?: Boons;
 }
+
+export interface Boons { shield?: number; ult?: number; damage?: number }
 
 export type Side = 0 | 1;
 
@@ -81,6 +85,14 @@ export type BattleEvent =
   | { t: number; kind: 'swing'; side: Side; weapon: string | null; reach: number; counter?: boolean }
   /** Blade Step (Varrie): `side` charges (for `dur` s) from (x0, y0) to (x1, y1). */
   | { t: number; kind: 'dash'; side: Side; x0: number; y0: number; x1: number; y1: number; dur: number }
+  /** Gauntlet boss `side` hit its HP threshold and changed (enraged, took flight...); `fly` = can't be hit for that many seconds. */
+  | { t: number; kind: 'phase'; side: Side; name: string; fly?: number }
+  /** Clockwork Colossus: an armor plate fell off; `left` remain. */
+  | { t: number; kind: 'plate'; side: Side; left: number }
+  /** Morwen's phylactery (owned by `side`) was smashed at x, y. */
+  | { t: number; kind: 'phylGone'; side: Side; x: number; y: number }
+  /** A Vyraxis fireball from `side` landed at x, y (blast radius r). */
+  | { t: number; kind: 'fireball'; side: Side; x: number; y: number; r: number }
   | { t: number; kind: 'fatigue'; amount: number };
 
 export interface Snapshot {
@@ -110,6 +122,12 @@ export interface Snapshot {
   stars?: [number, number, Side][];
   /** Varrie's blades: x, y, owner, flying back (1) or stuck in the ground (0), id (stable, for drawing). */
   blades?: [number, number, Side, 0 | 1, number][];
+  /** Morwen's phylactery while it stands: x, y, radius, owner. */
+  phyl?: [number, number, number, Side][];
+  /** Fireball target circles (0, still falling) and burning ground (1): x, y, radius, owner, landed. */
+  zones?: [number, number, number, Side, 0 | 1][];
+  /** Summoned minions (Morwen's skeleton): x, y, radius, owner. */
+  minions?: [number, number, number, Side][];
   /** Orbiting weapon angle per side in radians, ever increasing (null for champions without one). */
   wpn?: [number | null, number | null];
 }
@@ -310,6 +328,14 @@ interface FighterRt extends FighterStats {
   chargeReduce: { amount: number; until: number } | null;
   /** Hundredfold Scabbard (Varrie legendary): more blades allowed, and My Best Weapon drops extra. */
   bladeSheath: { max: number; swing: number; slash?: number } | null;
+  /** Gauntlet bosses: the HP phase has happened; armor plates left; orbit spin multiplier; fire rain and when the next fireball drops; revive used. */
+  phaseDone: boolean;
+  bossPlates: number;
+  orbitMult: number;
+  fireRain: NonNullable<NonNullable<ChampionDef['boss']>['phase']>['fireRain'] | null;
+  nextFire: number;
+  phylUsed: boolean;
+  boonDamage: number;
 }
 
 /** Varrie's My Best Weapon weapon: the Weapon in the bag with the highest shop price; ties go to more AD. */
@@ -387,6 +413,11 @@ function buildFighter(f: FighterInput): FighterRt {
   if (champ.arsenal) {
     const kinds = new Set(items.filter((i) => i.def.tags.includes('Weapon')).map((i) => i.def.id)).size;
     st.ad += champ.arsenal.adPer * Math.min(champ.arsenal.max ?? Infinity, kinds);
+  }
+  // Clockwork Colossus: armor plates (they fall off during the fight).
+  if (champ.boss?.plates) {
+    st.armor += champ.boss.plates.armor;
+    st.mr += champ.boss.plates.mr;
   }
   // League-style caps: crit chance tops out at 100%.
   st.crit = Math.min(1, st.crit);
@@ -492,6 +523,13 @@ function buildFighter(f: FighterInput): FighterRt {
     charge: null,
     chargeReduce: null,
     bladeSheath: items.map((i) => i.def.bladeSheath).filter((b) => !!b).sort((a, b) => b!.max - a!.max)[0] ?? null,
+    phaseDone: false,
+    bossPlates: champ.boss?.plates?.count ?? 0,
+    orbitMult: 1,
+    fireRain: null,
+    nextFire: Infinity,
+    phylUsed: false,
+    boonDamage: f.boons?.damage ?? 0,
   };
 }
 
@@ -547,6 +585,44 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     f.vy = Math.sin(ang) * f.speed;
   }
   const gap = () => Math.hypot(F[0].x - F[1].x, F[0].y - F[1].y) - F[0].radius - F[1].radius;
+
+  // Hollow King's Shadow Copy: a share of the stats the enemy's own items give it, on top of his own.
+  for (const side of [0, 1] as const) {
+    const f = F[side];
+    const m = f.champ.boss?.mirror;
+    if (!m) continue;
+    const other = side === 0 ? b : a;
+    const mine = side === 0 ? a : b;
+    const withItems = buildFighter({ name: '', championId: f.champ.id, round: mine.round, board: other.board });
+    const bare = buildFighter({ name: '', championId: f.champ.id, round: mine.round, board: { bags: [], items: [] } });
+    const keys = ['maxHp', 'ad', 'ap', 'as', 'armor', 'mr', 'crit', 'lifesteal', 'regen', 'haste', 'manaRegen', 'thorns'] as const;
+    for (const k of keys) f[k] += m.share * (withItems[k] - bare[k]);
+    f.maxHp = Math.round(f.maxHp);
+    f.ad = Math.round(f.ad);
+    f.ap = Math.round(f.ap);
+    f.armor = Math.round(f.armor);
+    f.mr = Math.round(f.mr);
+    f.crit = Math.min(1, f.crit);
+    f.hp = f.maxHp;
+    f.growBaseHp = f.maxHp;
+    f.growBaseAd = f.ad;
+  }
+
+  /** Morwen's phylactery: sits in one of the two empty corners; the enemy ball touching it smashes it. */
+  interface Phyl { side: Side; x: number; y: number; r: number }
+  let phyls: Phyl[] = [];
+  for (const side of [0, 1] as const) {
+    const ph = F[side].champ.boss?.phylactery;
+    if (!ph) continue;
+    const corner = rng.next() < 0.5;
+    phyls.push({ side, r: ph.radius, x: ARENA.w * (corner ? 0.2 : 0.8), y: ARENA.h * (corner ? 0.2 : 0.8) });
+  }
+  /** Vyraxis's fireballs: a target circle until `landAt`, then burning ground until `until`. */
+  interface Zone { side: Side; x: number; y: number; r: number; landAt: number; until: number; landed: boolean; impact: number; dps: number; acc: { amount: number; blocked: number } }
+  let zones: Zone[] = [];
+  /** Summoned minions (Morwen's skeleton): chase the enemy and hurt it on touch. */
+  interface Minion { side: Side; x: number; y: number; vx: number; vy: number; r: number; speed: number; until: number; every: number; lastHit: number; dmg: number; name: string }
+  let minions: Minion[] = [];
 
   /** Stonewall boulders: static obstacles. Champions bounce off them; they stop the other side's projectiles. */
   /** `sturdy` boulders (Worldspine Core) never break from projectiles; `bounce` overrides the skill's bounce damage. */
@@ -1047,6 +1123,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         : {}),
       ...(mines.length ? { mines: mines.map((m) => [Math.round(m.x), Math.round(m.y), m.r, m.side, t >= m.armAt - 1e-9 ? 1 : 0, m.look === 'tar' ? 1 : m.vx !== undefined ? 2 : 0] as [number, number, number, Side, 0 | 1, 0 | 1 | 2]) } : {}),
       ...(blades.length ? { blades: blades.map((b) => [Math.round(b.x), Math.round(b.y), b.side, b.flying ? 1 : 0, b.id] as [number, number, Side, 0 | 1, number]) } : {}),
+      ...(phyls.length ? { phyl: phyls.map((p) => [Math.round(p.x), Math.round(p.y), p.r, p.side] as [number, number, number, Side]) } : {}),
+      ...(zones.length ? { zones: zones.map((z) => [Math.round(z.x), Math.round(z.y), z.r, z.side, z.landed ? 1 : 0] as [number, number, number, Side, 0 | 1]) } : {}),
+      ...(minions.length ? { minions: minions.map((m) => [Math.round(m.x), Math.round(m.y), m.r, m.side] as [number, number, number, Side]) } : {}),
       ...(traps.length ? { traps: traps.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side] as [number, number, number, Side]) } : {}),
       ...(rocks.length ? { rocks: rocks.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side, k.hits] as [number, number, number, Side, number]) } : {}),
     });
@@ -1068,6 +1147,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Fallen King's Edge: physical damage grows against enemies with more max HP than you (answers Pebble's HP stacking).
     if (src !== 'thorns' && !magic && attacker.giantSlayer > 0 && f.maxHp > attacker.maxHp)
       amount *= 1 + Math.min(GIANT_SLAYER_CAP, (attacker.giantSlayer * (f.maxHp - attacker.maxHp)) / 100);
+    // Gauntlet boon: more damage for arriving at the boss with lives to spare.
+    if (attacker.boonDamage) amount *= 1 + attacker.boonDamage;
     // Berserker's Heart: Berserk raises all damage the attacker deals.
     if (t <= attacker.berserkUntil) amount *= 1 + attacker.berserkAmp;
     const pen = magic ? attacker.magicPen : src === 'thorns' ? 0 : attacker.armorPen;
@@ -1120,6 +1201,15 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.stasisUntil = t + d;
       f.itemStasisUntil = t + d;
       events.push({ t, kind: 'stasis', side, uid: f.stasis.p.uid, duration: d });
+    }
+    // Morwen: back once while her phylactery stands.
+    if (f.hp <= 0 && !f.phylUsed && f.champ.boss?.phylactery && phyls.some((p) => p.side === side)) {
+      f.phylUsed = true;
+      const before = Math.max(0, f.hp);
+      f.hp = Math.round(f.maxHp * f.champ.boss.phylactery.hpPct);
+      totals[side].healed.revive += f.hp - before;
+      events.push({ t, kind: 'revive', side, uid: -1, amount: f.hp });
+      return;
     }
     if (f.revive && !f.revive.used && f.hp <= 0) {
       f.revive.used = true;
@@ -1434,8 +1524,140 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     events.push({ t, kind: 'berserk', side, amp: 0, duration: 0 });
   };
 
+  /** Gauntlet boss mechanics for `side` each tick: the HP phase, falling armor plates and fire rain. */
+  const bossTick = (side: Side, t: number) => {
+    const f = F[side], foe = F[1 - side];
+    const kit = f.champ.boss!;
+    if (f.hp <= 0) return;
+    // Clockwork Colossus: a plate falls off for each 1/count of max HP lost (healing doesn't bring them back).
+    if (kit.plates && f.bossPlates > 0) {
+      const left = Math.max(0, Math.ceil((f.hp / f.maxHp) * kit.plates.count - 1e-9));
+      if (left < f.bossPlates) {
+        const n = f.bossPlates - left;
+        f.armor -= (kit.plates.armor / kit.plates.count) * n;
+        f.mr -= (kit.plates.mr / kit.plates.count) * n;
+        f.bossPlates = left;
+        events.push({ t, kind: 'plate', side, left });
+      }
+    }
+    const ph = kit.phase;
+    if (ph && !f.phaseDone && f.hp <= f.maxHp * ph.at) {
+      f.phaseDone = true;
+      f.as += ph.as ?? 0;
+      f.ad += ph.ad ?? 0;
+      f.armor += ph.armor ?? 0;
+      f.mr += ph.armor ?? 0;
+      f.lifesteal += ph.lifesteal ?? 0;
+      f.orbitMult *= ph.orbitSpeed ?? 1;
+      if (ph.speed) {
+        f.speed *= ph.speed;
+        const v = Math.hypot(f.vx, f.vy) || 1;
+        f.vx = (f.vx / v) * f.speed;
+        f.vy = (f.vy / v) * f.speed;
+      }
+      if (ph.heal) heal(f, f.maxHp * ph.heal);
+      if (ph.fly) {
+        // Up in the air: can't be hit or targeted.
+        f.stasisUntil = Math.max(f.stasisUntil, t + ph.fly);
+        f.itemStasisUntil = Math.max(f.itemStasisUntil, t + ph.fly);
+        f.veilUntil = Math.max(f.veilUntil, t + ph.fly);
+      }
+      if (ph.fireRain) {
+        f.fireRain = ph.fireRain;
+        f.nextFire = t + (ph.fly ?? 0);
+      }
+      events.push({ t, kind: 'phase', side, name: ph.name, ...(ph.fly ? { fly: ph.fly } : {}) });
+    }
+    // Fire rain: aim a fireball where the enemy stands now; it lands a moment later.
+    const fr = f.fireRain;
+    if (fr && t >= f.nextFire - 1e-9 && foe.hp > 0) {
+      f.nextFire = t + fr.every;
+      zones.push({
+        side, x: foe.x, y: foe.y, r: fr.radius, landAt: t + fr.delay, until: t + fr.delay + fr.duration, landed: false,
+        impact: Math.round((fr.impact.base + fr.impact.ap * f.ap) * magicMult(f, foe)),
+        dps: (fr.dps.base + fr.dps.ap * f.ap) * magicMult(f, foe), acc: { amount: 0, blocked: 0 },
+      });
+    }
+  };
+
+  /** Fireballs landing and burning ground; phylacteries being smashed; minions chasing. */
+  const stepBossStuff = (t: number) => {
+    for (const z of [...zones]) {
+      const owner = F[z.side], foeSide = (1 - z.side) as Side, foe = F[foeSide];
+      if (t >= z.until - 1e-9 || owner.hp <= 0) {
+        zones = zones.filter((q) => q !== z);
+        continue;
+      }
+      const inside = foe.hp > 0 && Math.hypot(foe.x - z.x, foe.y - z.y) <= z.r + foe.radius * 0.5;
+      if (!z.landed && t >= z.landAt - 1e-9) {
+        z.landed = true;
+        events.push({ t, kind: 'fireball', side: z.side, x: Math.round(z.x), y: Math.round(z.y), r: z.r });
+        if (inside) {
+          const { blocked } = takeDamage(foe, z.impact, t, true, 'skill');
+          events.push({ t, kind: 'hit', side: z.side, uid: -1, amount: z.impact, blocked, crit: false, magic: true, skill: 'Fireball' });
+          checkSaves(foeSide, t);
+        }
+      } else if (z.landed && inside) {
+        const raw = z.dps * TICK;
+        const { blocked } = takeDamage(foe, raw, t, true, 'skill');
+        z.acc.amount += raw;
+        z.acc.blocked += blocked;
+        if (z.acc.amount >= 5) {
+          events.push({ t, kind: 'hit', side: z.side, uid: -1, amount: round1(z.acc.amount), blocked: round1(z.acc.blocked), crit: false, magic: true, skill: 'Burning Ground' });
+          z.acc = { amount: 0, blocked: 0 };
+        }
+        checkSaves(foeSide, t);
+      }
+    }
+    for (const p of [...phyls]) {
+      const foe = F[1 - p.side];
+      if (foe.hp <= 0 || Math.hypot(foe.x - p.x, foe.y - p.y) > foe.radius + p.r) continue;
+      phyls = phyls.filter((q) => q !== p);
+      events.push({ t, kind: 'phylGone', side: p.side, x: Math.round(p.x), y: Math.round(p.y) });
+    }
+    for (const m of [...minions]) {
+      const owner = F[m.side], foeSide = (1 - m.side) as Side, foe = F[foeSide];
+      if (t >= m.until - 1e-9 || owner.hp <= 0) {
+        minions = minions.filter((q) => q !== m);
+        continue;
+      }
+      const dx = foe.x - m.x, dy = foe.y - m.y;
+      const d = Math.hypot(dx, dy) || 1;
+      // Steers hard at the enemy, so it reads as chasing.
+      let vx = m.vx + (dx / d) * m.speed * 0.25, vy = m.vy + (dy / d) * m.speed * 0.25;
+      const v = Math.hypot(vx, vy) || 1;
+      vx = (vx / v) * m.speed;
+      vy = (vy / v) * m.speed;
+      m.x = Math.min(ARENA.w - m.r, Math.max(m.r, m.x + vx * TICK));
+      m.y = Math.min(ARENA.h - m.r, Math.max(m.r, m.y + vy * TICK));
+      m.vx = vx;
+      m.vy = vy;
+      if (foe.hp > 0 && d <= foe.radius + m.r + 2 && t - m.lastHit >= m.every - 1e-9 && t > foe.stasisUntil) {
+        m.lastHit = t;
+        const { blocked } = takeDamage(foe, m.dmg, t, true, 'ult');
+        events.push({ t, kind: 'hit', side: m.side, uid: -1, amount: m.dmg, blocked, crit: false, magic: true, skill: m.name });
+        // Bounce off after the hit.
+        m.vx = -(dx / d) * m.speed;
+        m.vy = -(dy / d) * m.speed;
+        checkSaves(foeSide, t);
+      }
+    }
+  };
+
   // Items that start a Growth champion bigger (Garnet Shard, Mountainheart).
   for (const side of [0, 1] as const) grow(side, F[side].startGrowth, 0);
+  // Gauntlet boons: a starting shield and ult charge.
+  for (const side of [0, 1] as const) {
+    const bo = (side === 0 ? a : b).boons;
+    if (!bo) continue;
+    const f = F[side];
+    if (bo.shield) {
+      const amt = Math.round(f.maxHp * bo.shield);
+      addShield(f, amt);
+      events.push({ t: 0, kind: 'shield', side, uid: -1, amount: amt });
+    }
+    if (bo.ult) f.ultCharge = Math.max(f.ultCharge, f.champ.ult.charge * bo.ult);
+  }
   snap(0);
 
   let t = 0;
@@ -1449,6 +1671,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     if (galaxies.length) stepOrreries(t);
     stepProjectiles(t);
     if (blades.length) stepBlades(t);
+    if (zones.length || phyls.length || minions.length) stepBossStuff(t);
     const g = gap();
     for (const side of [0, 1] as Side[]) {
       const f = F[side];
@@ -1482,7 +1705,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         if (orbit) {
           // Orbiting weapon: spins faster with attack speed and hits whenever it sweeps over the enemy.
           const a0 = f.wpnAngle;
-          f.wpnAngle += 2 * Math.PI * f.champ.attackSpeed * as * TICK;
+          f.wpnAngle += 2 * Math.PI * f.champ.attackSpeed * as * f.orbitMult * TICK;
           if (canTarget && orbitSweepHits(f, F[foeSide], a0, f.wpnAngle, orbit.length) && a0 - f.wpnHitAt >= Math.PI) {
             f.wpnHitAt = f.wpnAngle;
             basicAttack(side, t);
@@ -1549,12 +1772,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         checkSaves(side, t);
       }
 
+      if (f.champ.boss) bossTick(side, t);
+
       // Champion ultimate
       const ult = f.champ.ult;
       // Fills from mana spent on skills; fires every time it is full.
       // Ironclad Challenge (Brakka) waits, fully charged, until the enemy is within its range (Roger).
       // Blade Recall (Varrie) also waits for the enemy to come close, and never overlaps itself.
-      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && ((ult.kind !== 'taunt' && ult.kind !== 'recall') || g <= ult.range) && !f.recalling;
+      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && ((ult.kind !== 'taunt' && ult.kind !== 'recall' && ult.kind !== 'nova') || g <= ult.range) && !f.recalling;
       if (ultReady) {
         f.ultCharge -= ult.charge;
         f.ultUsed = true;
@@ -1665,6 +1890,48 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           events.push({ t, kind: 'ult', side, amount: mine.length });
           if (mine.length) f.recalling = true;
           else recallSlash(side, t);
+        }
+      } else if (ult.kind === 'nova') {
+        // Boss ultimates: one big hit with the enemy in reach, plus a stun, slow, self heal or a summoned minion.
+        if (ultReady) {
+          const foe = F[foeSide];
+          events.push({ t, kind: 'ult', side, amount: 0 });
+          if (t > foe.stasisUntil) {
+            const d = ult.damage;
+            const crit = ultCrit(f);
+            let raw = d.base + (d.ad ?? 0) * f.ad + (d.ap ?? 0) * f.ap + (d.maxHp ?? 0) * f.maxHp;
+            if (d.magic) raw *= magicMult(f, foe);
+            const dmg = Math.round(raw * (crit ? f.skillCritMult : 1));
+            const { blocked } = takeDamage(foe, dmg, t, !!d.magic, 'ult');
+            events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: !!d.magic, skill: ult.name });
+            reflectThorns(side, t);
+            if (ult.stun) {
+              stunFoe(foe, ult.stun, t);
+              events.push({ t, kind: 'stun', side, uid: -1, duration: ult.stun });
+            }
+            if (ult.moveSlow) {
+              foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, ult.moveSlow.pct);
+              foe.moveSlowUntil = t + ult.moveSlow.duration;
+            }
+            checkSaves(foeSide, t);
+            checkSaves(side, t);
+          }
+          if (ult.heal && f.hp > 0) {
+            const amt = heal(f, f.maxHp * ult.heal);
+            if (amt > 0) events.push({ t, kind: 'heal', side, uid: -1, amount: round1(amt) });
+          }
+          if (ult.summon) {
+            const sm = ult.summon;
+            const a0 = Math.atan2(foe.y - f.y, foe.x - f.x);
+            const d0 = f.radius + sm.radius + 4;
+            minions.push({
+              side, r: sm.radius, speed: sm.speed, until: t + sm.duration, every: sm.every, lastHit: -Infinity, name: 'Skeleton',
+              x: Math.min(ARENA.w - sm.radius, Math.max(sm.radius, f.x + Math.cos(a0) * d0)),
+              y: Math.min(ARENA.h - sm.radius, Math.max(sm.radius, f.y + Math.sin(a0) * d0)),
+              vx: Math.cos(a0) * sm.speed, vy: Math.sin(a0) * sm.speed,
+              dmg: Math.round((sm.dmg.base + sm.dmg.ap * f.ap) * magicMult(f, foe)),
+            });
+          }
         }
       } else if (ult.kind === 'flurry') {
         // Flurry (Kesh): blink past the enemy, then a quick run of magic strikes that crit with a skillCrit item.

@@ -1,6 +1,6 @@
 /**
- * Gauntlet bosses (Roger, Dec 2): a signature board for every champion at rounds 5, 10 and 15.
- * Each day three of them are picked (see game/gauntlet.ts), the same for everyone.
+ * Gauntlet bosses: a champion board (Gatekeeper) at round 5, and a unique boss with its own kit at rounds 10 and 15
+ * (Roger, Dec 3). Each day one boss per round is picked (see game/gauntlet.ts), the same for everyone.
  *
  * Item lists are hand-picked, starting from the strongest boards of thousands of simulated runs
  * (`npx vite-node scripts/gauntlet-search.ts`), then tuned with `npx vite-node scripts/gauntlet.ts`
@@ -12,7 +12,7 @@ export interface BossDef {
   id: string;
   championId: string;
   round: 5 | 10 | 15;
-  /** Shown before the champion's name, e.g. "Gatekeeper Brakka". */
+  /** Shown before the champion's name, e.g. "Gatekeeper Brakka" (empty for unique bosses). */
   title: string;
   /** One line on how the board plays, for the scouting popup. */
   plan: string;
@@ -20,6 +20,10 @@ export interface BossDef {
 }
 
 export const BOSS_TITLES: Record<5 | 10 | 15, string> = { 5: 'Gatekeeper', 10: 'Warlord', 15: 'Tyrant' };
+
+const unique = (championId: string, round: 10 | 15, plan: string, items: string[]): BossDef => ({
+  id: `${championId}-${round}`, championId, round, title: '', plan, items,
+});
 
 const boss = (championId: string, round: 5 | 10 | 15, plan: string, items: string[]): BossDef => ({
   id: `${championId}-${round}`, championId, round, title: BOSS_TITLES[round], plan, items,
@@ -40,31 +44,14 @@ export const BOSSES: BossDef[] = [
   boss('fizzwick', 5, "Runic Codex mines behind a Rimeguard Buckler, with Ogre's Sash HP: step carefully.",
     ['runic_codex', 'wailing_mask', 'ogre_sash', 'rimeguard_buckler', 'wraith_cowl']),
 
-  // ---- Round 10: Warlords ----
-  boss('brakka', 10, "Crimson Drinker sustain, Galeshot Longbow speed and Colossus Maul HP behind a Spiked Shield.",
-    ['crimson_drinker', 'colossus_maul', 'leviathan_slayer', 'ga_sword', 'war_hammer', 'spiked_shield']),
-  boss('lyra', 10, 'Hollowvoid Rod pierces your MR; Spirit Mantle, Frostcore and Rimeguard keep her alive.',
-    ['hollowvoid_rod', 'echoing_lantern', 'spirit_mantle', 'frostcore_aegis', 'rimeguard_buckler', 'wraith_cowl', 'primer_tome']),
-  boss('pebble', 10, "Colossus Maul HP, a fast-spinning boulder from Specter Waltz, and Angel's Bargain to get back up.",
-    ['angels_bargain', 'colossus_maul', 'specter_waltz', 'war_hammer', 'wraith_cowl']),
-  boss('wren', 10, 'Specter Waltz and Galeshot Longbow for a storm of arrows, Colossus Maul so you cannot just dive her.',
-    ['colossus_maul', 'specter_waltz', 'leviathan_slayer', 'zephyr_charm', 'leech_blade', 'null_mantle', 'warded_bracer']),
-  boss('kesh', 10, 'Boundless Orb lets her skills crit; Echoing Lantern and Runic Codex keep them coming.',
-    ['boundless_orb', 'echoing_lantern', 'tempest_bow', 'runic_codex', 'wailing_mask', 'wraith_cowl', 'agility_cloak', 'agility_cloak']),
-  boss('fizzwick', 10, 'Hollowvoid Rod mines that pierce your MR, Echoing Lantern to lay them faster.',
-    ['hollowvoid_rod', 'echoing_lantern', 'frostcore_aegis', 'wailing_mask', 'primer_tome', 'blasting_wand']),
 
-  // ---- Round 15: Tyrants ----
-  boss('brakka', 15, "Berserker's Heart, Fallen King's Edge lifesteal and a Frostcore Aegis wall.",
-    ['berserkers_heart', 'fallen_kings_edge', 'colossus_maul', 'frostcore_aegis', 'ga_sword']),
-  boss('lyra', 15, "Starcaller's Galaxy, two Hollowvoid Rods and a Stillstone Hourglass to dodge your burst.",
-    ['starcallers_galaxy', 'hollowvoid_rod', 'hollowvoid_rod', 'stillstone_hourglass', 'boundless_orb', 'wraith_cowl']),
-  boss('pebble', 15, 'Worldspine Core, Mountainheart and Thornweave Mail: the mountain at full size, and it hits back.',
-    ['worldspine_core', 'colossus_maul', 'mountainheart', 'bramble_mail', 'crimson_drinker', 'gloomfire_staff']),
-  boss('wren', 15, "Trapper's Snarebow, Boundless Edge and Specter Waltz: crit arrows everywhere, Sorrowveil HP behind them.",
-    ['trappers_snarebow', 'boundless_edge', 'specter_waltz', 'leviathan_slayer', 'sorrowveil', 'hunters_recurve', 'leech_blade']),
-  boss('kesh', 15, "Wizard's Overhat, Frostwaltz Fan and Specter Waltz: skills that crit for double, Sorrowveil HP to survive yours.",
-    ['wizards_overhat', 'frostwaltz_fan', 'specter_waltz', 'hollowvoid_rod', 'sorrowveil', 'wraith_cowl']),
-  boss('fizzwick', 15, 'Blast Powder Barrel and two Boundless Orbs: mines that crit, a minefield that ends fights.',
-    ['blast_powder_barrel', 'boundless_orb', 'boundless_orb', 'hollowvoid_rod', 'echoing_lantern', 'primer_tome']),
+  // ---- Rounds 10 and 15: unique bosses (Roger, Dec 3), see data/bossChampions.ts. Their boards are small: the kit is the threat. ----
+  unique('morwen', 10, 'Smash her phylactery early or she gets back up at half HP. Her skeleton chases you, so keep moving.',
+    ['hollowvoid_rod', 'wraith_cowl', 'runic_codex']),
+  unique('colossus', 10, 'Massive armor and MR that fall off plate by plate: armor pen and magic pen pay off, and it speeds up at half HP.',
+    ['colossus_maul', 'giants_belt', 'ga_sword']),
+  unique('vyraxis', 15, 'At half HP she flies up and rains fire: bring HP and sustain for the second half, and do not stand in the flames.',
+    ['crimson_drinker', 'sorrowveil', 'gloomfire_staff', 'bramble_mail']),
+  unique('hollowking', 15, 'He copies half your item stats, so raw stat stacking helps him too: effects, pen and lifesteal beat him.',
+    ['fallen_kings_edge', 'spirit_mantle', 'chain_hauberk']),
 ];

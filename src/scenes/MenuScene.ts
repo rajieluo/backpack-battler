@@ -12,7 +12,7 @@ import { champIcon } from '../ui/championView';
 import { buildSummary, showBuildInfo } from '../ui/buildInfo';
 import { getPlayerName, shouldAskName } from '../game/playerName';
 import { askPlayerName } from '../ui/nameDialog';
-import { bossName, dailyBosses, dayKey } from '../game/gauntlet';
+import { bossName, bossShortName, dailyBosses, dayKey, isUniqueBoss } from '../game/gauntlet';
 import { showBossInfo } from '../ui/gauntletView';
 
 const PICK_KEY = 'backpack-battler:champion';
@@ -96,7 +96,7 @@ export class MenuScene extends Phaser.Scene {
     const day = dayKey();
     const today = dailyBosses(day);
     const r3 = row();
-    const line = text(this, W / 2, 0, `👑 Today: ${today.map(bossName).join(' · ')}  ›`, 17, '#fde68a').setOrigin(0.5);
+    const line = text(this, W / 2, 0, `👑 Today: ${today.map((b) => (isUniqueBoss(b) ? bossShortName(b) : bossName(b))).join(' · ')}  ›`, 17, '#fde68a').setOrigin(0.5);
     line.setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.play('click'); showBossInfo(this, day, today[0]); });
     r3.add(line);
     this.runButtons.push(r3);

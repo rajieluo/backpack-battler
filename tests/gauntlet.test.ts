@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyResult, claimReward, fight, isOver, loadRun, newRun, runWon, saveRun, type BattleSetup } from '../src/game/run';
+import { applyResult, claimReward, claimSpoils, spoilsTier, fight, isOver, loadRun, newRun, runWon, saveRun, type BattleSetup } from '../src/game/run';
 import { BOSSES } from '../src/data/bosses';
-import { BAG_REWARD_ID, BOSS_ROUNDS, GAUNTLET_LIVES, GAUNTLET_ROUNDS, bossBoard, bossFor, dailyBosses, nextBoss, storedLayout } from '../src/game/gauntlet';
-import { CHAMPION_LIST, ITEM_BY_ID } from '../src/data';
+import { BAG_REWARD_ID, GAUNTLET_LIVES, bossBoons, isUniqueBoss, GAUNTLET_ROUNDS, bossBoard, bossFor, dailyBosses, nextBoss, storedLayout } from '../src/game/gauntlet';
+import { CHAMPIONS, CHAMPION_LIST, ITEM_BY_ID, PRICE } from '../src/data';
+import { CHAMPION_ART } from '../src/art/championArt';
 import { canPlaceItem } from '../src/game/grid';
 import { ghosts } from '../src/game/ghosts';
 import { summarize } from '../src/game/runHistory';
@@ -18,14 +19,22 @@ const store = new Map<string, string>();
 const forced = (setup: BattleSetup, won: boolean): BattleSetup => ({ ...setup, result: { ...setup.result, winner: won ? 0 : 1 } });
 
 describe('gauntlet bosses', () => {
-  it('has one boss per champion for each boss round, and every board packs', () => {
-    for (const c of CHAMPION_LIST) for (const r of BOSS_ROUNDS) {
-      const b = BOSSES.filter((x) => x.championId === c.id && x.round === r);
-      expect(b.length, `${c.id} r${r}`).toBe(1);
+  it('round 5 is a champion board, rounds 10 and 15 two unique bosses each, and every board packs', () => {
+    expect(BOSSES.filter((b) => b.round === 5).every((b) => CHAMPION_LIST.some((c) => c.id === b.championId))).toBe(true);
+    for (const r of [10, 15]) {
+      const u = BOSSES.filter((b) => b.round === r);
+      expect(u.length).toBe(2);
+      for (const b of u) {
+        expect(isUniqueBoss(b)).toBe(true);
+        expect(CHAMPIONS[b.championId]?.boss, b.id).toBeTruthy();
+        expect(CHAMPION_ART[b.championId], `${b.id} portrait`).toBeTruthy();
+      }
+    }
+    for (const b of BOSSES) {
       // Stored layouts must match the item lists (run scripts/gauntlet-layouts.ts after changing a boss).
-      expect(storedLayout(b[0]), `${b[0].id} layout is stale`).not.toBeNull();
-      const board = bossBoard(b[0]);
-      expect(board.items.map((i) => i.defId).sort()).toEqual([...b[0].items].sort());
+      expect(storedLayout(b), `${b.id} layout is stale`).not.toBeNull();
+      const board = bossBoard(b);
+      expect(board.items.map((i) => i.defId).sort()).toEqual([...b.items].sort());
       for (const it of board.items) {
         expect(ITEM_BY_ID[it.defId]).toBeTruthy();
         // Each item sits on bag cells and overlaps nothing else.
@@ -41,11 +50,12 @@ describe('gauntlet bosses', () => {
     }
   });
 
-  it('picks three different champions per day, the same for everyone', () => {
+  it('picks one boss per round each day, the same for everyone', () => {
     for (const day of ['2026-12-02', '2026-12-03', '2027-01-15']) {
       const a = dailyBosses(day);
       expect(a.map((b) => b.round)).toEqual([5, 10, 15]);
-      expect(new Set(a.map((b) => b.championId)).size).toBe(3);
+      expect(isUniqueBoss(a[0])).toBe(false);
+      expect(isUniqueBoss(a[1]) && isUniqueBoss(a[2])).toBe(true);
       expect(dailyBosses(day)).toEqual(a);
     }
     const days = Array.from({ length: 30 }, (_, i) => `2027-02-${String(i + 1).padStart(2, '0')}`);
@@ -153,5 +163,68 @@ describe('gauntlet run', () => {
     saveRun(g);
     expect(loadRun()?.seed).toBe(12);
     expect(loadRun('gauntlet')?.seed).toBe(13);
+  });
+});
+
+describe('gauntlet spoils', () => {
+  beforeEach(() => store.clear());
+
+  it('offers 3 items of the round tier or a little less gold after each fight, and costs that much income', () => {
+    const run = newRun(9, 'kesh', { mode: 'gauntlet', day: '2026-12-02' });
+    const normal = newRun(9, 'kesh');
+    const g0 = run.gold, n0 = normal.gold;
+    applyResult(run, forced(fight(run, false), true));
+    applyResult(normal, forced(fight(normal, false), true));
+    expect(run.spoils?.tier).toBe(spoilsTier(2));
+    expect(run.spoils?.options.length).toBe(3);
+    expect(new Set(run.spoils!.options).size).toBe(3);
+    for (const id of run.spoils!.options) expect(ITEM_BY_ID[id].rarity).toBe('Common');
+    expect(run.gold - g0).toBe(normal.gold - n0 - PRICE.Common);
+    // Taking the gold ends up 1 short of a normal run's income.
+    const gold = run.gold;
+    expect(claimSpoils(run, 'gold').ok).toBe(true);
+    expect(run.gold).toBe(gold + PRICE.Common - 1);
+    expect(run.spoils).toBeUndefined();
+  });
+
+  it('puts a picked item in the bag or storage; unpicked spoils turn into gold at the next fight', () => {
+    const run = newRun(10, 'brakka', { mode: 'gauntlet', day: '2026-12-02' });
+    applyResult(run, forced(fight(run, false), false));
+    const id = run.spoils!.options[0];
+    expect(claimSpoils(run, id).ok).toBe(true);
+    expect([...run.board.items, ...run.bench].some((i) => i.defId === id)).toBe(true);
+    applyResult(run, forced(fight(run, false), true));
+    const sp = run.spoils!;
+    const before = run.gold;
+    applyResult(run, forced(fight(run, false), true));
+    expect(run.gold).toBeGreaterThan(before + sp.gold - 1);
+    expect(spoilsTier(4)).toBe('Rare');
+    expect(spoilsTier(9)).toBe('Epic');
+  });
+
+  it('normal runs get no spoils', () => {
+    const run = newRun(11, 'lyra');
+    applyResult(run, forced(fight(run, false), true));
+    expect(run.spoils).toBeUndefined();
+  });
+});
+
+describe('gauntlet boss boons', () => {
+  it('scale with lives at the boss', () => {
+    expect(bossBoons(5)).toBeUndefined();
+    expect(bossBoons(6)).toEqual({ shield: 0.1 });
+    expect(bossBoons(8)).toEqual({ shield: 0.1, ult: 0.5 });
+    expect(bossBoons(10)).toEqual({ shield: 0.1, ult: 0.5, damage: 0.15 });
+  });
+
+  it('start the boss fight with the shield and ult charge', () => {
+    const run = newRun(12, 'brakka', { mode: 'gauntlet', day: '2026-12-02' });
+    run.round = 5;
+    run.lives = 10;
+    const s = fight(run).result.snapshots[0];
+    expect(s.shield[0]).toBeGreaterThan(0);
+    expect(s.ult[0]).toBeGreaterThanOrEqual(0.5);
+    run.lives = 5;
+    expect(fight(run).result.snapshots[0].shield[0]).toBe(0);
   });
 });
