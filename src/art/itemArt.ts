@@ -361,7 +361,15 @@ export const ITEM_ART: Record<string, string> = {
     (() => {
       const k = katana([140, 52], [370, 125], [588, 140], 24, 17);
       const wrap = Array.from({ length: 6 }, (_, i) => { const x = -98 + i * 16; return `M${x} 0 L${x + 16} 24 M${x} 24 L${x + 16} 0`; }).join(' ');
-      return path(k.d, steel) +
+      // wind (it is built from Zephyr Blade) filling the open corners of the two rows
+      const gust = (d: string, c: string, w: number) => path(d, 'none', `stroke="${c}" stroke-width="${w}" stroke-linecap="round"`);
+      const wind =
+        gust('M200 30 Q250 12 300 24 Q344 36 336 56 Q328 70 314 60', '#e5fff0', 6) + gust('M240 62 Q272 52 304 60', '#9ee8bd', 5) +
+        gust('M330 12 Q370 6 392 16', '#9ee8bd', 4) +
+        gust('M210 156 Q252 140 296 154 Q330 166 324 184 Q318 194 306 186', '#e5fff0', 6) + gust('M236 184 Q260 176 284 186', '#9ee8bd', 4) +
+        gust('M370 184 Q430 166 492 178 Q532 186 556 172', '#e5fff0', 6) + gust('M440 196 Q470 190 500 194', '#9ee8bd', 4) +
+        gust('M424 114 Q462 104 500 112', '#9ee8bd', 4);
+      return wind + path(k.d, steel) +
         path(k.along(0.6, 0.02, 0.9, 2.2, 9) + k.along(1, 0.9, 0.02).replace('M', 'L') + 'Z', '#eef4fa', NS) +
         line(k.along(0.6, 0.02, 0.9, 2.2, 9), '#a9b6c6', 2) +
         path(k.along(0, 0.02, 0.97) + k.along(0.28, 0.97, 0.02).replace('M', 'L') + 'Z', HI, NS) +
@@ -372,7 +380,7 @@ export const ITEM_ART: Record<string, string> = {
           rect(-114, -1, 14, 26, gold, 5) + rect(-10, -1, 12, 26, goldD, 3) +
           ell(6, 12, 8, 31, '#3d3a4c') + line('M6 -12 V36', goldD, 2.5) +
           poly([14, 0, 28, 0, 28, 24, 14, 24], gold)) +
-        spark(k.tip.x - 30, k.tip.y - 26, 15, '#fff6c9') + spark(300, 40, 9, '#e9dbff');
+        spark(k.tip.x - 30, k.tip.y - 26, 15, '#fff6c9') + spark(370, 46, 9, '#e9dbff');
     })(),
 
   crimson_drinker: // sword with crossguard, ['.#.','###','.#.'x4]
