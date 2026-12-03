@@ -1445,7 +1445,7 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5).setDepth(55).setScale(0.6);
     this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
     this.tweens.add({ targets: t, y: y - 30, alpha: 0, delay: 1300, duration: 600, onComplete: () => t.destroy() });
-    voice.say(line, { pitch: v.pitch, rate: v.rate });
+    voice.say(line, { pitch: v.pitch, rate: v.rate, voice: v.voice });
   }
 
   /** Wall bounces and the two balls knocking together, read from the snapshots (positions are clamped to the walls). */

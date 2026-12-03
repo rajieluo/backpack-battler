@@ -659,6 +659,22 @@ export const sfx = new SfxEngine();
  * (rendered offline with Kokoro / Pocket TTS), otherwise the browser's built-in speech voice.
  * Silent when muted.
  */
+// Browsers don't say which voices are female or male, so go by the well-known voice names on each platform.
+const FEMALE_VOICES = /female|samantha|victoria|karen|moira|tessa|fiona|serena|veena|zira|hazel|susan|heera|aria|jenny|libby|sonia|natasha|clara|emma|ava|allison|nicky|kathy|princess|google us english/i;
+const MALE_VOICES = /\bmale|daniel|alex\b|fred|tom\b|oliver|arthur|aaron|rishi|gordon|david|mark\b|george|james|guy\b|ryan|christopher|eric|thomas|lee\b|ralph|bruce|junior|albert/i;
+
+/** An English voice of the wanted kind if the device has one, otherwise any English voice. */
+function pickVoice(kind?: 'female' | 'male'): SpeechSynthesisVoice | undefined {
+  const en = speechSynthesis.getVoices().filter((v) => v.lang?.startsWith('en'));
+  if (kind) {
+    const want = kind === 'female' ? FEMALE_VOICES : MALE_VOICES;
+    const not = kind === 'female' ? MALE_VOICES : FEMALE_VOICES;
+    const hit = en.find((v) => want.test(v.name) && !(kind === 'female' && /\bmale/i.test(v.name) && !/female/i.test(v.name)) && !(kind === 'male' && not.test(v.name)));
+    if (hit) return hit;
+  }
+  return en[0];
+}
+
 class Voice {
   private busyUntil = 0;
 
@@ -672,7 +688,7 @@ class Voice {
     return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
   }
 
-  say(line: string, opts: { pitch?: number; rate?: number } = {}) {
+  say(line: string, opts: { pitch?: number; rate?: number; voice?: 'female' | 'male' } = {}) {
     if (sfx.level <= 0) return;
     const now = performance.now();
     if (now < this.busyUntil) return; // don't talk over a line that is still playing
@@ -687,8 +703,8 @@ class Voice {
       u.pitch = opts.pitch ?? 1;
       u.rate = opts.rate ?? 1;
       u.volume = Math.min(1, sfx.level * 1.2);
-      const en = speechSynthesis.getVoices().find((v) => v.lang?.startsWith('en'));
-      if (en) u.voice = en;
+      const pick = pickVoice(opts.voice);
+      if (pick) u.voice = pick;
       speechSynthesis.cancel();
       speechSynthesis.speak(u);
       this.busyUntil = now + 300 + line.length * 70 / (opts.rate ?? 1);
