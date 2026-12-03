@@ -1,4 +1,4 @@
-// Varro matchups vs bots of every champion: `N=80 npx vite-node scripts/varro.ts` (ROUNDS=1,3,..., FOES=a,b).
+// Varrie matchups vs bots of every champion: `N=80 npx vite-node scripts/varro.ts` (ROUNDS=1,3,..., FOES=a,b).
 // What-if overrides (no code edits): AD, AS, HP, HPR (HP per round), ARS (Arsenal AD per weapon), WAD (swing weapon-AD ratio),
 // SAD (swing AD ratio), BAD (Blade Step AD ratio), CHG (ult charge), PB (AD per blade), SL (slash AD), ARM/MR (base).
 import { simulate } from '../src/sim/combat';
