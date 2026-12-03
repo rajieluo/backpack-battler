@@ -10,6 +10,7 @@ import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
 import { ARENA, TICK, computeStats, hasteMult, type BattleEvent, type Side, type Snapshot } from '../sim/combat';
 import { C, H, W, button, fitText, floatText, hex, text } from '../ui/theme';
+import { CRIT_GLOW, DMG_COLOR, damageKind } from '../ui/damageColors';
 import { sfx, voice, type Sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { ULT_VOICE } from '../data/voiceLines';
@@ -1171,10 +1172,13 @@ export class BattleScene extends Phaser.Scene {
         sfx.play(hs, e.side === 0 ? 1 : 0.9);
         if (e.skill === 'Split Shot') {
           // Tempest Bow's extra arrow lands with the main one: a smaller, paler number beside the target so the two don't stack (Roger, Dec 1).
-          floatText(this, p.x + this.rad(foe) * AS + 30, p.y - 8, `-${dmg}`, e.crit ? '#fef08a' : '#fecaca', 22);
+          floatText(this, p.x + this.rad(foe) * AS + 30, p.y - 8, `-${dmg}`, DMG_COLOR.auto, 22, e.crit ? CRIT_GLOW : undefined);
           break;
         }
-        floatText(this, p.x + (Math.random() - 0.5) * 40, p.y - 50, `${e.crit ? 'CRIT ' : ''}-${dmg}`, e.crit ? '#fde047' : e.magic ? '#d8b4fe' : '#fca5a5', e.crit || e.skill ? 34 : 28);
+        // Number color shows where the damage came from (Roger, Dec 3): autos white, physical skills orange, magic skills purple
+        // (ults, burns and item procs count as skills). A crit keeps that color and gets a gold glow, so a crit auto and a crit skill differ.
+        floatText(this, p.x + (Math.random() - 0.5) * 40, p.y - 50, `${e.crit ? 'CRIT ' : ''}-${dmg}`, DMG_COLOR[damageKind(e)],
+          e.crit ? 38 : e.skill ? 34 : 28, e.crit ? CRIT_GLOW : undefined);
         this.burst(p.x, p.y, e.magic ? 0xa855f7 : 0xdc2626, e.skill ? 12 : 6);
         if (e.skill === 'Recall Slash') this.recallSlash(e.side);
         if (!e.skill && this.champs[e.side].auto?.look === 'dagger') this.daggerJab(e.side, e.crit);
