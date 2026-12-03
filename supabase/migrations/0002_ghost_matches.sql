@@ -2,7 +2,7 @@
 -- Run once in Supabase after 0001: SQL Editor > New query > paste > Run. Safe to re-run.
 --
 -- Every fight is saved inside its run (ghost_runs.data -> rounds -> <n> -> fight) by builds from
--- Dec 1, 2026 on. This view flattens that into columns. Fights saved before then still get a row
+-- Dec 3, 2026 on. This view flattens that into columns. Fights saved before then still get a row
 -- (round, record, result, board), with the match columns left empty.
 -- Export: run `select * from ghost_matches ...` in the SQL Editor, then Export > Download CSV,
 -- or run `npx vite-node scripts/export-matches.ts` (see the script for options).
@@ -32,11 +32,15 @@ select r.run_id, r.owner_id, r.build, r.champion,
        (f -> 'me' ->> 'magic')::int as me_magic,
        (f -> 'me' ->> 'biggest')::int as me_biggest,
        (f -> 'me' ->> 'taken')::int as me_taken,
+       (f -> 'me' ->> 'fatigue')::int as me_fatigue,
        (f -> 'me' ->> 'mitigated')::int as me_mitigated,
        (f -> 'me' ->> 'absorbed')::int as me_absorbed,
+       (f -> 'me' ->> 'invulnerable')::int as me_invulnerable,
        (f -> 'me' ->> 'healed')::int as me_healed,
        (f -> 'me' ->> 'regen')::int as me_regen,
        (f -> 'me' ->> 'lifesteal')::int as me_lifesteal,
+       (f -> 'me' ->> 'potions')::int as me_potions,
+       (f -> 'me' ->> 'revive')::int as me_revive,
        (f -> 'me' ->> 'shieldGained')::int as me_shield_gained,
        (f -> 'me' ->> 'autos')::int as me_autos,
        (f -> 'me' ->> 'crits')::int as me_crits,
@@ -55,11 +59,15 @@ select r.run_id, r.owner_id, r.build, r.champion,
        (f -> 'them' ->> 'magic')::int as opp_magic,
        (f -> 'them' ->> 'biggest')::int as opp_biggest,
        (f -> 'them' ->> 'taken')::int as opp_taken,
+       (f -> 'them' ->> 'fatigue')::int as opp_fatigue,
        (f -> 'them' ->> 'mitigated')::int as opp_mitigated,
        (f -> 'them' ->> 'absorbed')::int as opp_absorbed,
+       (f -> 'them' ->> 'invulnerable')::int as opp_invulnerable,
        (f -> 'them' ->> 'healed')::int as opp_healed,
        (f -> 'them' ->> 'regen')::int as opp_regen,
        (f -> 'them' ->> 'lifesteal')::int as opp_lifesteal,
+       (f -> 'them' ->> 'potions')::int as opp_potions,
+       (f -> 'them' ->> 'revive')::int as opp_revive,
        (f -> 'them' ->> 'shieldGained')::int as opp_shield_gained,
        (f -> 'them' ->> 'autos')::int as opp_autos,
        (f -> 'them' ->> 'crits')::int as opp_crits,

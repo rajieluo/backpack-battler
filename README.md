@@ -113,7 +113,7 @@ casts, stuns and ultimates, the same numbers as the Victory / Defeat screen.
 - **CSV without SQL**: `npx vite-node scripts/export-matches.ts` writes `matches.csv` with the
   same columns (`-- --build <build>` to start from a build, `--out <file>` to rename it).
 
-Fights recorded before match logging (Dec 1, 2026) still get rows, with the match columns empty.
+Fights recorded before match logging (Dec 2026) still get rows, with the match columns empty.
 
 ## Balance rule
 

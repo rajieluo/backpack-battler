@@ -35,7 +35,7 @@ export interface GhostRound {
   board: Board;
   /** Result of this fight for the ghost's owner, once known. */
   won?: boolean;
-  /** The fight itself: opponent, length, HP left and the review numbers (absent before Dec 1, 2026). */
+  /** The fight itself: opponent, length, HP left and the review numbers (absent before match logging shipped, Dec 2026). */
   fight?: MatchLog;
   /** When the fight was played (ms since epoch). */
   at?: number;

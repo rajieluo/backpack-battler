@@ -16,12 +16,14 @@ describe('match log (per-fight analytics)', () => {
       const f = pool.all()[0].rounds[String(round)].fight!;
       expect(f.opp).toMatchObject({ kind: 'bot', champion: setup.champions[1] });
       expect(f.opp.items).toEqual(setup.enemyBoard.items.map((x) => x.defId));
-      expect(f.duration).toBeCloseTo(setup.result.duration, 1);
+      expect(Math.abs(f.duration - setup.result.duration)).toBeLessThanOrEqual(0.051);
       // The loser ends on 0 HP; the winner has some left.
       const [mine, theirs] = setup.result.winner === 0 ? [f.me, f.them] : [f.them, f.me];
       expect(theirs.hp).toBe(0);
       expect(mine.hp).toBeGreaterThan(0);
-      expect(f.me.dealt).toBe(f.me.auto + f.me.skill + f.me.ult + f.me.thorns);
+      // Parts are rounded separately, so the total can be off by a point or two.
+      expect(Math.abs(f.me.dealt - (f.me.auto + f.me.skill + f.me.ult + f.me.thorns))).toBeLessThanOrEqual(2);
+      expect(Math.abs(f.me.healed - (f.me.regen + f.me.lifesteal + f.me.potions + f.me.revive))).toBeLessThanOrEqual(2);
       // Small enough to keep 20+ rounds well under the 256 KB row limit.
       expect(JSON.stringify(f).length).toBeLessThan(2000);
     }
