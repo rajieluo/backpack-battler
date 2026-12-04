@@ -254,21 +254,20 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       // the hood's dark opening and a sheen on top
       path('M62 128 Q56 86 72 64 Q100 42 128 64 Q144 86 138 128 Q120 120 100 120 Q80 120 62 128Z', '#1a0a10', NS) +
       line('M66 58 Q100 32 134 58', 'rgba(255,255,255,0.18)', 4) +
-      // iron faceplate (Roger's reference: a smooth, rounded steel mask, wide at the brow and tapering to the chin)
-      path('M66 74 Q68 58 100 56 Q132 58 134 74 L132 116 Q126 140 100 148 Q74 140 68 116Z', '#a3adb8') +
-      path('M68 74 Q70 60 98 58 L98 146 Q76 138 70 116Z', 'rgba(255,255,255,0.16)', NS) +
-      // a heavy brow line
-      line('M72 88 Q84 84 96 90 M104 90 Q116 84 128 88', '#6b7580', 4) +
-      // square eye holes, glowing red (Roger)
-      both(rect(74, 92, 20, 15, '#14080a', 'stroke-width="3"') + rect(78, 96, 12, 7, '#ff3b30', NS) + rect(76, 94, 16, 11, 'rgba(255,59,48,0.25)', NS)) +
-      // triangular nose plate (Roger)
-      path('M100 94 L109 120 L91 120Z', '#9aa4b0', 'stroke-width="2.5"') + path('M100 98 L100 118 L94 118Z', 'rgba(255,255,255,0.3)', NS) +
-      // seams down the cheeks to the jaw
-      both(line('M70 108 Q78 124 88 136', 'rgba(0,0,0,0.3)', 3)) +
-      // a thin, flat mouth slit
-      path('M86 132 L114 132 L112 137 L88 137Z', '#14080a', 'stroke-width="3"') +
-      // rivets at the temples and jaw
-      [[72, 78], [128, 78], [76, 128], [124, 128]].map(([x, y]) => circ(x, y, 2.6, '#5b636d', NS) + circ(x - 0.8, y - 0.8, 1, HI, NS)).join('') +
+      // iron faceplate
+      path('M68 70 Q100 56 132 70 L130 118 Q122 140 100 146 Q78 140 70 118Z', '#a9b2bc') +
+      path('M100 60 L100 146', 'none', `stroke="rgba(0,0,0,0.22)" stroke-width="3"`) +
+      path('M70 70 Q84 64 98 62 L98 144 Q80 138 72 118Z', 'rgba(255,255,255,0.18)', NS) +
+      // brow ridge
+      path('M70 84 Q100 74 130 84 L128 92 Q100 84 72 92Z', '#7d8792') +
+      // glowing red eye slits
+      both(path('M76 96 L94 98 L92 104 L78 102Z', '#14080a') + ell(85, 100, 9, 3, '#ff3b30', NS) + ell(85, 100, 14, 6, 'rgba(255,59,48,0.25)', NS)) +
+      // cheek plates and nose line
+      both(line('M74 110 Q80 122 90 128', 'rgba(0,0,0,0.3)', 3)) + line('M100 98 L100 118', '#7d8792', 3) +
+      // slotted mouth grille
+      rect(86, 124, 28, 12, '#3a4048', 'stroke-width="3"') + line('M93 125 L93 135 M100 125 L100 135 M107 125 L107 135', '#14080a', 2.5) +
+      // rivets
+      [[76, 78], [124, 78], [74, 114], [126, 114], [100, 66]].map(([x, y]) => circ(x, y, 2.6, '#5b636d', NS) + circ(x - 0.8, y - 0.8, 1, HI, NS)).join('') +
       // the satellite: grey orb with a red eye and solar wings
       rect(144, 46, 10, 8, '#2c3e70', 'stroke-width="2"') + rect(176, 46, 10, 8, '#2c3e70', 'stroke-width="2"') +
       circ(165, 50, 12, '#8796a8') + circ(165, 50, 5, '#ff3b30', NS) + circ(161, 45, 2.6, 'rgba(255,255,255,0.5)', NS) +
