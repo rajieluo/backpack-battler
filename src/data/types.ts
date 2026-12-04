@@ -213,10 +213,10 @@ export interface SkillDef {
   beam?: { length: number; width: number; delay: number; spread: number; back: number; again: number; wall: { duration: number; base: number; ap: number } };
   /**
    * Slow Field (Hektor): a field of radius `radius` lands on the enemy and stays `duration` s (Infinity = until the caster's next field replaces it). While inside, the enemy moves
-   * `slow` slower; the first time a field catches it, the caster's next basic attack that lands deals `autoAmp` more.
+   * `slow` slower; the first time a field catches it, the caster's next basic attack that lands adds `shot.base + shot.ap × AP` magic skill damage.
    * Upgraded: the first time the enemy steps in, it is pulled toward the field's centre at `pull` units/s for FIELD_PULL_TIME s (then it can walk out).
    */
-  field?: { radius: number; duration: number; slow: number; autoAmp: number; pull: number };
+  field?: { radius: number; duration: number; slow: number; shot: { base: number; ap: number }; pull: number };
   /** Hektor: what the upgraded version adds, shown once the upgrade is taken. */
   upgradeDesc?: string;
   /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */

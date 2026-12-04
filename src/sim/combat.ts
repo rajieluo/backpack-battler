@@ -330,7 +330,8 @@ interface FighterRt extends FighterStats {
   /** Hektor: upgrades taken this run (from the board). */
   up: Set<Upgrade>;
   /** Slow Field: the next basic attack that lands deals this much more. */
-  autoAmp: number;
+  /** Slow Field: the next basic attack that lands adds this skill hit (Roger: skill damage with an AP ratio). */
+  fieldShot: { base: number; ap: number } | null;
   /** Doomsday Array: Orbital Lazer leaves burning ground. */
   orbitalBurn: { radius: number; duration: number; base: number; ap: number } | null;
   /** Orbital Lazer: the target circle while it counts down. */
@@ -518,7 +519,7 @@ function buildFighter(f: FighterInput): FighterRt {
     chargeReduce: null,
     bladeSheath: items.map((i) => i.def.bladeSheath).filter((b) => !!b).sort((a, b) => b!.max - a!.max)[0] ?? null,
     up: new Set(champ.upgrades ? (f.board.upgrades ?? []).filter((u) => u === 'a1' || u === 'a2') : []),
-    autoAmp: 0,
+    fieldShot: null,
     orbitalBurn: items.map((i) => i.def.orbitalBurn).find((e) => !!e) ?? null,
     orbital: null,
   };
@@ -1340,14 +1341,17 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.crushingAt = t;
     }
     if (f.nthHit && f.autosLanded % f.nthHit.every === 0) bonus += f.nthHit.base + f.nthHit.ad * f.ad;
-    // Slow Field: the next basic attack after the enemy is caught hits harder.
-    if (f.autoAmp > 0) {
-      bonus += dmg * f.autoAmp;
-      f.autoAmp = 0;
-    }
     dmg = Math.round(dmg + bonus);
     const { blocked, dealt } = takeDamage(foe, dmg, t, magic);
     events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic });
+    // Slow Field: the next basic attack after the enemy is caught adds a skill hit (Roger: skill damage, AP ratio, Doom Mark applies).
+    if (f.fieldShot && foe.hp > 0) {
+      const fs = f.fieldShot;
+      f.fieldShot = null;
+      const extra = Math.round((fs.base + fs.ap * f.ap) * magicMult(f, foe));
+      const r = takeDamage(foe, extra, t, true, 'skill');
+      events.push({ t, kind: 'hit', side, uid: -1, amount: extra, blocked: r.blocked, crit: false, magic: true, skill: 'Field Shot' });
+    }
     // Berserker's Heart: hits while Berserk don't charge the ultimate, else max attack speed refills it and Berserk never ends (Roger).
     if (t > f.berserkUntil && ultCharging(f, t)) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
     if (f.rampAs && f.rampStacks < f.rampAs.max) f.rampStacks++;
@@ -1518,7 +1522,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         side, x: foe.x, y: foe.y, r: fd.radius, until: t + fd.duration, slow: fd.slow, pull: upg ? fd.pull : 0, caught: false, inside: false, pullUntil: -1,
         land: (t2) => {
           if (t2 <= foe.itemStasisUntil) return;
-          f.autoAmp = fd.autoAmp;
+          f.fieldShot = fd.shot;
           events.push({ t: t2, kind: 'slow', side, duration: Math.min(fd.duration, MAX_TIME) });
           land(t2);
         },

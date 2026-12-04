@@ -337,7 +337,8 @@ const VARRO: ChampionDef = {
 
 /**
  * Balance (Dec 4, scripts/hektor.ts vs bots, N=40), Roger: weak early, stronger once the upgrades land.
- * ~52% overall: r1 38, r3 35, r5 65, r7 58, r9 57, r11 61, r13 53. Lazer 12 + 7% AP, Orbital 30 + 20% AP.
+ * AD 4, Lazer 6s cooldown, 12 + 7% AP; Field Shot 4 + 10% AP; Orbital 30 + 20% AP; no ult upgrade.
+ * Sim: r1 30, r3 28, r5 58, r7 54, r9 56, r11 56, r13 46 (avg 47).
  */
 /**
  * Hektor Van Doom, the Doomcaller (Roger, Dec 3): ranged AP zone mage. Doom Lazer lines up beams on the enemy's path,
@@ -351,7 +352,7 @@ export const HEKTOR: ChampionDef = {
   role: 'Zone Mage',
   baseHp: 92,
   hpPerRound: 10,
-  baseAd: 8,
+  baseAd: 4,
   attackSpeed: 0.65,
   body: { radius: 28, speed: 250, attackRange: 260, chase: 0 },
   icon: '🛰️',
@@ -366,10 +367,10 @@ export const HEKTOR: ChampionDef = {
   skills: [
     {
       name: 'Doom Lazer',
-      desc: 'Doom Lazer (25 mana, 4s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 12 + 7% AP magic damage.',
+      desc: 'Doom Lazer (25 mana, 6s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 12 + 7% AP magic damage.',
       upgradeDesc: 'Lazer+: the beam fires a second time on the same line, and the line burns as a fire wall until the next Doom Lazer (2 + 2% AP magic damage per second to an enemy touching it).',
       cost: 25,
-      cooldown: 4,
+      cooldown: 6,
       range: 320,
       fx: 'beam',
       damage: { base: 12, ap: 0.07, magic: true },
@@ -377,13 +378,13 @@ export const HEKTOR: ChampionDef = {
     },
     {
       name: 'Slow Field',
-      desc: 'Slow Field (20 mana, 6s cooldown): a field (radius 90) lands on the enemy and stays until the next Slow Field replaces it. Inside it the enemy moves 50% slower, and Hektor\'s next basic attack after it is caught deals 40% more.',
+      desc: 'Slow Field (20 mana, 6s cooldown): a field (radius 90) lands on the enemy and stays until the next Slow Field replaces it. Inside it the enemy moves 50% slower, and Hektor\'s next basic attack after it is caught adds 4 + 10% AP magic skill damage.',
       upgradeDesc: 'Field+: the first time the enemy steps into each field, it is yanked toward the centre for 0.5s.',
       cost: 20,
       cooldown: 6,
       range: 320,
       fx: 'field',
-      field: { radius: 90, duration: Infinity, slow: 0.5, autoAmp: 0.4, pull: 220 },
+      field: { radius: 90, duration: Infinity, slow: 0.5, shot: { base: 4, ap: 0.1 }, pull: 220 },
     },
   ],
   doomMark: 0.1,
