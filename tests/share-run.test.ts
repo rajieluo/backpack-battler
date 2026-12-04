@@ -31,7 +31,7 @@ describe('share run', () => {
     expect(back.history.map((h) => h.won)).toEqual(r.history.map((h) => h.won));
     expect(back.history.map((h) => h.champions?.[1])).toEqual(r.history.map((h) => h.champions?.[1]));
     expect(back.history.map((h) => !!h.ghost)).toEqual(r.history.map((h) => !!h.ghost));
-    expect(back.history.at(-1)!.wins).toBe(r.wins);
+    expect(back.history[back.history.length - 1].wins).toBe(r.wins);
   });
 
   it('keeps the link short', () => {
