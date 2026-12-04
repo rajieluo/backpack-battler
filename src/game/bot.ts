@@ -1,5 +1,6 @@
 import { ITEMS, ITEM_BY_ID, RARITY_MIN_ROUND, RECIPES, priceOf, sellValue, getDef, CHAMPIONS, CHAMPION_LIST, type Rarity, type Stats } from '../data';
 import { RECOMMENDED } from '../data/recommended';
+import { botFirstPick, upgradesFor } from './upgrades';
 import { Rng } from '../sim/rng';
 import { bestSpot, cellsOf, findBagSpot, findSpot, type Board, type Placed } from './grid';
 import { incomeFor, rarityOdds, tierWeights, START_GOLD, SHOP_SIZE } from './run';
@@ -42,6 +43,7 @@ export const EXTRA_WEIGHT: Record<string, Partial<Record<keyof Stats, number>>> 
   kesh: { manaRegen: 0.3, as: 0.2 },
   fizzwick: { manaRegen: 0.5, mana: 0.3 },
   varro: { as: 0.4, lifesteal: 0.3 },
+  hektor: { manaRegen: 0.4, mana: 0.2, haste: 0.2 },
 };
 
 /** Final say over a champion's weights where the recommended order alone builds badly. */
@@ -369,5 +371,10 @@ export function botBoard(round: number, seed: number, budgetMult = botStrength(r
   }
   // sanity: drop anything unknown
   board.items = board.items.filter((i) => getDef(i.defId));
+  // Hektor: upgrades by round, the first pick suited to the build.
+  if (CHAMPIONS[championId].upgrades) {
+    const ups = upgradesFor(championId, round, botFirstPick(board));
+    if (ups.length) board.upgrades = ups;
+  }
   return { name: rng.pick(NAMES), board };
 }

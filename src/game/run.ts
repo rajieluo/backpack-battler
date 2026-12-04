@@ -7,6 +7,7 @@ import { POOL_SIZE, ghosts, newRunId, type GhostRun } from './ghosts';
 import { damageProfile, type DamageProfile } from '../sim/damageProfile';
 import { TUTORIAL_CHAMPION, TUTORIAL_GOLD, TUTORIAL_SEED, TUTORIAL_TARGET, tutorialBoard, tutorialEnemy, tutorialShop, type TutorialState } from './tutorial';
 import { matchLog } from './matchLog';
+import { grantUpgrades } from './upgrades';
 
 export const WINS_TO_WIN = 10;
 export const START_LIVES = 5;
@@ -467,6 +468,8 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   if (isOver(run)) return;
   run.round++;
   run.rerolls = 0;
+  // Hektor: the second skill upgrade and the ultimate upgrade arrive with the round.
+  grantUpgrades(run.championId, run.round, run.board);
   const coins = run.board.items.reduce((s, i) => s + (ITEM_BY_ID[i.defId].goldPerRound ?? 0), 0);
   run.gold += incomeFor(run.round) + coins + (won ? 1 : 0);
   // Tutorial: exactly the gold each scripted round needs.

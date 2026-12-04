@@ -8,7 +8,8 @@ import {
 import { streakBadge } from '../ui/streakBadge';
 import { session } from '../game/session';
 import { drawItem, inlineItems, itemIcon, outlineCells } from '../ui/itemView';
-import { SKILL_ICON, scalingTag, showSkillInfo } from '../ui/skillInfo';
+import { SKILL_ICON, scalingTag, showSkillInfo, upgradedLabel } from '../ui/skillInfo';
+import { needsUpgradePick, pickUpgrade, type SkillUpgrade } from '../game/upgrades';
 import { isRecommendedItem, showBuildInfo } from '../ui/buildInfo';
 import { drawShapeFit, recipesUsing, resultCard, showRecipesFor } from '../ui/recipeView';
 import { C, H, RARITY_COLOR, RARITY_FILL, W, button, floatText, hex, text } from '../ui/theme';
@@ -90,6 +91,46 @@ export class ShopScene extends Phaser.Scene {
     // A second finger tapping while you drag rotates the dragged item (Roger, Dec 1); see ui/singleTouch.ts.
     this.input.on(SECONDARY_TAP, () => this.rotateDrag?.());
     this.render();
+    // Hektor: time to pick the first skill upgrade (after round 4).
+    if (needsUpgradePick(this.run.championId, this.run.round, this.run.board)) this.showUpgradePick();
+  }
+
+  /** Hektor's upgrade pick (Roger, Dec 3): one card per skill; tapping one upgrades it for the rest of the run. */
+  private showUpgradePick() {
+    const run = this.run;
+    const champ = CHAMPIONS[run.championId];
+    const up = champ.upgrades!;
+    const root = this.add.container(0, 0).setDepth(80);
+    const shade = this.add.rectangle(0, 0, W, H, 0x000000, 0.72).setOrigin(0).setInteractive();
+    const PX = 32, PW = W - 64, PY = 250, PH = 760;
+    const g = this.add.graphics();
+    g.fillStyle(0x1b1828, 1).fillRoundedRect(PX, PY, PW, PH, 20);
+    g.lineStyle(3, C.gold, 1).strokeRoundedRect(PX, PY, PW, PH, 20);
+    root.add([shade, g]);
+    root.add(text(this, W / 2, PY + 44, '✦ Choose an upgrade', 32, '#fde68a', { fontStyle: 'bold' }).setOrigin(0.5));
+    root.add(text(this, W / 2, PY + 92, `${champ.name.split(' ')[0]} upgrades one skill now. The other one comes after round ${up.second - 1}, and ${champ.ult.name} after round ${up.ult - 1}.`, 18, '#cfc8e8', { wordWrap: { width: PW - 60 }, align: 'center' }).setOrigin(0.5, 0));
+    const picks: SkillUpgrade[] = ['a1', 'a2'];
+    picks.forEach((pick, i) => {
+      const sk = champ.skills[i];
+      const y = PY + 180 + i * 280;
+      const cg = this.add.graphics();
+      cg.fillStyle(0x2a2440, 1).fillRoundedRect(PX + 24, y, PW - 48, 250, 16);
+      cg.lineStyle(3, 0x8b5cf6, 1).strokeRoundedRect(PX + 24, y, PW - 48, 250, 16);
+      root.add(cg);
+      root.add(text(this, PX + 70, y + 44, SKILL_ICON[sk.fx], 44).setOrigin(0.5));
+      root.add(text(this, PX + 110, y + 24, `${['A1', 'A2'][i]} · ${sk.name}+`, 26, '#f3efe0', { fontStyle: 'bold' }));
+      root.add(text(this, PX + 110, y + 60, 'Tap to upgrade', 16, '#fde68a'));
+      root.add(text(this, PX + 48, y + 100, (sk.upgradeDesc ?? '').replace(/^[^:]*:\s*/, '').replace(/^./, (c) => c.toUpperCase()), 19, '#e7e2f7', { wordWrap: { width: PW - 96 }, lineSpacing: 4 }));
+      const z = this.add.zone(PX + 24, y, PW - 48, 250).setOrigin(0).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => {
+        sfx.play('click');
+        pickUpgrade(run.championId, run.round, run.board, pick);
+        root.destroy();
+        floatText(this, W / 2, PY + 200, `✦ ${sk.name} upgraded`, '#fde68a', 30);
+        this.commit();
+      });
+      root.add(z);
+    });
   }
 
   private get run() {
@@ -379,11 +420,11 @@ export class ShopScene extends Phaser.Scene {
         bg.lineStyle(2, i === 2 ? C.accent : 0x5b4f8a, 1).strokeRoundedRect(x, y, bw, 56, 10);
         L(bg);
         L(text(this, x + 10, y + 28, icons[i], 26).setOrigin(0, 0.5));
-        L(text(this, x + 46, y + 8, `${['A1', 'A2', 'Ult'][i]} · ${names[i]}`, 15, '#f3efe0', { fontStyle: 'bold' }));
+        L(text(this, x + 46, y + 8, `${upgradedLabel(['A1', 'A2', 'Ult'][i], run.board.upgrades, i)} · ${names[i]}`, 15, '#f3efe0', { fontStyle: 'bold' }));
         L(text(this, x + 46, y + 30, scalingTag(champ, i), 13, '#fde68a'));
         const z = this.add.zone(x, y, bw, 56).setOrigin(0).setInteractive({ useHandCursor: true });
         z.on('pointerup', () => {
-          showSkillInfo(this, champ, st, i, { color: C.accent, buildLabel: 'your current build', onClose: () => {}, depth: 60 });
+          showSkillInfo(this, champ, st, i, { color: C.accent, buildLabel: 'your current build', onClose: () => {}, depth: 60, upgrades: run.board.upgrades });
         });
         L(z);
       });
@@ -849,6 +890,7 @@ export class ShopScene extends Phaser.Scene {
   private startFight() {
     const run = this.run;
     if (!this.allowed({ kind: 'fight' }, { x: W - 200, y: H - 90 })) return;
+    if (needsUpgradePick(run.championId, run.round, run.board)) return this.showUpgradePick();
     session.battle = fight(run);
     sfx.play('fightStart');
     saveRun(run);

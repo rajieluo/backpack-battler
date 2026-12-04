@@ -234,6 +234,38 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       line('M166 126 Q170 108 186 104', '#c9b48a', 4) +
       spark(188, 102, 13, '#ffd84d') + spark(194, 94, 6, '#ff7a1a'),
   },
+
+  // Hektor Van Doom, the Doomcaller (Zone Mage): a gaunt mad-genius count with swept-back white hair, a curled black
+  // moustache, a glowing red lens over one eye and a tall-collared crimson cape; his little red-eyed satellite hovers beside him.
+  hektor: {
+    bg: ['#9b2335', '#1c0b14'],
+    art:
+      // cape with a tall pointed collar
+      path('M20 204 Q30 150 100 140 Q170 150 180 204Z', '#3b1530') +
+      both(path('M44 150 L30 96 L76 138Z', '#8c1c2c') + path('M40 140 L34 108 L66 136Z', '#b8343f', NS)) +
+      path('M84 150 L100 186 L116 150Z', '#f1e4c3') + path('M94 156 L100 176 L106 156Z', '#c0392b', NS) +
+      // neck and face, long and gaunt
+      rect(86, 128, 28, 20, '#e8d2c0') +
+      path('M64 96 Q62 140 100 150 Q138 140 136 96 Q134 60 100 58 Q66 60 64 96Z', '#ecd7c4') +
+      path('M70 112 Q76 136 92 142 Q78 130 76 110Z', 'rgba(120,60,60,0.25)', NS) +
+      // swept-back white hair
+      path('M60 96 Q50 50 96 40 Q140 36 146 80 Q150 92 140 98 Q136 70 118 62 Q96 70 70 70 Q62 80 60 96Z', '#f4f1ea') +
+      path('M58 78 L36 58 L64 64Z M142 74 L166 52 L140 60Z M80 46 L70 22 L96 40Z M110 42 L126 20 L118 46Z', '#f4f1ea') +
+      // brows
+      line('M70 86 L92 92 M108 92 L130 84', O, 6) +
+      // eyes: one narrowed, one behind a glowing red lens
+      path('M74 100 Q82 96 90 100 Q82 104 74 100Z', '#fff', 'stroke-width="3"') + circ(82, 100, 2.6, O, NS) +
+      circ(118, 100, 15, '#f2b631') + circ(118, 100, 10, '#ff3b30', 'stroke-width="3"') + circ(114, 96, 3.5, '#ffd0c8', NS) +
+      line('M133 102 Q140 118 134 134', '#f2b631', 3) +
+      // nose and curled moustache, thin smirk
+      path('M98 102 L92 122 L102 122', 'none', `stroke="${O}" stroke-width="3"`) +
+      path('M100 126 Q86 122 74 130 Q66 136 70 126 Q80 116 100 122 Q120 116 130 126 Q134 136 126 130 Q114 122 100 126Z', '#1a1418') +
+      path('M88 136 Q100 140 114 134', 'none', `stroke="${O}" stroke-width="3"`) +
+      // the satellite: grey orb with a red eye and solar wings
+      rect(132, 46, 16, 10, '#2c3e70', 'stroke-width="2"') + rect(168, 46, 16, 10, '#2c3e70', 'stroke-width="2"') +
+      circ(158, 52, 14, '#8796a8') + circ(158, 52, 6, '#ff3b30', NS) + circ(154, 47, 3, 'rgba(255,255,255,0.5)', NS) +
+      path('M154 66 L162 66 L166 80 L150 80Z', 'rgba(255,70,60,0.55)', NS),
+  },
 };
 
 /** A full SVG document for one champion portrait, `px` pixels square and clipped to a circle. Null if there is no art. */

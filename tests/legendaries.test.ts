@@ -19,6 +19,7 @@ const LEGENDARY: Record<string, string> = {
   kesh: 'nightfall_kris',
   fizzwick: 'blast_powder_barrel',
   varro: 'hundredfold_scabbard',
+  hektor: 'doomsday_array',
 };
 
 describe('Legendary items: one per champion', () => {

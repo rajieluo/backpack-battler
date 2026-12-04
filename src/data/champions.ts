@@ -335,5 +335,67 @@ const VARRO: ChampionDef = {
   starter: ['wooden_sword', 'warded_bracer'],
 };
 
-export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH, fizzwick: FIZZWICK, varro: VARRO };
-export const CHAMPION_LIST: ChampionDef[] = [BRAKKA, LYRA, PEBBLE, WREN, KESH, FIZZWICK, VARRO];
+/**
+ * Balance (Dec 4, scripts/hektor.ts vs bots, N=40): ~50% overall (r1 42, r3 41, r5 53, r7 49, r9 56, r11 61, r13 50).
+ * First draft (Lazer 10 + 25% AP, Orbital 30 + 60% AP) was ~68% and ran away late, so the AP ratios came down and the bases up.
+ * Strong vs Lyra, Kesh and Wren; Pebble counters him.
+ */
+/**
+ * Hektor Van Doom, the Doomcaller (Roger, Dec 3): ranged AP zone mage. Doom Lazer lines up beams on the enemy's path,
+ * Slow Field holds it in place, and Orbital Lazer drops at once on an enemy caught in a field. Upgrades (Roger): pick
+ * Lazer+ or Field+ after round 4, the other after round 7, and the ultimate after round 10.
+ */
+export const HEKTOR: ChampionDef = {
+  id: 'hektor',
+  name: 'Hektor Van Doom',
+  title: 'the Doomcaller',
+  role: 'Zone Mage',
+  baseHp: 92,
+  hpPerRound: 10,
+  baseAd: 8,
+  attackSpeed: 0.65,
+  body: { radius: 28, speed: 250, attackRange: 260, chase: 0 },
+  icon: '🛰️',
+  passive: 'Doom Mark: enemies in his fire walls, fire pools or Slow Fields take 10% more damage from his skills and ultimate. Upgrades: pick Lazer+ or Field+ after round 4; the other comes after round 7, Orbital Lazer+ after round 10. Zaps deal 60% AD + 10% AP magic.',
+  ultimate: 'Orbital Lazer: charges as you spend mana on skills and land basic attacks. Each time it fills, a target circle locks onto the enemy and drifts after it, then a beam from the sky strikes it after 1.5s. If the enemy is inside a Slow Field, the beam drops at once.',
+  armorMult: 1,
+  apMult: 1,
+  baseArmor: 14,
+  baseMr: 20,
+  mana: { start: 30, regen: 6, max: 100 },
+  auto: { projectile: { speed: 750 }, adRatio: 0.6, apRatio: 0.1, magic: true },
+  skills: [
+    {
+      name: 'Doom Lazer',
+      desc: 'Doom Lazer (25 mana, 4s cooldown): a warning line runs from the enemy toward where it is heading, then a beam fires along it for 13 + 10% AP magic damage.',
+      upgradeDesc: 'Lazer+: the beam fires a second time on the same line, and the line burns as a fire wall for 3s (2 + 2% AP magic damage per second to an enemy touching it).',
+      cost: 25,
+      cooldown: 4,
+      range: 320,
+      fx: 'beam',
+      damage: { base: 13, ap: 0.1, magic: true },
+      beam: { length: 170, width: 30, delay: 0.3, spread: Math.PI / 3, again: 0.6, wall: { duration: 3, base: 2, ap: 0.02 } },
+    },
+    {
+      name: 'Slow Field',
+      desc: 'Slow Field (20 mana, 6s cooldown): a field (radius 90) lands on the enemy for 2.5s. Inside it the enemy moves 35% slower, and Hektor\'s next basic attack after it is caught deals 40% more.',
+      upgradeDesc: 'Field+: an enemy inside the field is pulled toward its centre.',
+      cost: 20,
+      cooldown: 6,
+      range: 320,
+      fx: 'field',
+      field: { radius: 90, duration: 2.5, slow: 0.35, autoAmp: 0.4, pull: 100 },
+    },
+  ],
+  doomMark: 0.1,
+  upgrades: { first: 5, second: 8, ult: 11 },
+  ult: {
+    kind: 'orbital', name: 'Orbital Lazer', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 150, radius: 80,
+    damage: { base: 36, ap: 0.3 },
+    upgrade: { lock: 1, pool: { duration: 3, base: 4, ap: 0.08 } },
+  },
+  starter: ['blasting_wand', 'iron_plate'],
+};
+
+export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH, fizzwick: FIZZWICK, varro: VARRO, hektor: HEKTOR };
+export const CHAMPION_LIST: ChampionDef[] = [BRAKKA, LYRA, PEBBLE, WREN, KESH, FIZZWICK, VARRO, HEKTOR];
