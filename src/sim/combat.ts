@@ -72,7 +72,7 @@ export type BattleEvent =
   /** `side`'s trap snared the enemy for `duration` s. */
   | { t: number; kind: 'snare'; side: Side; duration: number }
   /** Berserker's Heart: `side` went Berserk (+amp damage, 0 = it ended). */
-  | { t: number; kind: 'berserk'; side: Side; amp: number; duration: number }
+  | { t: number; kind: 'berserk'; side: Side; as: number; duration: number }
   /** Nightfall Kris: `side`'s ultimate reset skill `slot`. */
   | { t: number; kind: 'reset'; side: Side; slot: 0 | 1 }
   /** Fizzwick: `side` dropped trap `id` (a Blast Mine or a Tar Pot puddle) at x, y, radius r. */
@@ -295,9 +295,9 @@ interface FighterRt extends FighterStats {
   /** Legendaries (Unique, strongest copy applies). Starcaller's Galaxy: the ultimate lays a ring of spinning stars. */
   starTrap: { stars: number; ring: number; starR: number; revs: number; duration: number; startCharge: number } | null;
   /** Berserker's Heart: the Berserk effect, how much armor/MR it took away, its damage bonus and when it ends. */
-  berserk: { share: number; ampPer: number; duration: number } | null;
+  berserk: { share: number; asPer: number; duration: number } | null;
   berserkLost: [number, number];
-  berserkAmp: number;
+  berserkAs: number;
   berserkUntil: number;
   /** Worldspine Core: boulders the ultimate drops. */
   ultRocks: number;
@@ -502,9 +502,9 @@ function buildFighter(f: FighterInput): FighterRt {
     giantSlayer: Math.max(0, ...items.map((i) => i.def.giantSlayer ?? 0)),
     // Legendaries are Unique: the strongest copy applies.
     starTrap: items.map((i) => i.def.starTrap).find((x) => !!x) ?? null,
-    berserk: items.map((i) => i.def.berserk).filter((b) => !!b).sort((a, b) => b!.ampPer - a!.ampPer)[0] ?? null,
+    berserk: items.map((i) => i.def.berserk).filter((b) => !!b).sort((a, b) => b!.asPer - a!.asPer)[0] ?? null,
     berserkLost: [0, 0],
-    berserkAmp: 0,
+    berserkAs: 0,
     berserkUntil: -1,
     ultRocks: Math.max(0, ...items.map((i) => i.def.ultRocks ?? 0)),
     rockBuff: items.map((i) => i.def.rockBuff).find((b) => !!b) ?? null,
@@ -1230,8 +1230,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Fallen King's Edge: physical damage grows against enemies with more max HP than you (answers Pebble's HP stacking).
     if (src !== 'thorns' && !magic && attacker.giantSlayer > 0 && f.maxHp > attacker.maxHp)
       amount *= 1 + Math.min(GIANT_SLAYER_CAP, (attacker.giantSlayer * (f.maxHp - attacker.maxHp)) / 100);
-    // Berserker's Heart: Berserk raises all damage the attacker deals.
-    if (t <= attacker.berserkUntil) amount *= 1 + attacker.berserkAmp;
     // Doom Mark (Hektor): skills and the ultimate hit harder on an enemy standing in his zones.
     if (attacker.champ.doomMark && (src === 'skill' || src === 'ult') && inDoomZone(F.indexOf(attacker) as Side)) amount *= 1 + attacker.champ.doomMark;
     const pen = magic ? attacker.magicPen : src === 'thorns' ? 0 : attacker.armorPen;
@@ -1354,7 +1352,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const r = takeDamage(foe, extra, t, true, 'skill');
       events.push({ t, kind: 'hit', side, uid: -1, amount: extra, blocked: r.blocked, crit: false, magic: true, skill: 'Field Shot' });
     }
-    // Berserker's Heart: hits while Berserk don't charge the ultimate, else max attack speed refills it and Berserk never ends (Roger).
+    // Berserker's Heart: hits while Berserk don't charge the ultimate (Roger).
     if (t > f.berserkUntil && ultCharging(f, t)) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
     if (f.rampAs && f.rampStacks < f.rampAs.max) f.rampStacks++;
     if (f.lifesteal > 0 && dealt > 0) {
@@ -1640,9 +1638,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     f.armor += f.berserkLost[0];
     f.mr += f.berserkLost[1];
     f.berserkLost = [0, 0];
-    f.berserkAmp = 0;
+    f.berserkAs = 0;
     f.berserkUntil = -1;
-    events.push({ t, kind: 'berserk', side, amp: 0, duration: 0 });
+    events.push({ t, kind: 'berserk', side, as: 0, duration: 0 });
   };
 
   // Items that start a Growth champion bigger (Garnet Shard, Mountainheart).
@@ -1684,8 +1682,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         let as = 1 + f.as * (f.champ.asRatio ?? 1) + f.rampStacks * (f.rampAs?.perAttack ?? 0);
         if (t <= f.hasteUntil) as += f.hasteAs;
         if (t <= f.skillHasteUntil) as += f.skillHasteAs;
-        // Berserker's Heart: attack speed maxed out while Berserk (the cap below applies), back to normal after.
-        if (t <= f.berserkUntil) as = Infinity;
+        // Berserker's Heart: bonus attack speed while Berserk, from the armor it took.
+        if (t <= f.berserkUntil) as += f.berserkAs;
         // League-style cap: at most MAX_ATTACKS_PER_SEC basic attacks per second.
         as = Math.min(as, MAX_ATTACKS_PER_SEC / f.champ.attackSpeed);
         if (t <= f.slowUntil) as *= 1 - f.slowPct;
@@ -1805,7 +1803,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           const amt = Math.round(f.maxHp * ult.shieldMaxHp);
           addShield(f, amt);
           events.push({ t, kind: 'ult', side, amount: amt });
-          // Berserker's Heart: trade armor and magic resist for damage while the ultimate lasts.
+          // Berserker's Heart: trade armor and magic resist for attack speed while the ultimate lasts.
           if (f.berserk) {
             if (f.berserkUntil >= 0) endBerserk(side, t);
             const lostA = Math.round(Math.max(0, f.armor) * f.berserk.share);
@@ -1813,9 +1811,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
             f.armor -= lostA;
             f.mr -= lostM;
             f.berserkLost = [lostA, lostM];
-            f.berserkAmp = (lostA + lostM) * f.berserk.ampPer;
+            f.berserkAs = (lostA + lostM) * f.berserk.asPer;
             f.berserkUntil = t + f.berserk.duration;
-            events.push({ t, kind: 'berserk', side, amp: round1(f.berserkAmp), duration: f.berserk.duration });
+            events.push({ t, kind: 'berserk', side, as: round1(f.berserkAs), duration: f.berserk.duration });
           }
         }
       } else if (ult.kind === 'grow') {

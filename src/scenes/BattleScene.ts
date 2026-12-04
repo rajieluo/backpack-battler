@@ -1472,10 +1472,10 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'berserk': {
-        if (e.amp <= 0) break;
+        if (e.as <= 0) break;
         const p = this.ballPos(e.side);
         this.wave(e.side, this.rad(e.side) * AS + 40, 0xdc2626, true);
-        floatText(this, p.x, p.y + 60, `BERSERK +${Math.round(e.amp * 100)}% dmg`, '#f87171', 24);
+        floatText(this, p.x, p.y + 60, `BERSERK +${Math.round(e.as * 100)}% AS`, '#f87171', 24);
         break;
       }
       case 'reset': {

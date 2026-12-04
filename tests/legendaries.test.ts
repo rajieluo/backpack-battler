@@ -42,11 +42,11 @@ describe('Legendary items: one per champion', () => {
     expect(migrateId('heart_of_stone')).toBe('berserkers_heart');
   });
 
-  it("Berserker's Heart: Ironclad Challenge halves armor and MR for 4s, raises damage and attack speed, then gives them back", () => {
+  it("Berserker's Heart: Ironclad Challenge halves armor and MR for 4s, raises attack speed by the armor and MR lost, then gives them back", () => {
     let seen = 0;
     for (let seed = 1; seed <= 10; seed++) {
       const r = simulate(fighter('brakka', ['berserkers_heart', 'bramble_mail']), fighter('lyra'), seed);
-      const on = r.events.find((e) => e.kind === 'berserk' && e.amp > 0);
+      const on = r.events.find((e) => e.kind === 'berserk' && e.as > 0);
       if (!on || on.kind !== 'berserk') continue;
       const before = r.snapshots.find((s) => s.t >= on.t - 0.1 - 1e-9)!;
       const during = r.snapshots.find((s) => s.t >= on.t + 0.5);
@@ -54,10 +54,11 @@ describe('Legendary items: one per champion', () => {
       seen++;
       expect(during.armor[0]).toBeLessThan(before.armor[0] * 0.6);
       expect(during.mr[0]).toBeLessThan(before.mr[0] * 0.6);
-      // 1% damage per point of armor and MR lost
+      // 1.5% attack speed per point of armor and MR lost
       const lost = before.armor[0] - during.armor[0] + before.mr[0] - during.mr[0];
-      expect(on.amp).toBeGreaterThan(lost * 0.01 * 0.8);
-      const off = r.events.find((e) => e.kind === 'berserk' && e.amp === 0 && e.t > on.t);
+      expect(on.as).toBeGreaterThan(lost * 0.015 * 0.8);
+      expect(on.as).toBeLessThan(lost * 0.015 * 1.2);
+      const off = r.events.find((e) => e.kind === 'berserk' && e.as === 0 && e.t > on.t);
       if (off) {
         expect(off.t - on.t).toBeLessThanOrEqual(4.05);
         const after = r.snapshots.find((s) => s.t >= off.t)!;
