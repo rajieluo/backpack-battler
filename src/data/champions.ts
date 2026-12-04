@@ -261,7 +261,7 @@ export const FIZZWICK: ChampionDef = {
       cooldown: 3,
       range: 9999,
       fx: 'mine',
-      damage: { base: 6, ap: 0.15, magic: true },
+      damage: { base: 8, ap: 0.15, magic: true },
       trap: { radius: 55, arm: 0.5, max: 6, look: 'mine' },
     },
     {
@@ -337,7 +337,7 @@ const VARRO: ChampionDef = {
 
 /**
  * Balance (Dec 4, scripts/hektor.ts vs bots, N=40), Roger: weak early, stronger once the upgrades land.
- * AD 4, Laser 5s cooldown, 6 + 15% AP, skill range 280; Field Shot 4 + 10% AP; Orbital 30 + 20% AP; no ult upgrade.
+ * AD 4, Laser 5s cooldown, 8 + 15% AP, skill range 280; Field Shot 4 + 10% AP; Orbital 30 + 20% AP; no ult upgrade.
  * Sim: r1 16, r3 21, r5 55, r7 53, r9 59, r11 63, r13 51 (avg 45).
  */
 /**
@@ -367,13 +367,13 @@ export const HEKTOR: ChampionDef = {
   skills: [
     {
       name: 'Doom Laser',
-      desc: 'Doom Laser (25 mana, 5s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 6 + 15% AP magic damage.',
+      desc: 'Doom Laser (25 mana, 5s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 8 + 15% AP magic damage.',
       upgradeDesc: 'Laser+: the beam leaves its line burning as a fire wall until the next Doom Laser (2 + 4% AP magic damage per second to an enemy touching it).',
       cost: 25,
       cooldown: 5,
       range: 280,
       fx: 'beam',
-      damage: { base: 6, ap: 0.15, magic: true },
+      damage: { base: 8, ap: 0.15, magic: true },
       beam: { length: 260, width: 30, delay: 0.3, spread: Math.PI / 12, back: 40, wall: { duration: Infinity, base: 2, ap: 0.04 } },
     },
     {
@@ -393,7 +393,7 @@ export const HEKTOR: ChampionDef = {
     kind: 'orbital', name: 'Orbital Laser', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 120, radius: 90,
     damage: { base: 30, ap: 0.2 },
   },
-  starter: ['blasting_wand', 'iron_plate'],
+  starter: ['blasting_wand', 'glimmer_mote'],
 };
 
 export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH, fizzwick: FIZZWICK, varro: VARRO, hektor: HEKTOR };
