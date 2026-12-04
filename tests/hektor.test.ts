@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulate, type BattleEvent } from '../src/sim/combat';
-import { CHAMPIONS, HEKTOR, RECIPES, ITEM_BY_ID } from '../src/data';
+import { CHAMPIONS, HEKTOR, ITEM_BY_ID } from '../src/data';
 import type { Board, Placed, Upgrade } from '../src/game/grid';
 import { botBoard } from '../src/game/bot';
 import { restoreBoard } from '../src/game/ghosts';
@@ -18,9 +18,8 @@ const orbital = (e: BattleEvent): e is Extract<BattleEvent, { kind: 'orbital' }>
 const hits = (r: ReturnType<typeof simulate>, side: 0 | 1, skill: string) => r.events.filter((e) => e.kind === 'hit' && e.side === side && e.skill === skill);
 
 describe('Hektor Van Doom, the Doomcaller', () => {
-  it('starts with Blasting Wand + Garnet Shard (Roger, Dec 4: his pick even though they combine into Wailing Mask)', () => {
-    expect(HEKTOR.starter).toEqual(['blasting_wand', 'garnet_shard']);
-    expect(RECIPES.some((r) => r.a === 'blasting_wand' && r.b === 'garnet_shard')).toBe(true);
+  it('starts with Primer Tome + Garnet Shard (Roger, Dec 4)', () => {
+    expect(HEKTOR.starter).toEqual(['primer_tome', 'garnet_shard']);
   });
 
   it('short champion text', () => {
