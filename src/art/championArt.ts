@@ -241,15 +241,17 @@ export const CHAMPION_ART: Record<string, Portrait> = {
   hektor: {
     bg: ['#2a9d8f', '#0c2b2e'],
     art:
-      // cloak and plated shoulders
+      // cloak
       path('M10 204 Q20 146 100 136 Q180 146 190 204Z', '#4a1424') +
-      path('M100 140 L74 204 M100 140 L126 204', 'none', `stroke="rgba(0,0,0,0.25)" stroke-width="4"`) +
-      both(path('M30 170 Q36 140 70 136 L80 160 Q56 164 40 182Z', '#8d97a3') + line('M44 162 Q56 150 72 146', '#c3cbd4', 3)) +
+      // hood: it drapes all the way down over the shoulders into the cloak (Roger)
+      path('M26 204 Q30 160 40 132 Q28 80 56 46 Q100 8 144 46 Q172 80 160 132 Q170 160 174 204Z', '#6b1a2c') +
+      path('M100 150 L80 204 M100 150 L120 204', 'none', `stroke="rgba(0,0,0,0.25)" stroke-width="4"`) +
+      // plated shoulders resting on the hood
+      both(path('M30 172 Q36 142 70 138 L80 160 Q56 164 40 184Z', '#8d97a3') + line('M44 162 Q56 150 72 146', '#c3cbd4', 3)) +
       // armoured gorget and gold clasp
       path('M72 140 Q100 158 128 140 L124 160 Q100 172 76 160Z', '#6f7a86') +
       circ(100, 160, 10, '#d4a72c') + circ(100, 160, 4.5, '#7a5a12', NS) +
-      // hood (outer, then inner shadow)
-      path('M42 140 Q30 80 56 46 Q100 8 144 46 Q170 80 158 140 Q130 128 100 128 Q70 128 42 140Z', '#6b1a2c') +
+      // the hood's dark opening and a sheen on top
       path('M58 128 Q50 84 68 60 Q100 34 132 60 Q150 84 142 128 Q120 120 100 120 Q80 120 58 128Z', '#1a0a10', NS) +
       line('M56 52 Q100 20 144 52', 'rgba(255,255,255,0.18)', 4) +
       // iron faceplate (Roger's reference: a smooth, rounded steel mask, wide at the brow and tapering to the chin)
