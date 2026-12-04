@@ -129,6 +129,21 @@ describe('share run', () => {
     expect(url.length).toBeLessThan(80);
   });
 
+  it('shared runs name the ghost players fought, bots as Bot', () => {
+    const run = newRun(22, 'kesh');
+    applyResult(run, fight(run, false));
+    applyResult(run, fight(run, false));
+    const g = structuredClone(ghosts.get(run.runId!)!);
+    const [r1, r2] = Object.values(g.rounds).sort((a, b) => a.round - b.round);
+    r1.fight!.opp = { ...r1.fight!.opp, kind: 'ghost', runId: 'abc', name: 'Night Owl' };
+    const s = sharedFromGhost(g)!;
+    expect(s.history[0].enemy).toBe('Night Owl');
+    expect(s.history[0].ghost).toBe('abc');
+    expect(s.history[1].enemy).toBe('Bot');
+    r2.fight!.opp = { ...r2.fight!.opp, kind: 'ghost', name: undefined };
+    expect(sharedFromGhost(g)!.history[1].enemy).toBe('Player ghost');
+  });
+
   it('stores the run (with the last enemy board) before handing out a short link', async () => {
     const saved: any[] = [];
     const pool = new GhostPool();

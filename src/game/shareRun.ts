@@ -165,7 +165,8 @@ export function sharedFromGhost(g: GhostRun): SharedRun | null {
     return {
       round: r.round, won: !!r.won,
       wins: r.wins + (r.won ? 1 : 0), lives: r.lives - (r.won ? 0 : 1),
-      enemy: champ ? CHAMPIONS[champ].name : ghost ? 'Player ghost' : 'Bot',
+      // Opponent's player name (Roger, Dec 4); runs logged before names were saved say "Player ghost".
+      enemy: ghost ? safeName(opp?.name) || 'Player ghost' : 'Bot',
       ...(ghost ? { ghost: opp?.runId ?? '?' } : {}),
       ...(champ ? { champions: [g.championId, champ] as [string, string] } : {}),
       ...(r.fight ? { duration: r.fight.duration } : {}),
