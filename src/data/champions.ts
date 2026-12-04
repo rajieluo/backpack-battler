@@ -368,13 +368,13 @@ export const HEKTOR: ChampionDef = {
     {
       name: 'Doom Laser',
       desc: 'Doom Laser (25 mana, 5s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 8 + 15% AP magic damage.',
-      upgradeDesc: 'Laser+: the beam leaves its line burning as a fire wall until the next Doom Laser (2 + 4% AP magic damage per second to an enemy touching it).',
+      upgradeDesc: 'Laser+: the beam leaves its line burning as a fire wall until the next Doom Laser (2 + 3% AP magic damage per second to an enemy touching it).',
       cost: 25,
       cooldown: 5,
       range: 280,
       fx: 'beam',
       damage: { base: 8, ap: 0.15, magic: true },
-      beam: { length: 260, width: 30, delay: 0.3, spread: Math.PI / 12, back: 40, wall: { duration: Infinity, base: 2, ap: 0.04 } },
+      beam: { length: 260, width: 30, delay: 0.3, spread: Math.PI / 12, back: 40, wall: { duration: Infinity, base: 2, ap: 0.03 } },
     },
     {
       name: 'Slow Field',
