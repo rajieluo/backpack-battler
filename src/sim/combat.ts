@@ -1510,12 +1510,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     if (sk.field) {
       const fd = sk.field;
       const upg = f.up.has(slot === 0 ? 'a1' : 'a2');
+      // Each Slow Field lasts until the next one replaces it (Roger).
+      fields = fields.filter((z) => z.side !== side);
       fields.push({
         side, x: foe.x, y: foe.y, r: fd.radius, until: t + fd.duration, slow: fd.slow, pull: upg ? fd.pull : 0, caught: false,
         land: (t2) => {
           if (t2 <= foe.itemStasisUntil) return;
           f.autoAmp = fd.autoAmp;
-          events.push({ t: t2, kind: 'slow', side, duration: fd.duration });
+          events.push({ t: t2, kind: 'slow', side, duration: Math.min(fd.duration, MAX_TIME) });
           land(t2);
         },
       });

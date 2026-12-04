@@ -212,7 +212,7 @@ export interface SkillDef {
    */
   beam?: { length: number; width: number; delay: number; spread: number; again: number; wall: { duration: number; base: number; ap: number } };
   /**
-   * Slow Field (Hektor): a field of radius `radius` lands on the enemy and stays `duration` s. While inside, the enemy moves
+   * Slow Field (Hektor): a field of radius `radius` lands on the enemy and stays `duration` s (Infinity = until the caster's next field replaces it). While inside, the enemy moves
    * `slow` slower; the first time a field catches it, the caster's next basic attack that lands deals `autoAmp` more.
    * Upgraded: while inside, the enemy is pulled toward the field's centre at `pull` units/s.
    */
