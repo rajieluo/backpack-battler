@@ -107,13 +107,13 @@ export class EndScene extends Phaser.Scene {
     if (this.shared) {
       text(this, 190, 168, `${this.shared.playerName ? `👤 ${this.shared.playerName}` : 'Shared run'} · ${when(r.endedAt)}`, 22, '#a59fc0');
       text(this, 60, 260, 'Run history', 30, '#f3efe0', { fontStyle: 'bold' });
-      // Builds (Roger, Dec 4): rows with a board open it; "Final builds" opens the last fight.
+      // Builds (Roger, Dec 4): only the final fight's builds, from the "Final builds" button; rows don't open.
       const last = r.history.length - 1;
       const hasBoards = !!(r.history[last]?.board || r.history[last]?.enemyBoard);
       if (hasBoards) button(this, W - 165, 278, 250, 60, '🔎 Final builds', () => this.showRound(last), { size: 23, fill: 0x166534 });
       // Links made before builds were added (or by a page loaded before that update) carry results only.
       else text(this, W - 60, 278, 'No builds in this link\n(shared from an older version)', 17, '#a59fc0', { align: 'right' }).setOrigin(1, 0.5);
-      this.drawRounds(r.history, (i) => this.hasBoard(i));
+      this.drawRounds(r.history, false);
       // Hook for ghost challenges (accounts work): `this.shared.runId` is the run's key in the ghost
       // pool, so a "⚔ Fight this ghost" button can go next to Play once challenges exist.
       button(this, W / 2, H - 110, 500, 90, '🎒 Play Backpack Battler', () => {
@@ -148,11 +148,6 @@ export class EndScene extends Phaser.Scene {
         this.scene.start('menu');
       }, { size: 28, fill: 0x166534 });
     }
-  }
-
-  private hasBoard(i: number) {
-    const h = this.viewing?.history[i];
-    return !!(h?.board || h?.enemyBoard);
   }
 
   /** Short share link: fetch the stored run, then show it like any shared run. */
@@ -272,12 +267,14 @@ export class EndScene extends Phaser.Scene {
     side(166 + boxH + 14, 1, sh ? (rec.ghost ? 'Player ghost' : 'Bot') : rec.enemy, them, rec.enemyBoard);
 
     const by = H - 100;
+    const close = button(this, W / 2, by, 220, 76, 'Close', () => this.closeOverlay(), { size: 24, fill: C.buttonHi });
+    // Shared runs show only the final builds (Roger, Dec 4): no paging through rounds.
+    if (this.shared) { o.add(close); return; }
     const prev = button(this, 130, by, 170, 76, '‹ Prev', () => this.showRound(i - 1), { size: 24 });
     const next = button(this, W - 130, by, 170, 76, 'Next ›', () => this.showRound(i + 1), { size: 24 });
-    // A shared link only carries the last fight's boards.
-    prev.setEnabled(i > 0 && (!this.shared || this.hasBoard(i - 1)));
-    next.setEnabled(i < hist.length - 1 && (!this.shared || this.hasBoard(i + 1)));
-    o.add([prev, next, button(this, W / 2, by, 220, 76, 'Close', () => this.closeOverlay(), { size: 24, fill: C.buttonHi })]);
+    prev.setEnabled(i > 0);
+    next.setEnabled(i < hist.length - 1);
+    o.add([prev, next, close]);
   }
 
   /**

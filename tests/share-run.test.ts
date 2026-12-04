@@ -121,7 +121,7 @@ describe('share run', () => {
     expect(s.lives).toBe(run.lives);
     expect(s.history.map((h) => h.won)).toEqual(run.history.map((h) => h.won));
     expect(s.history.map((h) => h.champions?.[1])).toEqual(run.history.map((h) => h.champions?.[1]));
-    expect(s.history.every((h) => h.board)).toBe(true);
+    expect(s.history.map((h) => !!h.board)).toEqual(s.history.map((_, i) => i === s.history.length - 1));
     expect(s.history[s.history.length - 1].enemyBoard).toBeTruthy();
     expect(isShortCode(run.runId!)).toBe(true);
     expect(isShortCode(encodeShare(summarize(run)))).toBe(false);

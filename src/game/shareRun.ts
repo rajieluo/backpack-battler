@@ -152,7 +152,7 @@ export const shortShareUrl = (runId: string, base = shareBase()) => `${base}?${S
 /** A short link's code is a bare run id (no dots); long codes always have dots. */
 export const isShortCode = (code: string | null | undefined): code is string => !!code && /^[a-z0-9-]{6,40}$/.test(code);
 
-/** A stored run as the shared results page shows it: every round with your board, both boards in the last fight. */
+/** A stored run as the shared results page shows it: both boards of the last fight only (Roger, Dec 4). */
 export function sharedFromGhost(g: GhostRun): SharedRun | null {
   if (!g || !CHAMPIONS[g.championId]) return null;
   const rounds = Object.values(g.rounds ?? {}).filter((r) => typeof r.won === 'boolean').sort((a, b) => a.round - b.round);
@@ -169,7 +169,7 @@ export function sharedFromGhost(g: GhostRun): SharedRun | null {
       ...(ghost ? { ghost: opp?.runId ?? '?' } : {}),
       ...(champ ? { champions: [g.championId, champ] as [string, string] } : {}),
       ...(r.fight ? { duration: r.fight.duration } : {}),
-      board: r.board,
+      ...(last && r.board ? { board: r.board } : {}),
       ...(last && g.final?.enemyBoard ? { enemyBoard: g.final.enemyBoard } : {}),
     };
   });
