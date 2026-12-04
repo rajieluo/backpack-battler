@@ -83,7 +83,7 @@ export const ITEMS: ItemDef[] = [
     desc: '+20 attack damage. +25% crit chance. +20% attack speed. Your skills and ultimate can crit. Unique: skill crits don\'t stack.', stats: { ad: 20, crit: 0.25, as: 0.2 }, skillCrit: true },
   { kind: 'item', id: 'crimson_drinker', name: 'Crimson Drinker', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🩸', price: 12,
     desc: '+33 attack damage. +16% lifesteal (heals only from basic attacks). Overhealing becomes shield (up to 60). Unique: the overheal shield doesn\'t stack.', stats: { ad: 33, lifesteal: 0.16 }, overhealShieldCap: 60 },
-  { kind: 'item', id: 'angels_bargain', name: "Angel's Bargain", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Armor'], icon: '👼', price: 12,
+  { kind: 'item', id: 'angels_bargain', name: "Angel's Bargain", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '👼', price: 12,
     desc: '+20 attack damage. +15 armor. Once per battle, when you would die, revive with 30% HP. Unique: only one revive per battle.', stats: { ad: 20, armor: 15 }, revive: { hpPct: 0.3 } },
   { kind: 'item', id: 'galeshot_longbow', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🎯', price: 12,
     desc: "+25 attack damage, +40% attack speed. Your physical damage ignores 30% of the enemy's armor. Unique: armor pen doesn't stack.", stats: { ad: 25, as: 0.4 }, armorPen: 0.3 },
@@ -124,7 +124,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'natures_bulwark', name: "Nature's Bulwark", rarity: 'Epic', w: 2, h: 3, tags: ['Armor'], icon: '🌿',
     desc: '+85 magic resist. +20 armor. +16 haste. +25 max HP.', stats: { mr: 85, armor: 20, haste: 16, hp: 25 } },
   // Bruiser (League's Giant's Belt + hammer → Titanic Hydra / Sterak's): HP + AD, hits harder the bigger you are
-  { kind: 'item', id: 'colossus_maul', name: 'Colossus Maul', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Armor'], icon: '🪓',
+  { kind: 'item', id: 'colossus_maul', name: 'Colossus Maul', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🪓',
     desc: "+10 attack damage. +95 max HP. Crushing Blow: at most once every 2s, a basic attack deals 2% of your max HP as bonus physical damage and (melee only) stuns for 0.2s. Unique: Crushing Blow doesn't stack.", stats: { ad: 10, hp: 95 }, crushingBlow: { maxHpPct: 0.02, stun: 0.2, cooldown: 2 } },
   // Pebble's items: HP that feeds Growth
   { kind: 'item', id: 'mountainheart', name: 'Mountainheart', rarity: 'Epic', w: 2, h: 3, tags: ['Gem', 'Armor'], icon: '🏔️',
