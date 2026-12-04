@@ -1,5 +1,6 @@
-import { ITEMS, ITEM_BY_ID, RARITY_MIN_ROUND, RECIPES, priceOf, sellValue, getDef, CHAMPIONS, CHAMPION_LIST, type Rarity, type Stats } from '../data';
+import { ITEMS, ITEM_BY_ID, RARITY_MIN_ROUND, RECIPES, priceOf, sellValue, getDef, CHAMPIONS, CHAMPION_LIST, isReleased, type Rarity, type Stats } from '../data';
 import { RECOMMENDED } from '../data/recommended';
+import { botFirstPick, upgradesFor } from './upgrades';
 import { Rng } from '../sim/rng';
 import { bestSpot, cellsOf, findBagSpot, findSpot, type Board, type Placed } from './grid';
 import { incomeFor, rarityOdds, tierWeights, START_GOLD, SHOP_SIZE } from './run';
@@ -19,7 +20,9 @@ export function starterBoard(nextUid: () => number, championId = 'brakka'): Boar
 export const itemPoolFor = (championId: string) => ITEMS.filter((i) => !i.champion || i.champion === championId);
 
 /** Picks the champion a bot plays this fight. */
-export const botChampion = (seed: number) => new Rng(seed ^ 0x5bd1e995).pick(CHAMPION_LIST).id;
+/** Released champions only (Roger, Dec 4): unreleased ones never show up as bots. */
+const BOT_CHAMPIONS = CHAMPION_LIST.filter((c) => isReleased(c.id));
+export const botChampion = (seed: number) => new Rng(seed ^ 0x5bd1e995).pick(BOT_CHAMPIONS).id;
 
 /** Share of a player's total earnings a bot gets to spend (weaker early so new players can win). */
 export const botStrength = (round: number) => Math.min(1, 0.55 + 0.035 * round);
@@ -40,6 +43,9 @@ export const EXTRA_WEIGHT: Record<string, Partial<Record<keyof Stats, number>>> 
   pebble: { armor: 0.5, regen: 0.4 },
   wren: { as: 0.6, lifesteal: 0.4 },
   kesh: { manaRegen: 0.3, as: 0.2 },
+  fizzwick: { manaRegen: 0.5, mana: 0.3 },
+  varro: { as: 0.4, lifesteal: 0.3 },
+  hektor: { manaRegen: 0.4, mana: 0.2, haste: 0.2 },
 };
 
 /** Final say over a champion's weights where the recommended order alone builds badly. */
@@ -202,7 +208,7 @@ function rollBotShop(rng: Rng, championId: string, round: number): string[] {
 
 /** Filler (off-plan) items must give at least this much fit per gold. */
 const FILLER_MIN = 0.12;
-/** Gold a bot holds back for goal parts (a G.A. Sword or Big Staff costs 7) until its last shop. */
+/** Gold a bot holds back for goal parts (a H.A. Sword or Big Staff costs 7) until its last shop. */
 const GOAL_RESERVE = 7;
 /** Rerolls a bot will pay for per round while hunting for goal parts. */
 const MAX_REROLLS = 2;
@@ -371,5 +377,10 @@ export function botBoard(round: number, seed: number, budgetMult = botStrength(r
   }
   // sanity: drop anything unknown
   board.items = board.items.filter((i) => getDef(i.defId));
+  // Hektor: upgrades by round, the first pick suited to the build.
+  if (CHAMPIONS[championId].upgrades) {
+    const ups = upgradesFor(championId, round, botFirstPick(board));
+    if (ups.length) board.upgrades = ups;
+  }
   return { name: rng.pick(NAMES), board };
 }

@@ -3,7 +3,11 @@ import { Rng, hashSeed } from '../sim/rng';
 import { simulate, type BattleResult } from '../sim/combat';
 import { bestSpot, cellsOf, recipeFor, canPlaceBag, canPlaceItem, findBagSpot, findSpot, itemsOnBag, size, type Board, type Placed, type Rot } from './grid';
 import { botBoard, botChampion, botPersona, itemPoolFor, starterBoard } from './bot';
-import { POOL_SIZE, ghosts, newRunId } from './ghosts';
+import { POOL_SIZE, ghosts, newRunId, type GhostRun } from './ghosts';
+import { damageProfile, type DamageProfile } from '../sim/damageProfile';
+import { TUTORIAL_CHAMPION, TUTORIAL_GOLD, TUTORIAL_SEED, TUTORIAL_TARGET, tutorialBoard, tutorialEnemy, tutorialShop, type TutorialState } from './tutorial';
+import { matchLog } from './matchLog';
+import { grantUpgrades } from './upgrades';
 
 export const WINS_TO_WIN = 10;
 export const START_LIVES = 5;
@@ -45,6 +49,8 @@ export interface RunState {
   test?: boolean;
   /** Item the player is building toward (see game/target.ts); its missing parts are highlighted in the shop. */
   target?: string;
+  /** Tutorial run (game/tutorial.ts): scripted shop and fights, never saved, recorded as a ghost or kept in history. */
+  tutorial?: TutorialState;
 }
 
 /** One fight of a run, kept for the run history on the end screen. Fields after `ghost` are absent in older saves. */
@@ -98,6 +104,19 @@ export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, championId = 'bra
   return run;
 }
 
+/** The scripted tutorial run: Brakka, fixed shop and opponents, Angel's Bargain as the build target. */
+export function newTutorialRun(): RunState {
+  const run = newRun(TUTORIAL_SEED, TUTORIAL_CHAMPION);
+  run.tutorial = { acked: [] };
+  run.uidCounter = 1;
+  run.board = tutorialBoard(() => nextUid(run));
+  run.gold = TUTORIAL_GOLD[1];
+  run.target = TUTORIAL_TARGET;
+  for (const o of run.shop) o.locked = false;
+  rollShop(run);
+  return run;
+}
+
 export function nextUid(run: RunState): number {
   return run.uidCounter++;
 }
@@ -142,6 +161,16 @@ export function tierWeights(list: ItemDef[], championId: string): number[] {
 }
 
 export function rollShop(run: RunState): void {
+  if (run.tutorial) {
+    // Tutorial: the scripted offers for this round (and reroll); locked offers keep their slot.
+    const script = tutorialShop(run.round, run.rerolls);
+    run.shop.forEach((o, i) => {
+      if (o.locked && o.defId) return;
+      o.locked = false;
+      o.defId = script[i] ?? null;
+    });
+    return;
+  }
   const rng = new Rng(hashSeed(run.seed, 'shop', run.round, run.rerolls));
   const pool = itemPoolFor(run.championId).filter((i) => RARITY_MIN_ROUND[i.rarity] <= run.round);
   const odds = rarityOdds(run.round);
@@ -314,6 +343,8 @@ export interface PoolSlot {
   name?: string;
   wins?: number;
   lives?: number;
+  /** Whether this opponent's board mostly deals physical or magic damage (from a quick mirror sim). */
+  damage: DamageProfile;
 }
 
 /** Champion a bot in pool slot `slot` plays this round (fixed per run, round and slot). */
@@ -324,14 +355,31 @@ const botSlotChampion = (run: RunState, slot: number) => botChampion(hashSeed(ru
  * each with the champion it will play. The fight picks one slot at random from exactly this list.
  */
 export function opponentPool(run: RunState): PoolSlot[] {
-  const { ghosts: gs } = ghosts.matchup(run);
+  const m = ghosts.matchup(run);
   const key = String(run.round);
-  return Array.from({ length: POOL_SIZE }, (_, i): PoolSlot => {
-    const r = gs[i];
-    if (!r) return { kind: 'bot', championId: botSlotChampion(run, i) };
+  // The shop redraws on every move; bot boards and damage sims only change with the round or the ghost pool.
+  const cacheKey = [run.runId, run.round, run.history.length, run.wins, run.lives, ...m.ghosts.map((r) => r.runId)].join('|');
+  if (poolCache?.key === cacheKey) return poolCache.slots;
+  const slots = Array.from({ length: POOL_SIZE }, (_, i): PoolSlot => {
+    const o = slotOpponent(run, m, i);
+    const damage = damageProfile(o.championId, o.board, run.round);
+    const r = m.ghosts[i];
+    if (!r) return { kind: 'bot', championId: o.championId, damage };
     const s = r.rounds[key];
-    return { kind: 'ghost', championId: r.championId, name: ghosts.nameOf(r), wins: s.wins, lives: s.lives };
+    return { kind: 'ghost', championId: r.championId, name: ghosts.nameOf(r), wins: s.wins, lives: s.lives, damage };
   });
+  poolCache = { key: cacheKey, slots };
+  return slots;
+}
+let poolCache: { key: string; slots: PoolSlot[] } | null = null;
+
+/** The opponent a pool slot stands for: the ghost's recorded board, else the bot that slot would field. Shared by the shop preview and fight(). */
+function slotOpponent(run: RunState, m: { ghosts: GhostRun[] } | null, slot: number) {
+  const enemySeed = hashSeed(run.seed, 'enemy', run.round, run.history.length);
+  const g = m && slot < m.ghosts.length ? ghosts.opponent(run, m.ghosts[slot]) : null;
+  const championId = g ? g.championId : m && slot >= m.ghosts.length ? botSlotChampion(run, slot) : botChampion(enemySeed);
+  const bot = g ? null : botBoard(run.round, enemySeed, undefined, championId, botPersona(enemySeed));
+  return { g, championId, board: g ? g.board : bot!.board, name: g ? g.name : bot!.name };
 }
 
 export interface BattleSetup {
@@ -355,13 +403,15 @@ export interface BattleSetup {
 export function fight(run: RunState, useGhosts = true): BattleSetup {
   const merged: { defId: string }[] = [];
   const toStorage: string[] = [];
-  const enemySeed = hashSeed(run.seed, 'enemy', run.round, run.history.length);
   // Async PvP: fight another player's board from this round if one is recorded, else a bot.
   // The same pool the shop shows (opponentPool): one slot at random, ghost or bot.
-  const m = useGhosts ? ghosts.matchup(run) : null;
-  const g = m && m.slot < m.ghosts.length ? ghosts.opponent(run, m.ghosts[m.slot]) : null;
-  const enemyChampion = g ? g.championId : m && m.slot >= m.ghosts.length ? botSlotChampion(run, m.slot) : botChampion(enemySeed);
-  const enemy = g ? { name: g.name, board: g.board } : botBoard(run.round, enemySeed, undefined, enemyChampion, botPersona(enemySeed));
+  // Tutorial: a fixed opponent, never a recorded player.
+  const scripted = run.tutorial ? tutorialEnemy(run.round) : null;
+  const m = useGhosts && !scripted ? ghosts.matchup(run) : null;
+  const picked = scripted ? null : slotOpponent(run, m, m ? m.slot : 0);
+  const g = picked?.g ?? null;
+  const enemyChampion = scripted ? scripted.championId : picked!.championId;
+  const enemy = scripted ? { name: scripted.name, board: scripted.board } : { name: picked!.name, board: picked!.board };
   const playerBoard: Board = structuredClone(run.board);
   const result = simulate(
     { name: 'You', championId: run.championId, round: run.round, board: playerBoard },
@@ -411,19 +461,26 @@ export function applyResult(run: RunState, setup: BattleSetup): void {
   });
   // Record the board this player fought with, so later players at this round can fight it.
   // Test runs (Legendary from round 1) stay out of the pool so they never face real players.
-  if (!run.test) ghosts.record(run, run.round, setup.playerBoard, won, before);
+  // Tutorial runs too: scripted, so they'd only pollute the pool.
+  if (!run.test && !run.tutorial) ghosts.record(run, run.round, setup.playerBoard, won, before, matchLog(setup));
   // Consumables on the board were used in this fight (Roger): they're gone afterwards. Storage is untouched.
   run.board.items = run.board.items.filter((i) => !isConsumable(i.defId));
   if (isOver(run)) return;
   run.round++;
   run.rerolls = 0;
+  // Hektor: the second skill upgrade and the ultimate upgrade arrive with the round.
+  grantUpgrades(run.championId, run.round, run.board);
   const coins = run.board.items.reduce((s, i) => s + (ITEM_BY_ID[i.defId].goldPerRound ?? 0), 0);
   run.gold += incomeFor(run.round) + coins + (won ? 1 : 0);
+  // Tutorial: exactly the gold each scripted round needs.
+  if (run.tutorial) run.gold = TUTORIAL_GOLD[run.round] ?? run.gold;
   rollShop(run);
 }
 
 const SAVE_KEY = 'backpack-battler:run:v1';
 export function saveRun(run: RunState | null): void {
+  // Tutorial runs are never saved, so they can't replace (or clear) a real run in progress.
+  if (run?.tutorial) return;
   try {
     if (run && !isOver(run)) localStorage.setItem(SAVE_KEY, JSON.stringify(run));
     else localStorage.removeItem(SAVE_KEY);

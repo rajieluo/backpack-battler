@@ -1,5 +1,5 @@
-import { ITEM_BY_ID, CHAMPIONS, type ItemDef, type ChampionDef, type SkillDef } from '../data';
-import { neighbours, type Board, type Placed } from '../game/grid';
+import { ITEM_BY_ID, CHAMPIONS, priceOf, type ItemDef, type ChampionDef, type SkillDef } from '../data';
+import { neighbours, size, type Board, type Placed, type Upgrade } from '../game/grid';
 import { Rng } from './rng';
 
 /** Max random turn (radians) when a ball bounces off a wall. */
@@ -8,12 +8,18 @@ export const TICK = 0.05; // seconds
 /** Arena size in arena units. Champions bounce around inside it. */
 export const ARENA = { w: 600, h: 600 };
 export const MAX_TIME = 60;
+/** Every champion gains this much armor and magic resist each round after the first (keeps late fights from ending too fast). */
+export const DEFENSE_PER_ROUND = 3;
 export const FATIGUE_START = 30;
 export const BASE_CRIT_MULT = 1.75;
 /** Attack speed cap, in basic attacks per second. */
 export const MAX_ATTACKS_PER_SEC = 2.5;
 /** Cooldown (s) on Fallen King's Edge's current-HP damage. */
 export const HP_ON_HIT_CD = 1;
+/** Blade Recall's slash still lands if the enemy is within the ult's range + this when the last blade gets back. */
+export const RECALL_SLASH_LEEWAY = 80;
+/** Slow Field+ (Hektor): how long the tug toward the centre lasts each time the enemy enters the field. */
+export const FIELD_PULL_TIME = 0.5;
 /** Most extra physical damage giant slayer can give. */
 export const GIANT_SLAYER_CAP = 0.5;
 /** Haste above this counts half, so stacking lots of haste gives less and less. */
@@ -40,7 +46,7 @@ export type BattleEvent =
   | { t: number; kind: 'hit'; side: Side; uid: number; amount: number; blocked: number; crit: boolean; magic: boolean; skill?: string }
   | { t: number; kind: 'cast'; side: Side; skill: string; slot: 0 | 1 }
   | { t: number; kind: 'heal'; side: Side; uid: number; amount: number }
-  | { t: number; kind: 'armor'; side: Side; uid: number; amount: number; stat?: 'armor' | 'mr' }
+  | { t: number; kind: 'armor'; side: Side; uid: number; amount: number; stat?: 'armor' | 'mr' | 'dr' }
   | { t: number; kind: 'shield'; side: Side; uid: number; amount: number }
   | { t: number; kind: 'thorns'; side: Side; amount: number }
   | { t: number; kind: 'stun'; side: Side; uid: number; duration: number }
@@ -69,6 +75,18 @@ export type BattleEvent =
   | { t: number; kind: 'berserk'; side: Side; amp: number; duration: number }
   /** Nightfall Kris: `side`'s ultimate reset skill `slot`. */
   | { t: number; kind: 'reset'; side: Side; slot: 0 | 1 }
+  /** Fizzwick: `side` dropped trap `id` (a Blast Mine or a Tar Pot puddle) at x, y, radius r. */
+  | { t: number; kind: 'mine'; side: Side; id: number; x: number; y: number; r: number; look: 'mine' | 'tar' }
+  /** `side`'s trap `id` is gone: the enemy set it off (`boom`), the ultimate blew it (`big`), or a newer one popped it (`pop`). */
+  | { t: number; kind: 'mineGone'; side: Side; id: number; x: number; y: number; look: 'mine' | 'tar'; how: 'boom' | 'big' | 'pop' }
+  /** My Best Weapon (Varrie): `side` swung `weapon` (item id, null = fists) reaching `reach` past its body's edge. */
+  | { t: number; kind: 'swing'; side: Side; weapon: string | null; reach: number; counter?: boolean }
+  /** Blade Step (Varrie): `side` charges (for `dur` s) from (x0, y0) to (x1, y1). */
+  | { t: number; kind: 'dash'; side: Side; x0: number; y0: number; x1: number; y1: number; dur: number }
+  /** Doom Laser (Hektor): `side` fired a beam from (x0, y0) to (x1, y1); `wall` = it left a fire wall. */
+  | { t: number; kind: 'beam'; side: Side; x0: number; y0: number; x1: number; y1: number; wall: boolean }
+  /** Orbital Laser (Hektor): `side`'s beam struck x, y (radius r); `hit` = it caught the enemy. */
+  | { t: number; kind: 'orbital'; side: Side; x: number; y: number; r: number; hit: boolean }
   | { t: number; kind: 'fatigue'; amount: number };
 
 export interface Snapshot {
@@ -92,8 +110,23 @@ export interface Snapshot {
   rocks?: [number, number, number, Side, number][];
   /** Snare traps (Trapper's Snarebow): x, y, radius, owner. */
   traps?: [number, number, number, Side][];
+  /** Fizzwick's traps: x, y, radius, owner, armed (1) or not yet (0), look (0 mine, 1 tar, 2 bouncing mine). */
+  mines?: [number, number, number, Side, 0 | 1, 0 | 1 | 2][];
   /** Spinning Galaxy stars (Starcaller's Galaxy): x, y, owner. */
   stars?: [number, number, Side][];
+  /** Varrie's blades: x, y, owner, flying back (1) or stuck in the ground (0), id (stable, for drawing). */
+  blades?: [number, number, Side, 0 | 1, number][];
+  /**
+   * Hektor's zones. beams: x0, y0, x1, y1, owner, 0 = warning line / 1 = firing. walls: fire walls x0, y0, x1, y1, owner.
+   * fields: Slow Fields x, y, r, owner. pools: fire pools x, y, r, owner. reticles: Orbital Laser circles x, y, r, owner, share of the countdown gone (0 to 1).
+   */
+  doom?: {
+    beams?: [number, number, number, number, Side, 0 | 1][];
+    walls?: [number, number, number, number, Side][];
+    fields?: [number, number, number, Side][];
+    pools?: [number, number, number, Side][];
+    reticles?: [number, number, number, Side, number][];
+  };
   /** Orbiting weapon angle per side in radians, ever increasing (null for champions without one). */
   wpn?: [number | null, number | null];
 }
@@ -164,6 +197,9 @@ export interface FighterStats {
   skillCrit: boolean;
   /** Basic attacks roll crit chance. Frostwaltz Fan (critToSkills) turns this off and moves crits to skills. */
   autoCrit: boolean;
+  /** Varrie: the strongest Weapon in the bag (My Best Weapon swings it), and how far the swing reaches. */
+  weapon?: { id: string; ad: number; ap: number; crit: number; lifesteal: number; cells: number } | null;
+  swingReach?: number;
 }
 
 interface FighterRt extends FighterStats {
@@ -224,6 +260,7 @@ interface FighterRt extends FighterStats {
   echo: { base: number; ap: number } | null;
   burn: { pctMaxHp: number; duration: number } | null;
   magicPen: number;
+  armorPen: number;
   chillAura: number;
   spellShieldCd: number;
   spellShieldReadyAt: number;
@@ -235,6 +272,8 @@ interface FighterRt extends FighterStats {
   revive: ItemRt | null;
   stasis: ItemRt | null;
   stasisUntil: number;
+  /** Invulnerable from an item (stasis), not from Kesh's Veil. Fizzwick's traps still hit a Veiled enemy (Roger). */
+  itemStasisUntil: number;
   /** Untargetable (Kesh's Veil) until this time: the enemy holds its attacks and skills. */
   veilUntil: number;
   items: ItemRt[];
@@ -274,6 +313,36 @@ interface FighterRt extends FighterStats {
   ultResetSkill: 0 | 1 | null;
   /** Nightfall Kris: the next cast of this skill slot costs no mana. */
   freeSkill: 0 | 1 | null;
+  /** Tar Pot on this fighter: moves this much slower until moveSlowUntil, and its next mine hit takes mineAmp more damage. */
+  moveSlowPct: number;
+  moveSlowUntil: number;
+  mineAmp: number;
+  /** Blast Powder Barrel (Fizzwick legendary): the ultimate's mines bounce around and blast the enemy away. */
+  bouncingMines: { speed: number; knock: { speed: number; duration: number } } | null;
+  /** Blade Recall: blades are flying back; the slash lands when the last one arrives. */
+  recalling: boolean;
+  /** Blade Step: charging straight ahead until `until` (ignores the enemy's body), dropping blades along the way. */
+  charge: { until: number; vx: number; vy: number; land: (t: number) => void; hit: boolean; lastX: number; lastY: number; every: number } | null;
+  /** Blade Step: bonus armor and magic resist (already added to armor/mr) and when it comes off. */
+  chargeReduce: { amount: number; until: number } | null;
+  /** Hundredfold Scabbard (Varrie legendary): more blades allowed, and My Best Weapon drops extra. */
+  bladeSheath: { max: number; swing: number; slash?: number } | null;
+  /** Hektor: upgrades taken this run (from the board). */
+  up: Set<Upgrade>;
+  /** Slow Field: the next basic attack that lands deals this much more. */
+  /** Slow Field: the next basic attack that lands adds this skill hit (Roger: skill damage with an AP ratio). */
+  fieldShot: { base: number; ap: number } | null;
+  /** Doomsday Array: Orbital Laser leaves burning ground. */
+  orbitalBurn: { radius: number; duration: number; base: number; ap: number } | null;
+  /** Orbital Laser: the target circle while it counts down. */
+  orbital: { x: number; y: number; start: number; lockAt: number; r: number } | null;
+}
+
+/** Varrie's My Best Weapon weapon: the Weapon in the bag with the highest shop price; ties go to more AD. */
+export function strongestWeapon(board: Board): ItemDef | null {
+  const ws = board.items.map((p) => ITEM_BY_ID[p.defId]).filter((d) => d?.tags.includes('Weapon'));
+  ws.sort((a, b) => priceOf(b.id) - priceOf(a.id) || (b.stats?.ad ?? 0) - (a.stats?.ad ?? 0) || (b.stats?.ap ?? 0) - (a.stats?.ap ?? 0) || a.id.localeCompare(b.id));
+  return ws[0] ?? null;
 }
 
 /** Champion stats for a board, before the fight starts. Also used by the shop to show totals. */
@@ -293,8 +362,8 @@ function buildFighter(f: FighterInput): FighterRt {
     ad: champ.baseAd,
     ap: 0,
     as: 0,
-    armor: champ.baseArmor,
-    mr: champ.baseMr,
+    armor: champ.baseArmor + DEFENSE_PER_ROUND * (f.round - 1),
+    mr: champ.baseMr + DEFENSE_PER_ROUND * (f.round - 1),
     crit: 0,
     critMult: BASE_CRIT_MULT,
     skillCritMult: BASE_CRIT_MULT,
@@ -344,6 +413,11 @@ function buildFighter(f: FighterInput): FighterRt {
   // Skill and ult crits use the best crit damage available (Specter Waltz's 2x applies to them too).
   st.skillCritMult = Math.max(st.skillCritMult, st.critMult);
   st.ap = Math.round(st.ap);
+  // Arsenal (Varrie): AD for each different Weapon in the bag.
+  if (champ.arsenal) {
+    const kinds = new Set(items.filter((i) => i.def.tags.includes('Weapon')).map((i) => i.def.id)).size;
+    st.ad += champ.arsenal.adPer * Math.min(champ.arsenal.max ?? Infinity, kinds);
+  }
   // League-style caps: crit chance tops out at 100%.
   st.crit = Math.min(1, st.crit);
   const ramp = items.find((i) => i.def.rampAs)?.def.rampAs ?? null;
@@ -392,6 +466,8 @@ function buildFighter(f: FighterInput): FighterRt {
     burn: items.map((i) => i.def.skillBurn).find((e) => e) ?? null,
     chillAura: Math.min(0.4, items.reduce((s, i) => s + (i.def.chillAura ?? 0), 0)),
     magicPen: Math.min(0.8, items.reduce((s, i) => s + (i.def.magicPen ?? 0), 0)),
+    // Unique (armor pen doesn't stack): highest applies.
+    armorPen: Math.max(0, ...items.map((i) => i.def.armorPen ?? 0)),
     spellShieldCd: Math.min(Infinity, ...items.map((i) => i.def.spellShield?.cooldown ?? Infinity)),
     spellShieldReadyAt: 0,
     burnUntil: -1,
@@ -401,6 +477,7 @@ function buildFighter(f: FighterInput): FighterRt {
     revive: items.find((i) => i.def.revive) ?? null,
     stasis: items.find((i) => i.def.stasis) ?? null,
     stasisUntil: -1,
+    itemStasisUntil: -1,
     veilUntil: -1,
     knockUntil: -1,
     wpnAngle: 0,
@@ -436,7 +513,31 @@ function buildFighter(f: FighterInput): FighterRt {
     snareQ: false,
     ultResetSkill: items.find((i) => i.def.ultResetSkill !== undefined)?.def.ultResetSkill ?? null,
     freeSkill: null,
+    moveSlowPct: 0,
+    moveSlowUntil: -1,
+    mineAmp: 0,
+    bouncingMines: items.map((i) => i.def.bouncingMines).find((b) => !!b) ?? null,
+    ...weaponOf(champ, f.board),
+    recalling: false,
+    charge: null,
+    chargeReduce: null,
+    bladeSheath: items.map((i) => i.def.bladeSheath).filter((b) => !!b).sort((a, b) => b!.max - a!.max)[0] ?? null,
+    up: new Set(champ.upgrades ? (f.board.upgrades ?? []).filter((u) => u === 'a1' || u === 'a2') : []),
+    fieldShot: null,
+    orbitalBurn: items.map((i) => i.def.orbitalBurn).find((e) => !!e) ?? null,
+    orbital: null,
   };
+}
+
+function weaponOf(champ: ChampionDef, board: Board): { weapon: FighterStats['weapon']; swingReach: number } {
+  const sw = champ.skills.find((k) => k.weaponSwing)?.weaponSwing;
+  if (!sw) return { weapon: null, swingReach: 0 };
+  const w = strongestWeapon(board);
+  if (!w) return { weapon: null, swingReach: sw.reach };
+  const { w: cw, h: ch } = size(w.id, 0);
+  const cells = Math.max(cw, ch);
+  const s = w.stats ?? {};
+  return { weapon: { id: w.id, ad: s.ad ?? 0, ap: s.ap ?? 0, crit: s.crit ?? 0, lifesteal: s.lifesteal ?? 0, cells }, swingReach: sw.reach + sw.perCell * Math.max(0, Math.min(6, cells) - 2) };
 }
 
 /** Starcaller's Galaxy: inner corners of the star sit at this share of the outer points' distance. */
@@ -525,6 +626,180 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
   };
 
+  /** Fizzwick's traps (Blast Mine, Tar Pot): hidden until the enemy touches an armed one, then the skill lands. */
+  /** vx/vy: Blast Powder Barrel's bouncing mines roll around the arena. */
+  interface Mine { id: number; side: Side; x: number; y: number; r: number; armAt: number; look: 'mine' | 'tar'; vx?: number; vy?: number; land: (t: number, mult?: number, src?: 'skill' | 'ult', name?: string) => void }
+  let mines: Mine[] = [];
+  let mineIds = 0;
+  const removeMine = (m: Mine, t: number, how: 'boom' | 'big' | 'pop') => {
+    mines = mines.filter((q) => q !== m);
+    events.push({ t, kind: 'mineGone', side: m.side, id: m.id, x: Math.round(m.x), y: Math.round(m.y), look: m.look, how });
+  };
+  const placeMine = (side: Side, sk: SkillDef, t: number, x: number, y: number, armed: boolean, land: Mine['land']) => {
+    const tr = sk.trap!;
+    const f = F[side];
+    const max = tr.max;
+    const mine = mines.filter((m) => m.side === side && m.look === tr.look);
+    // Volatile: a new trap pops the oldest of its kind once the limit is reached.
+    for (let n = mine.length; n >= max; n--) removeMine(mine[mine.length - n], t, 'pop');
+    const m: Mine = {
+      id: mineIds++, side, look: tr.look, r: tr.radius, land,
+      x: Math.min(ARENA.w - tr.radius, Math.max(tr.radius, x)), y: Math.min(ARENA.h - tr.radius, Math.max(tr.radius, y)),
+      armAt: armed ? t : t + tr.arm,
+    };
+    // Blast Powder Barrel: Big Boom's mines roll off away from the enemy and bounce around the arena.
+    if (armed && tr.look === 'mine' && f.bouncingMines) {
+      const foe = F[1 - side];
+      const a = Math.atan2(m.y - foe.y, m.x - foe.x);
+      m.vx = Math.cos(a) * f.bouncingMines.speed;
+      m.vy = Math.sin(a) * f.bouncingMines.speed;
+    }
+    mines.push(m);
+    events.push({ t, kind: 'mine', side, id: m.id, x: Math.round(m.x), y: Math.round(m.y), r: m.r, look: m.look });
+  };
+  /** The enemy touching an armed trap sets it off. */
+  const checkMines = (t: number) => {
+    for (const m of mines) {
+      if (m.vx === undefined || m.vy === undefined) continue;
+      m.x += m.vx * TICK;
+      m.y += m.vy * TICK;
+      if (m.x < m.r || m.x > ARENA.w - m.r) { m.vx = -m.vx; m.x = Math.min(ARENA.w - m.r, Math.max(m.r, m.x)); }
+      if (m.y < m.r || m.y > ARENA.h - m.r) { m.vy = -m.vy; m.y = Math.min(ARENA.h - m.r, Math.max(m.r, m.y)); }
+    }
+    for (const m of [...mines]) {
+      if (t < m.armAt - 1e-9) continue;
+      const foe = F[1 - m.side];
+      if (foe.hp <= 0 || F[m.side].hp <= 0 || t <= foe.itemStasisUntil) continue;
+      if (Math.hypot(foe.x - m.x, foe.y - m.y) > foe.radius + m.r) continue;
+      removeMine(m, t, 'boom');
+      m.land(t);
+      // Blast Powder Barrel: a bouncing mine blasts the enemy away from it.
+      const bm = F[m.side].bouncingMines;
+      if (bm && m.vx !== undefined && foe.hp > 0 && t > foe.itemStasisUntil) {
+        const dx = foe.x - m.x, dy = foe.y - m.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const kb = bm.knock.speed * (foe.champ.body.radius / foe.radius);
+        foe.vx = (dx / d) * kb;
+        foe.vy = (dy / d) * kb;
+        foe.knockSpeed = kb;
+        foe.knockUntil = t + bm.knock.duration;
+        foe.knockDur = bm.knock.duration;
+        events.push({ t, kind: 'knock', side: m.side });
+      }
+      checkSaves(0, t);
+      checkSaves(1, t);
+    }
+  };
+
+  /** Varrie's blades: stuck in the ground past the enemy until Blade Recall pulls them back through it. */
+  interface Blade { id: number; side: Side; x: number; y: number; flying: boolean; hit: boolean; since: number }
+  let blades: Blade[] = [];
+  let bladeIds = 0;
+  /** Drop `n` blades a little past the enemy (seen from the caster), so the recall line crosses it. */
+  /** Blade Step: a blade stuck exactly at (x, y). */
+  const dropBladeAt = (side: Side, x: number, y: number) => {
+    const f = F[side];
+    const bd = f.champ.blades;
+    if (!bd) return;
+    blades.push({ id: bladeIds++, side, flying: false, hit: false, since: 0, x: Math.min(ARENA.w - 14, Math.max(14, x)), y: Math.min(ARENA.h - 14, Math.max(14, y)) });
+    const grounded = blades.filter((b) => b.side === side && !b.flying);
+    if (grounded.length > (f.bladeSheath?.max ?? bd.max)) blades = blades.filter((b) => b !== grounded[0]);
+  };
+  const dropBlades = (side: Side, n: number) => {
+    const f = F[side], foe = F[1 - side];
+    const bd = f.champ.blades;
+    if (!bd || n <= 0) return;
+    for (let i = 0; i < n; i++) {
+      const base = Math.atan2(foe.y - f.y, foe.x - f.x);
+      const a = base + (rng.next() - 0.5) * 1.2;
+      const d = foe.radius + bd.past[0] + rng.next() * (bd.past[1] - bd.past[0]);
+      const m = 14;
+      blades.push({
+        id: bladeIds++, side, flying: false, hit: false, since: 0,
+        x: Math.min(ARENA.w - m, Math.max(m, foe.x + Math.cos(a) * d)),
+        y: Math.min(ARENA.h - m, Math.max(m, foe.y + Math.sin(a) * d)),
+      });
+      const grounded = blades.filter((b) => b.side === side && !b.flying);
+      if (grounded.length > (f.bladeSheath?.max ?? bd.max)) blades = blades.filter((b) => b !== grounded[0]);
+    }
+  };
+  /** Blade Recall: flying blades home in on Varrie, hitting the enemy once each on the way; the slash follows the last one. */
+  const stepBlades = (t: number) => {
+    for (const side of [0, 1] as const) {
+      const f = F[side], foe = F[1 - side];
+      const ult = f.champ.ult;
+      if (ult.kind !== 'recall') continue;
+      for (const b of blades.filter((q) => q.side === side && q.flying)) {
+        const dx = f.x - b.x, dy = f.y - b.y;
+        const d = Math.hypot(dx, dy);
+        const step = ult.speed * TICK;
+        const len = Math.min(step, d);
+        const ex = b.x + (dx / (d || 1)) * len, ey = b.y + (dy / (d || 1)) * len;
+        if (!b.hit && foe.hp > 0 && f.hp > 0 && segmentHitsCircle(b.x, b.y, ex, ey, foe.x, foe.y, foe.radius + 16)) {
+          b.hit = true;
+          const crit = ultCrit(f);
+          const dmg = Math.round((ult.perBlade.base + ult.perBlade.ad * f.ad) * (crit ? f.skillCritMult : 1));
+          const { blocked } = takeDamage(foe, dmg, t, false, 'ult');
+          events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: ult.name });
+          reflectThorns(side, t);
+          checkSaves((1 - side) as Side, t);
+          checkSaves(side, t);
+        }
+        b.x = ex;
+        b.y = ey;
+        // Back in Varrie's hand (or a safety cut-off so a recall never hangs).
+        if (d - len <= f.radius || t - b.since > 1.5) blades = blades.filter((q) => q !== b);
+      }
+      if (f.recalling && !blades.some((q) => q.side === side && q.flying)) {
+        f.recalling = false;
+        recallSlash(side, t);
+      }
+    }
+  };
+  const recallSlash = (side: Side, t: number) => {
+    const f = F[side], foe = F[1 - side];
+    const ult = f.champ.ult;
+    if (ult.kind !== 'recall' || f.hp <= 0 || foe.hp <= 0) return;
+    // The slash follows the last blade home, so the enemy gets a little leeway to have drifted out of the trigger range.
+    if (gap() > ult.range + RECALL_SLASH_LEEWAY || t <= foe.veilUntil) return;
+    const crit = ultCrit(f);
+    const dmg = Math.round((ult.slash.base + (f.bladeSheath?.slash ?? 0) + ult.slash.ad * f.ad) * (crit ? f.skillCritMult : 1));
+    const { blocked } = takeDamage(foe, dmg, t, false, 'ult');
+    events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: 'Recall Slash' });
+    reflectThorns(side, t);
+    checkSaves((1 - side) as Side, t);
+    checkSaves(side, t);
+  };
+
+  /**
+   * One My Best Weapon hit from `side`: physical from AD and the weapon's AD,
+   * plus a magic hit from a staff's AP. Rolls the weapon's crit chance and heals by its lifesteal.
+   */
+  const swingHit = (side: Side, t: number, name: string) => {
+    const f = F[side], foeSide = (1 - side) as Side, foe = F[foeSide];
+    const sw = f.champ.skills.find((k) => k.weaponSwing)?.weaponSwing;
+    if (!sw || foe.hp <= 0) return;
+    const w = f.weapon;
+    const crit = !!w && w.crit > 0 && rng.next() < Math.min(1, w.crit);
+    const phys = Math.round((sw.base + sw.ad * f.ad + sw.wpnAd * (w?.ad ?? 0)) * (crit ? f.critMult : 1));
+    const { blocked, dealt } = takeDamage(foe, phys, t, false, 'skill');
+    events.push({ t, kind: 'hit', side, uid: -1, amount: phys, blocked, crit, magic: false, skill: name });
+    if (w && w.lifesteal > 0 && dealt > 0) {
+      const healed = heal(f, dealt * w.lifesteal, 'lifesteal');
+      if (healed > 0) events.push({ t, kind: 'heal', side, uid: -1, amount: round1(healed) });
+    }
+    // Magic part: a share of her total AP on every swing, plus a share of a swung staff's own AP.
+    if ((sw.ap ?? 0) * f.ap > 0 || (w && w.ap > 0)) {
+      // A crit swing crits its magic part too.
+      const mag = Math.round(((sw.ap ?? 0) * f.ap + sw.wpnAp * (w?.ap ?? 0)) * magicMult(f, foe) * (crit ? f.critMult : 1));
+      if (mag > 0) {
+        const r = takeDamage(foe, mag, t, true, 'skill');
+        events.push({ t, kind: 'hit', side, uid: -1, amount: mag, blocked: r.blocked, crit, magic: true, skill: name });
+      }
+    }
+    reflectThorns(side, t);
+  };
+
   /** Starcaller's Galaxy: stars spinning around a fixed point; each hits the enemy once on touch. */
   interface Galaxy {
     id: number; side: Side; x: number; y: number; ring: number; starR: number; spin: number; start: number; until: number;
@@ -561,6 +836,121 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
   };
 
+  /** Hektor's zones: Doom Laser beams (warning, then firing), fire walls and pools, Slow Fields. */
+  interface Beam { side: Side; x0: number; y0: number; x1: number; y1: number; fireAt: number; shots: number; firedAt: number; land: (t: number) => void; wall: boolean; dps: number; wallFor: number; width: number }
+  interface Burner { side: Side; kind: 'wall' | 'pool'; x0: number; y0: number; x1: number; y1: number; r: number; until: number; dps: number; name: string }
+  interface Field { side: Side; x: number; y: number; r: number; until: number; slow: number; pull: number; caught: boolean; inside: boolean; pullUntil: number; land: (t: number) => void }
+  let beams: Beam[] = [];
+  let burners: Burner[] = [];
+  let fields: Field[] = [];
+  /** How long a fired beam stays drawn. */
+  const BEAM_FLASH = 0.2;
+  /** Is `side`'s enemy standing in one of `side`'s Slow Fields? */
+  const inField = (side: Side) => {
+    const foe = F[1 - side];
+    return fields.some((z) => z.side === side && Math.hypot(foe.x - z.x, foe.y - z.y) <= z.r);
+  };
+  const touchesBurner = (z: Burner, foe: FighterRt) =>
+    z.kind === 'pool' ? Math.hypot(foe.x - z.x0, foe.y - z.y0) <= z.r + foe.radius : segmentHitsCircle(z.x0, z.y0, z.x1, z.y1, foe.x, foe.y, foe.radius + z.r);
+  /** Doom Mark: `side`'s enemy is standing in one of `side`'s zones. */
+  const inDoomZone = (side: Side) => {
+    const foe = F[1 - side];
+    return inField(side) || burners.some((z) => z.side === side && touchesBurner(z, foe));
+  };
+  /** Burn from fire walls and pools, reported twice a second (the strongest one burning counts, they don't stack). */
+  const burnAcc: [{ amount: number; blocked: number; name: string }, { amount: number; blocked: number; name: string }] = [
+    { amount: 0, blocked: 0, name: '' }, { amount: 0, blocked: 0, name: '' },
+  ];
+  const stepZones = (t: number) => {
+    // Beams: the warning line, then the shot(s).
+    for (const b of [...beams]) {
+      const f = F[b.side], foe = F[1 - b.side];
+      if (f.hp <= 0) { beams = beams.filter((q) => q !== b); continue; }
+      if (b.shots > 0 && t >= b.fireAt - 1e-9) {
+        b.shots--;
+        b.firedAt = t;
+        events.push({ t, kind: 'beam', side: b.side, x0: Math.round(b.x0), y0: Math.round(b.y0), x1: Math.round(b.x1), y1: Math.round(b.y1), wall: b.wall });
+        // Laser+ (Roger): no second shot any more, the line just catches fire; the wall lasts until the next Doom Laser's wall replaces it.
+        if (b.wall) burners = burners.filter((z) => !(z.side === b.side && z.kind === 'wall'));
+        if (b.wall) burners.push({ side: b.side, kind: 'wall', x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, r: b.width / 2, until: t + b.wallFor, dps: b.dps, name: 'Fire Wall' });
+        if (foe.hp > 0 && segmentHitsCircle(b.x0, b.y0, b.x1, b.y1, foe.x, foe.y, foe.radius + b.width / 2)) {
+          b.land(t);
+          checkSaves((1 - b.side) as Side, t);
+          checkSaves(b.side, t);
+        }
+      }
+      if (b.shots <= 0 && t >= b.firedAt + BEAM_FLASH - 1e-9) beams = beams.filter((q) => q !== b);
+    }
+    burners = burners.filter((z) => t < z.until - 1e-9);
+    fields = fields.filter((z) => t < z.until - 1e-9);
+    for (const side of [0, 1] as const) {
+      const f = F[side], foe = F[1 - side];
+      if (f.hp <= 0 || foe.hp <= 0) continue;
+      for (const z of fields.filter((q) => q.side === side)) {
+        const d = Math.hypot(foe.x - z.x, foe.y - z.y);
+        if (d > z.r) { z.inside = false; continue; }
+        // Field+ (Roger): only the enemy's first step into each field gets the tug.
+        if (!z.inside) { if (!z.caught) z.pullUntil = t + FIELD_PULL_TIME; z.inside = true; }
+        // Inside: slowed (the slow lingers a moment after it steps out).
+        foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, z.slow);
+        foe.moveSlowUntil = Math.max(foe.moveSlowUntil, t + 0.2);
+        if (!z.caught) {
+          z.caught = true;
+          z.land(t);
+        }
+        // Field+: pulled toward the centre.
+        if (z.pull > 0 && t <= z.pullUntil && d > 1 && t > foe.itemStasisUntil) {
+          const step = Math.min(d, z.pull * TICK);
+          foe.x += ((z.x - foe.x) / d) * step;
+          foe.y += ((z.y - foe.y) / d) * step;
+        }
+      }
+      const burning = burners.filter((z) => z.side === side && touchesBurner(z, foe)).sort((a, b) => b.dps - a.dps)[0];
+      const acc = burnAcc[side];
+      if (burning && t > foe.itemStasisUntil) {
+        const raw = burning.dps * TICK * magicMult(f, foe);
+        const { blocked } = takeDamage(foe, raw, t, true, burning.kind === 'pool' ? 'ult' : 'skill', true);
+        acc.amount += raw;
+        acc.blocked += blocked;
+        acc.name = burning.name;
+        checkSaves((1 - side) as Side, t);
+      }
+      if (acc.amount > 0 && (Math.round(t / TICK) % 10 === 0 || !burning)) {
+        events.push({ t, kind: 'hit', side, uid: -1, amount: round1(acc.amount), blocked: round1(acc.blocked), crit: false, magic: true, skill: acc.name });
+        burnAcc[side] = { amount: 0, blocked: 0, name: '' };
+      }
+    }
+  };
+  /** One orbital beam (Orbital Laser) strikes a circle at x, y. */
+  const strikeAt = (side: Side, t: number, x: number, y: number, r: number, mult: number, name: string) => {
+    const f = F[side], foe = F[1 - side];
+    const ult = f.champ.ult;
+    if (ult.kind !== 'orbital' || f.hp <= 0) return;
+    const hit = foe.hp > 0 && t > foe.itemStasisUntil && Math.hypot(foe.x - x, foe.y - y) <= r + foe.radius;
+    events.push({ t, kind: 'orbital', side, x: Math.round(x), y: Math.round(y), r, hit });
+    if (hit) {
+      const crit = ultCrit(f);
+      const dmg = Math.round((ult.damage.base + ult.damage.ap * f.ap) * mult * magicMult(f, foe) * (crit ? f.skillCritMult : 1));
+      const { blocked } = takeDamage(foe, dmg, t, true, 'ult', true);
+      events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: name });
+      reflectThorns(side, t);
+      checkSaves((1 - side) as Side, t);
+      checkSaves(side, t);
+    }
+  };
+  /** Orbital Laser strikes x, y. */
+  const orbitalStrike = (side: Side, t: number, x: number, y: number) => {
+    const f = F[side];
+    const ult = f.champ.ult;
+    if (ult.kind !== 'orbital') return;
+    const r = f.orbital?.r ?? ult.radius;
+    f.orbital = null;
+    strikeAt(side, t, x, y, r, 1, ult.name);
+    // Doomsday Array (Roger): the strike burns the ground underneath.
+    const lb = f.orbitalBurn;
+    if (lb) burners.push({ side, kind: 'pool', x0: x, y0: y, x1: x, y1: y, r: lb.radius, until: t + lb.duration, dps: lb.base + lb.ap * f.ap, name: 'Burning Ground' });
+  };
+
   /** Push a ball out of every boulder it overlaps and reflect its velocity, like a wall bounce. */
   const bounceOffRocks = (f: FighterRt, t: number) => {
     const side = F.indexOf(f) as Side;
@@ -591,7 +981,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         if (bd) {
           // Same damage type as the skill that dropped the boulder (Stonewall is magic).
           const magic = !!rockSkill?.damage?.magic;
-          let raw = bd.base + bd.maxHp * F[k.side].maxHp;
+          // The AP ratio always comes from Stonewall, also when Worldspine Core raises the base and max HP parts.
+          let raw = bd.base + bd.maxHp * F[k.side].maxHp + (rockSkill?.rock?.bounceDamage?.ap ?? 0) * F[k.side].ap;
           if (magic) raw *= magicMult(F[k.side], f);
           const dmg = Math.round(raw);
           const { blocked } = takeDamage(f, dmg, t, magic, 'skill');
@@ -608,11 +999,44 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     for (const side of [0, 1] as const) {
       const f = F[side];
       const foe = F[1 - side];
+      // Blade Step: a straight charge that passes through the enemy's body.
+      if (f.charge) {
+        const c = f.charge;
+        const x0 = f.x, y0 = f.y;
+        f.x += c.vx * TICK;
+        f.y += c.vy * TICK;
+        const r = f.radius;
+        const wall = f.x < r || f.x > ARENA.w - r || f.y < r || f.y > ARENA.h - r;
+        f.x = Math.min(ARENA.w - r, Math.max(r, f.x));
+        f.y = Math.min(ARENA.h - r, Math.max(r, f.y));
+        if (!c.hit && f.hp > 0 && segmentHitsCircle(x0, y0, f.x, f.y, foe.x, foe.y, foe.radius + r)) {
+          c.hit = true;
+          c.land(t);
+          checkSaves((1 - side) as Side, t);
+          checkSaves(side, t);
+        }
+        while (Math.hypot(f.x - c.lastX, f.y - c.lastY) >= c.every) {
+          const k = c.every / Math.hypot(f.x - c.lastX, f.y - c.lastY);
+          c.lastX += (f.x - c.lastX) * k;
+          c.lastY += (f.y - c.lastY) * k;
+          dropBladeAt(side, c.lastX, c.lastY);
+        }
+        if (wall || t >= c.until - 1e-9) {
+          // Back to bouncing at normal speed, same heading.
+          const v = Math.hypot(c.vx, c.vy) || 1;
+          f.vx = (c.vx / v) * f.speed;
+          f.vy = (c.vy / v) * f.speed;
+          f.charge = null;
+        }
+        continue;
+      }
       const knocked = t <= f.knockUntil;
       // Stunned or snared (Trapper's Snarebow's trap): can't move.
       const frozen = !knocked && (t <= f.stunUntil || t <= f.rootUntil);
       // Knockback starts fast and eases off, so the shove reads as a push rather than a launch.
-      const sp = knocked ? f.knockSpeed * Math.max(0.2, (f.knockUntil - t) / f.knockDur) : f.speed * (frozen ? 0 : 1);
+      // Tar Pot: moves slower for a while.
+      const tarred = t <= f.moveSlowUntil ? 1 - f.moveSlowPct : 1;
+      const sp = knocked ? f.knockSpeed * Math.max(0.2, (f.knockUntil - t) / f.knockDur) : f.speed * (frozen ? 0 : tarred);
       if (sp > 0) {
         const dx = foe.x - f.x, dy = foe.y - f.y;
         const d = Math.hypot(dx, dy) || 1;
@@ -651,7 +1075,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     const dx = B.x - A.x, dy = B.y - A.y;
     const d = Math.hypot(dx, dy) || 1;
     const overlap = A.radius + B.radius - d;
-    if (overlap > 0) {
+    // A Blade Step charge passes straight through the other ball.
+    if (overlap > 0 && !A.charge && !B.charge) {
       const nx = dx / d, ny = dy / d;
       A.x -= (nx * overlap) / 2; A.y -= (ny * overlap) / 2;
       B.x += (nx * overlap) / 2; B.y += (ny * overlap) / 2;
@@ -769,18 +1194,33 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       ...(galaxies.length
         ? { stars: galaxies.flatMap((o) => o.alive.flatMap((a, i) => (a ? [[...starPos(o, i, t).map(Math.round), o.side] as [number, number, Side]] : []))) }
         : {}),
+      ...(mines.length ? { mines: mines.map((m) => [Math.round(m.x), Math.round(m.y), m.r, m.side, t >= m.armAt - 1e-9 ? 1 : 0, m.look === 'tar' ? 1 : m.vx !== undefined ? 2 : 0] as [number, number, number, Side, 0 | 1, 0 | 1 | 2]) } : {}),
+      ...(blades.length ? { blades: blades.map((b) => [Math.round(b.x), Math.round(b.y), b.side, b.flying ? 1 : 0, b.id] as [number, number, Side, 0 | 1, number]) } : {}),
       ...(traps.length ? { traps: traps.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side] as [number, number, number, Side]) } : {}),
       ...(rocks.length ? { rocks: rocks.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side, k.hits] as [number, number, number, Side, number]) } : {}),
+      ...(beams.length || burners.length || fields.length || F[0].orbital || F[1].orbital
+        ? {
+            doom: {
+              ...(beams.length ? { beams: beams.map((b) => [Math.round(b.x0), Math.round(b.y0), Math.round(b.x1), Math.round(b.y1), b.side, t - b.firedAt < BEAM_FLASH - 1e-9 ? 1 : 0] as [number, number, number, number, Side, 0 | 1]) } : {}),
+              ...(burners.some((z) => z.kind === 'wall') ? { walls: burners.filter((z) => z.kind === 'wall').map((z) => [Math.round(z.x0), Math.round(z.y0), Math.round(z.x1), Math.round(z.y1), z.side] as [number, number, number, number, Side]) } : {}),
+              ...(burners.some((z) => z.kind === 'pool') ? { pools: burners.filter((z) => z.kind === 'pool').map((z) => [Math.round(z.x0), Math.round(z.y0), z.r, z.side] as [number, number, number, Side]) } : {}),
+              ...(fields.length ? { fields: fields.map((z) => [Math.round(z.x), Math.round(z.y), z.r, z.side] as [number, number, number, Side]) } : {}),
+              ...(F[0].orbital || F[1].orbital
+                ? { reticles: F.flatMap((f, i) => (f.orbital ? [[Math.round(f.orbital.x), Math.round(f.orbital.y), f.orbital.r, i as Side, round1(Math.min(1, (t - f.orbital.start) / Math.max(0.01, f.orbital.lockAt - f.orbital.start)))] as [number, number, number, Side, number]] : [])) }
+                : {}),
+            },
+          }
+        : {}),
     });
 
   /**
    * League-style mitigation: armor cuts physical damage and magic resist cuts magic damage
    * by 100 / (100 + stat). What's left hits shield first, then HP.
    */
-  const takeDamage = (f: FighterRt, amount: number, t: number, magic = false, src: 'auto' | 'skill' | 'ult' | 'thorns' = 'auto') => {
+  const takeDamage = (f: FighterRt, amount: number, t: number, magic = false, src: 'auto' | 'skill' | 'ult' | 'thorns' = 'auto', pierceVeil = false) => {
     const me = totals[F.indexOf(f)];
     const them = totals[1 - F.indexOf(f)];
-    if (t <= f.stasisUntil) {
+    if (t <= (pierceVeil ? f.itemStasisUntil : f.stasisUntil)) {
       me.invulnerable += amount;
       return { dealt: 0, hpLost: 0, blocked: amount };
     }
@@ -792,9 +1232,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       amount *= 1 + Math.min(GIANT_SLAYER_CAP, (attacker.giantSlayer * (f.maxHp - attacker.maxHp)) / 100);
     // Berserker's Heart: Berserk raises all damage the attacker deals.
     if (t <= attacker.berserkUntil) amount *= 1 + attacker.berserkAmp;
-    const pen = magic ? attacker.magicPen : 0;
-    const stat = Math.max(0, magic ? f.mr * (1 - pen) : f.armor);
-    const landed = (amount * 100) / (100 + stat);
+    // Doom Mark (Hektor): skills and the ultimate hit harder on an enemy standing in his zones.
+    if (attacker.champ.doomMark && (src === 'skill' || src === 'ult') && inDoomZone(F.indexOf(attacker) as Side)) amount *= 1 + attacker.champ.doomMark;
+    const pen = magic ? attacker.magicPen : src === 'thorns' ? 0 : attacker.armorPen;
+    const stat = Math.max(0, (magic ? f.mr : f.armor) * (1 - pen));
+    // Blade Step (Varrie): less damage taken during the charge and a little after.
+    const landed = ((amount * 100) / (100 + stat)) * (f.chargeReduce ? 1 - f.chargeReduce.amount : 1);
     const fromShield = Math.min(f.shield, landed);
     f.shield -= fromShield;
     const hpLost = landed - fromShield;
@@ -839,6 +1282,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.stasis.used = true;
       const d = f.stasis.def.stasis!.duration;
       f.stasisUntil = t + d;
+      f.itemStasisUntil = t + d;
       events.push({ t, kind: 'stasis', side, uid: f.stasis.p.uid, duration: d });
     }
     if (f.revive && !f.revive.used && f.hp <= 0) {
@@ -863,7 +1307,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Bullseye (Wren): every Nth basic attack is a sure crit.
     const crit = (f.champ.critEvery ? f.autosFired % f.champ.critEvery === 0 : false) || (f.autoCrit && rng.next() < f.crit);
     const dmg = Math.round(((auto?.adRatio ?? 1) * f.ad + (auto?.apRatio ?? 0) * f.ap) * (crit ? f.critMult : 1));
-    if (auto?.projectile) launch(side, auto.projectile.speed, 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic));
+    // Kind 3 on a non-Wren bolt: Hektor's charged Field Shot (drawn in its own colour, Roger).
+    if (auto?.projectile) launch(side, auto.projectile.speed, f.fieldShot ? 3 : 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic));
     else landAuto(side, t, dmg, crit, !!auto?.magic);
     // Tempest Bow: a second arrow for a share of the damage (no further on-hit effects).
     if (f.splitShot > 0) {
@@ -889,16 +1334,26 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.hpOnHitAt = t;
     }
     // War Hammer / Colossus Maul: Crushing Blow, bonus damage from your own max HP (grows with Pebble's Growth) plus a stun, once per cooldown.
+    // The stun is melee only (Roger): ranged champions (projectile autos) keep the bonus damage but never stun.
+    const melee = !f.champ.auto?.projectile;
     let crushStun = 0;
     if (f.crushingBlow && t - f.crushingAt >= f.crushingBlow.cooldown - 1e-9) {
       bonus += f.maxHp * f.crushingBlow.maxHpPct;
-      crushStun = f.crushingBlow.stun;
+      if (melee) crushStun = f.crushingBlow.stun;
       f.crushingAt = t;
     }
     if (f.nthHit && f.autosLanded % f.nthHit.every === 0) bonus += f.nthHit.base + f.nthHit.ad * f.ad;
     dmg = Math.round(dmg + bonus);
     const { blocked, dealt } = takeDamage(foe, dmg, t, magic);
     events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic });
+    // Slow Field: the next basic attack after the enemy is caught adds a skill hit (Roger: skill damage, AP ratio, Doom Mark applies).
+    if (f.fieldShot && foe.hp > 0) {
+      const fs = f.fieldShot;
+      f.fieldShot = null;
+      const extra = Math.round((fs.base + fs.ap * f.ap) * magicMult(f, foe));
+      const r = takeDamage(foe, extra, t, true, 'skill');
+      events.push({ t, kind: 'hit', side, uid: -1, amount: extra, blocked: r.blocked, crit: false, magic: true, skill: 'Field Shot' });
+    }
     // Berserker's Heart: hits while Berserk don't charge the ultimate, else max attack speed refills it and Berserk never ends (Roger).
     if (t > f.berserkUntil && ultCharging(f, t)) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
     if (f.rampAs && f.rampStacks < f.rampAs.max) f.rampStacks++;
@@ -914,18 +1369,21 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       }
     }
     reflectThorns(side, t);
-    const stun = Math.max(f.attackStun, crushStun);
+    // Varrie: every few basic attacks drop a blade past the enemy.
+    if (f.champ.blades && f.autosLanded % f.champ.blades.perAutos === 0) dropBlades(side, 1);
+    const stun = Math.max(melee ? f.attackStun : 0, crushStun);
     if (stun > 0) {
       stunFoe(foe, stun, t);
       events.push({ t, kind: 'stun', side, uid: -1, duration: stun });
     }
   };
 
-  const castSkill = (side: Side, slot: 0 | 1, sk: SkillDef, t: number) => {
+  /** `drop` (Big Boom's reseed): place this trap skill's trap at x, y, already armed, without a cast. */
+  const castSkill = (side: Side, slot: 0 | 1, sk: SkillDef, t: number, drop?: { x: number; y: number }) => {
     const f = F[side];
     const foeSide = (1 - side) as Side;
     const foe = F[foeSide];
-    events.push({ t, kind: 'cast', side, skill: sk.name, slot });
+    if (!drop) events.push({ t, kind: 'cast', side, skill: sk.name, slot });
     // Damage is worked out when cast; it applies when the skill lands.
     let dmg = 0;
     if (sk.damage) {
@@ -949,6 +1407,20 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.skillHasteUntil = t + sk.selfHaste.duration;
       f.attackCd = 0;
     }
+    // My Best Weapon: one full circle with the best weapon in the bag.
+    if (sk.weaponSwing) {
+      events.push({ t, kind: 'swing', side, weapon: f.weapon?.id ?? null, reach: f.swingReach ?? 0 });
+      if (t <= foe.stasisUntil) return;
+      if (Number.isFinite(foe.spellShieldCd) && t >= foe.spellShieldReadyAt) {
+        foe.spellShieldReadyAt = t + foe.spellShieldCd;
+        events.push({ t, kind: 'block', side: foeSide });
+        return;
+      }
+      const sw = sk.weaponSwing;
+      swingHit(side, t, sk.name);
+      dropBlades(side, sw.blades + (f.bladeSheath?.swing ?? 0));
+      return;
+    }
     // Quickdraw's tumble: dash away from the enemy to keep the distance.
     if (sk.dash) {
       const dx = f.x - foe.x, dy = f.y - foe.y;
@@ -959,9 +1431,12 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       f.knockUntil = t + sk.dash.duration;
       f.knockDur = sk.dash.duration;
     }
-    const land = (t: number) => {
+    const isMine = sk.trap?.look === 'mine';
+    const land = (t: number, mult = 1, src: 'skill' | 'ult' = 'skill', name = sk.name) => {
+      // Traps go off under a Veiled enemy too (Roger): only item stasis protects from them.
+      const guardUntil = sk.trap ? foe.itemStasisUntil : foe.stasisUntil;
       // A spell shield (Wardveil Scepter) eats the whole skill.
-      if (Number.isFinite(foe.spellShieldCd) && t >= foe.spellShieldReadyAt && t > foe.stasisUntil) {
+      if (Number.isFinite(foe.spellShieldCd) && t >= foe.spellShieldReadyAt && t > guardUntil) {
         foe.spellShieldReadyAt = t + foe.spellShieldCd;
         events.push({ t, kind: 'block', side: foeSide });
         return;
@@ -975,26 +1450,38 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           reflectThorns(side, t2);
         });
       }
-      if (f.burn && t > foe.stasisUntil) {
+      if (f.burn && t > guardUntil) {
         foe.burnUntil = t + f.burn.duration;
         foe.burnPct = f.burn.pctMaxHp;
       }
       if (sk.damage) {
-        const { blocked } = takeDamage(foe, dmg, t, sk.damage.magic, 'skill');
-        events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit: skillCrit, magic: !!sk.damage.magic, skill: sk.name });
+        // Tar Pot: the next mine hit on a tarred enemy is stronger.
+        if (isMine && foe.mineAmp > 0) {
+          mult *= 1 + foe.mineAmp;
+          foe.mineAmp = 0;
+        }
+        const amount = Math.round(dmg * mult);
+        const { blocked } = takeDamage(foe, amount, t, sk.damage.magic, src, !!sk.trap);
+        events.push({ t, kind: 'hit', side, uid: -1, amount, blocked, crit: skillCrit, magic: !!sk.damage.magic, skill: name });
         reflectThorns(side, t);
         if (skillCrit && ultCharging(f, t)) f.ultCharge += f.champ.critCharge ?? 0;
       }
-      if (sk.stun && t > foe.stasisUntil) {
+      if (sk.stun && t > guardUntil) {
         stunFoe(foe, sk.stun, t);
         events.push({ t, kind: 'stun', side, uid: -1, duration: sk.stun });
       }
+      if (sk.moveSlow && t > guardUntil) {
+        foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, sk.moveSlow.pct);
+        foe.moveSlowUntil = t + sk.moveSlow.duration;
+      }
+      // Tar stacks (Roger): each puddle the enemy steps in adds its bonus until a mine hit uses them all up.
+      if (sk.mineAmp) foe.mineAmp += sk.mineAmp;
       if (sk.slow) {
         foe.slowPct = Math.max(foe.slowPct, sk.slow.pct);
         foe.slowUntil = t + sk.slow.duration;
         events.push({ t, kind: 'slow', side, duration: sk.slow.duration });
       }
-      if (sk.knockback && t > foe.stasisUntil) {
+      if (sk.knockback && t > guardUntil) {
         const dx = foe.x - f.x, dy = foe.y - f.y;
         const d = Math.hypot(dx, dy) || 1;
         // Bigger bodies are heavier: a grown Pebble is shoved less far.
@@ -1012,6 +1499,73 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         events.push({ t, kind: 'knock', side });
       }
     };
+    // Doom Laser (Hektor): a warning line from the enemy along (roughly) its heading, then the beam.
+    if (sk.beam) {
+      const bm = sk.beam;
+      const heading = Math.hypot(foe.vx, foe.vy) > 1 ? Math.atan2(foe.vy, foe.vx) : rng.next() * 2 * Math.PI;
+      const a = heading + (rng.next() * 2 - 1) * bm.spread;
+      // Starts a little behind the enemy so a turn or a bounce doesn't slip off the end (Roger: it should land).
+      const x0 = Math.min(ARENA.w, Math.max(0, foe.x - Math.cos(a) * bm.back)), y0 = Math.min(ARENA.h, Math.max(0, foe.y - Math.sin(a) * bm.back));
+      const x1 = Math.min(ARENA.w, Math.max(0, foe.x + Math.cos(a) * bm.length)), y1 = Math.min(ARENA.h, Math.max(0, foe.y + Math.sin(a) * bm.length));
+      const upg = f.up.has(slot === 0 ? 'a1' : 'a2');
+      beams.push({
+        side, x0, y0, x1, y1, fireAt: t + bm.delay, shots: 1, firedAt: -Infinity, land, wall: upg,
+        dps: bm.wall.base + bm.wall.ap * f.ap, wallFor: bm.wall.duration, width: bm.width,
+      });
+      return;
+    }
+    // Slow Field (Hektor): lands on the enemy; catching it primes the next basic attack.
+    if (sk.field) {
+      const fd = sk.field;
+      const upg = f.up.has(slot === 0 ? 'a1' : 'a2');
+      // Each Slow Field lasts until the next one replaces it (Roger).
+      fields = fields.filter((z) => z.side !== side);
+      // It lands a little ahead of the enemy along its path, so the enemy walks through more of it (Roger).
+      const sp = Math.hypot(foe.vx, foe.vy);
+      const lead = sp > 1 ? fd.lead ?? 0 : 0;
+      // ...and never pokes into a wall: the whole circle stays inside the arena (Roger).
+      const fx = Math.max(fd.radius, Math.min(ARENA.w - fd.radius, foe.x + (foe.vx / Math.max(sp, 1)) * lead));
+      const fy = Math.max(fd.radius, Math.min(ARENA.h - fd.radius, foe.y + (foe.vy / Math.max(sp, 1)) * lead));
+      fields.push({
+        side, x: fx, y: fy, r: fd.radius, until: t + fd.duration, slow: fd.slow, pull: upg ? fd.pull : 0, caught: false, inside: false, pullUntil: -1,
+        land: (t2) => {
+          if (t2 <= foe.itemStasisUntil) return;
+          f.fieldShot = fd.shot;
+          events.push({ t: t2, kind: 'slow', side, duration: Math.min(fd.duration, MAX_TIME) });
+          land(t2);
+        },
+      });
+      return;
+    }
+    if (sk.trap) {
+      // Volatile (Fizzwick): the skill waits in a trap at the caster's feet until the enemy walks into it.
+      placeMine(side, sk, t, drop?.x ?? f.x, drop?.y ?? f.y, !!drop, land);
+      return;
+    }
+    // Blade Step (Varrie): charge through the enemy, leaving a line of blades; the damage lands as the charge passes it.
+    if (sk.dashThrough) {
+      const ds = sk.dashThrough;
+      const dx = foe.x - f.x, dy = foe.y - f.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const ux = dx / d, uy = dy / d;
+      const travel = d + foe.radius + f.radius + ds.past;
+      const dur = travel / ds.speed;
+      // Where the charge really ends: along its line, stopping at a wall (so the drawn wake matches the path).
+      let reachT = travel;
+      if (ux > 1e-9) reachT = Math.min(reachT, (ARENA.w - f.radius - f.x) / ux);
+      if (ux < -1e-9) reachT = Math.min(reachT, (f.radius - f.x) / ux);
+      if (uy > 1e-9) reachT = Math.min(reachT, (ARENA.h - f.radius - f.y) / uy);
+      if (uy < -1e-9) reachT = Math.min(reachT, (f.radius - f.y) / uy);
+      reachT = Math.max(0, reachT);
+      const x1 = f.x + ux * reachT, y1 = f.y + uy * reachT;
+      events.push({ t, kind: 'dash', side, x0: Math.round(f.x), y0: Math.round(f.y), x1: Math.round(x1), y1: Math.round(y1), dur: round1(dur) });
+      dropBladeAt(side, f.x, f.y);
+      // Toughen up for the charge: takes less damage until a little after it ends (a re-cast refreshes, never stacks).
+      f.chargeReduce = { amount: ds.reduce, until: t + dur + ds.reduceFor };
+      events.push({ t, kind: 'armor', side, uid: -1, amount: Math.round(ds.reduce * 100), stat: 'dr' });
+      f.charge = { until: t + dur, vx: ux * ds.speed, vy: uy * ds.speed, land, hit: false, lastX: f.x, lastY: f.y, every: ds.every };
+      return;
+    }
     if (sk.blink && t > foe.stasisUntil) blinkBehind(side, t);
     // Stonewall: the boulder always drops; its crush (damage and on-land effects) only if the enemy is close to it.
     if (sk.rock) {
@@ -1076,6 +1630,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
 
   /** Ironclad Challenge (Brakka): no ult charge from autos, skills or crits while it is active; charging resumes when it ends (Roger). */
   function ultCharging(f: FighterRt, t: number): boolean {
+    if (f.recalling) return false;
     return !(f.champ.ult.kind === 'taunt' && t <= f.ultThornsUntil);
   }
 
@@ -1101,8 +1656,11 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     for (const k of rocks.filter((r) => t >= r.until - 1e-9)) removeRock(k, t, false);
     physics(t);
     if (traps.length) checkTraps(t);
+    if (mines.length) checkMines(t);
     if (galaxies.length) stepOrreries(t);
     stepProjectiles(t);
+    if (blades.length) stepBlades(t);
+    if (beams.length || burners.length || fields.length || burnAcc[0].amount || burnAcc[1].amount) stepZones(t);
     const g = gap();
     for (const side of [0, 1] as Side[]) {
       const f = F[side];
@@ -1157,18 +1715,24 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         const sk = f.champ.skills[slot];
         // Nightfall Kris: the next cast of the reset skill is free.
         const cost = f.freeSkill === slot ? 0 : sk.cost;
-        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && (g <= sk.range || (slot === 0 && f.snareQ))) {
+        // My Best Weapon reaches as far as the weapon is long.
+        const reach = sk.weaponSwing ? f.swingReach ?? sk.range : sk.range;
+        if (!taunted && f.skillCd[slot] <= 1e-9 && canTarget && f.mana >= cost && (g <= reach || (slot === 0 && f.snareQ))) {
           if (f.freeSkill === slot) f.freeSkill = null;
           f.mana -= cost;
           if (ultCharging(f, t)) f.ultCharge += cost;
           f.skillCd[slot] = sk.cooldown * hasteMult(f.haste);
           f.nextSkill = (1 - slot) as 0 | 1;
+          // Fizzwick: the other skill waits a beat so mine and tar don't stack on one spot.
+          if (f.champ.skillGap) f.skillCd[1 - slot] = Math.max(f.skillCd[1 - slot], f.champ.skillGap);
           castSkill(side, slot, sk, t);
           checkSaves(foeSide, t);
           grow(side, f.champ.growth?.perSkill ?? 0, t);
         }
       }
 
+      // Blade Step: the charge's damage reduction wears off.
+      if (f.chargeReduce && t >= f.chargeReduce.until - 1e-9) f.chargeReduce = null;
       // Berserker's Heart: Berserk ends, the armor and magic resist come back.
       if (f.berserkUntil >= 0 && t >= f.berserkUntil - 1e-9) endBerserk(side, t);
 
@@ -1201,12 +1765,29 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const ult = f.champ.ult;
       // Fills from mana spent on skills; fires every time it is full.
       // Ironclad Challenge (Brakka) waits, fully charged, until the enemy is within its range (Roger).
-      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && (ult.kind !== 'taunt' || g <= ult.range);
+      // Blade Recall (Varrie) also waits for the enemy to come close, and never overlaps itself.
+      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && ((ult.kind !== 'taunt' && ult.kind !== 'recall') || g <= ult.range) && !f.recalling && !f.orbital;
       if (ultReady) {
         f.ultCharge -= ult.charge;
         f.ultUsed = true;
       }
-      if (ult.kind === 'taunt') {
+      if (ult.kind === 'orbital') {
+        // Orbital Laser (Hektor): a target circle drifts after the enemy, then the beam strikes.
+        const foe = F[foeSide];
+        if (ultReady) {
+          f.orbital = { x: foe.x, y: foe.y, start: t, lockAt: t + ult.lock, r: ult.radius };
+          events.push({ t, kind: 'ult', side, amount: 1 });
+        }
+        const o = f.orbital;
+        if (o && f.hp > 0) {
+          // It always charges up and only ever drifts after the enemy (Roger: a Slow Field never re-centres it); slowed enemies just can't outrun it.
+          const dx = foe.x - o.x, dy = foe.y - o.y;
+          const d = Math.hypot(dx, dy);
+          const step = Math.min(d, ult.follow * TICK);
+          if (d > 1e-6) { o.x += (dx / d) * step; o.y += (dy / d) * step; }
+          if (t >= o.lockAt - 1e-9) orbitalStrike(side, t, o.x, o.y);
+        }
+      } else if (ult.kind === 'taunt') {
         // Taunt (Brakka): the enemy charges in and swings into the thorns.
         if (ultReady) {
           const foe = F[foeSide];
@@ -1273,6 +1854,45 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
             events.push({ t: t2, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: false, skill: ult.name });
             reflectThorns(side, t2);
           });
+        }
+      } else if (ult.kind === 'boom') {
+        // Big Boom (Fizzwick): every mine blows at once (the ones near the enemy hit it harder), then fresh armed mines land around the enemy.
+        if (ultReady) {
+          const foe = F[foeSide];
+          events.push({ t, kind: 'ult', side, amount: mines.filter((m) => m.side === side && m.look === 'mine').length });
+          let caught = false;
+          for (const m of mines.filter((q) => q.side === side && q.look === 'mine')) {
+            removeMine(m, t, 'big');
+            if (foe.hp > 0 && t > foe.itemStasisUntil && Math.hypot(foe.x - m.x, foe.y - m.y) <= ult.blast + foe.radius) {
+              m.land(t, ult.mult, 'ult', ult.name);
+              caught = true;
+            }
+          }
+          // The blasts stun (Roger): once per ultimate, however many mines caught the enemy.
+          if (caught && ult.stun > 0 && foe.hp > 0) {
+            stunFoe(foe, ult.stun, t);
+            events.push({ t, kind: 'stun', side, uid: -1, duration: ult.stun });
+          }
+          checkSaves(foeSide, t);
+          checkSaves(side, t);
+          const slot = f.champ.skills.findIndex((k) => k.trap?.look === 'mine');
+          if (slot >= 0 && foe.hp > 0) {
+            const a0 = rng.next() * 2 * Math.PI;
+            for (let n = 0; n < ult.reseed; n++) {
+              const a = a0 + (n / ult.reseed) * 2 * Math.PI;
+              const d = foe.radius + ult.ring;
+              castSkill(side, slot as 0 | 1, f.champ.skills[slot], t, { x: foe.x + Math.cos(a) * d, y: foe.y + Math.sin(a) * d });
+            }
+          }
+        }
+      } else if (ult.kind === 'recall') {
+        // Blade Recall (Varrie): every grounded blade flies home through the enemy; the slash follows the last one.
+        if (ultReady) {
+          const mine = blades.filter((b) => b.side === side && !b.flying);
+          for (const b of mine) { b.flying = true; b.since = t; }
+          events.push({ t, kind: 'ult', side, amount: mine.length });
+          if (mine.length) f.recalling = true;
+          else recallSlash(side, t);
         }
       } else if (ult.kind === 'flurry') {
         // Flurry (Kesh): blink past the enemy, then a quick run of magic strikes that crit with a skillCrit item.

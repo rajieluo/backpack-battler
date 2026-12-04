@@ -12,6 +12,7 @@ const HI = 'rgba(255,255,255,0.35)';
 const path = (d: string, fill: string, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
 const circ = (cx: number, cy: number, r: number, fill: string, extra = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${extra}/>`;
 const ell = (cx: number, cy: number, rx: number, ry: number, fill: string, extra = '') => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" ${extra}/>`;
+const rect = (x: number, y: number, w: number, h: number, fill: string, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" ${extra}/>`;
 const line = (d: string, color: string, w: number, extra = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" ${extra}/>`;
 /** A 4-point sparkle. */
 const spark = (x: number, y: number, r: number, fill = '#fff6c9') => {
@@ -106,7 +107,7 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       both(path('M2 178 Q0 150 24 148 Q46 150 46 176 Q44 204 20 204Z', '#aba094') + line('M14 168 Q24 162 34 168', '#5a5048', 3.5)),
   },
 
-  // Wren Halloway, the Far-Sight (Marksman): green ranger hood with a red feather, auburn hair, bow and quiver.
+  // Wren Woodcrest, the Far-Sight (Marksman): green ranger hood with a red feather, auburn hair, bow and quiver.
   wren: {
     bg: ['#f4d67a', '#b0762a'],
     art:
@@ -161,6 +162,116 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       path('M36 166 Q30 116 50 84 Q68 118 64 166Z', '#7ef0e4') +
       path('M50 96 Q58 122 56 162 L50 162Z', 'rgba(255,255,255,0.6)', NS) +
       spark(50, 74, 10, '#eafffb'),
+  },
+
+  // Varrie, the Hundred Blades (Weaponmaster): a battle-scarred swordswoman with a long dark-blue braid over her shoulder, a steel circlet,
+  // a scar over one eye, two crossed swords behind her and small blades stuck in her bandolier.
+  varro: {
+    bg: ['#5b7fa6', '#18243a'],
+    art:
+      // crossed swords behind her
+      both(line('M30 196 L150 26', '#c9d2dc', 11) + line('M30 196 L150 26', 'rgba(255,255,255,0.55)', 3) +
+        line('M54 150 L80 168', '#8b6b3d', 9) + line('M38 176 L24 196', '#3a2a1a', 9)) +
+      // hair falling behind the head
+      path('M58 96 Q50 150 70 168 L130 168 Q150 150 142 96 Q140 52 100 48 Q60 52 58 96Z', '#14244a') +
+      // shoulders: leather coat, steel pauldron on one side
+      path('M-4 204 Q6 150 66 144 L134 144 Q194 150 204 204Z', '#6b3f2a') +
+      path('M120 144 Q178 144 196 188 Q160 172 124 170Z', '#9aa8b8') + line('M134 154 Q166 156 184 178', HI, 4) +
+      // bandolier with little blades
+      path('M44 160 L150 204 L134 204 L40 172Z', '#3a2a1a', 'stroke-width="3"') +
+      [70, 92, 114].map((x, i) => path(`M${x} ${174 + i * 9} l6 -22 l6 22Z`, '#d8dee6', 'stroke-width="3"')).join('') +
+      // neck and face: narrower jaw, pointed chin
+      rect(88, 122, 24, 26, '#d99a74') +
+      path('M66 92 Q66 132 100 146 Q134 132 134 92 Q132 58 100 56 Q68 58 66 92Z', '#e8b08c') +
+      // cheeks
+      both(ell(80, 118, 7, 4, 'rgba(214,96,96,0.35)', NS)) +
+      // firm mouth
+      path('M90 128 Q100 133 110 128 Q100 131 90 128Z', '#b44a4a', 'stroke-width="2.5"') +
+      // nose
+      path('M100 98 L96 114 L103 114', 'none', `stroke="${O}" stroke-width="3"`) +
+      // eyes: focused, with lashes and sharp brows
+      both(path('M74 100 Q82 93 91 99 Q82 104 74 100Z', '#fff', 'stroke-width="3"') + circ(83, 99, 3.2, '#3b6ea5', NS) + circ(83, 99, 1.4, O, NS) +
+        line('M73 99 L68 95', O, 3) + line('M72 89 Q82 84 92 90', O, 4.5)) +
+      // scar over the left eye
+      line('M76 82 L88 112', '#b5523b', 3) +
+      // fringe and a steel circlet with a red gem
+      path('M64 92 Q60 52 100 48 Q140 52 136 92 Q126 72 108 70 Q96 82 74 80 Q68 86 64 92Z', '#1e3a6e') +
+      path('M64 74 Q100 62 136 74 L136 81 Q100 69 64 81Z', '#b9c3cf', 'stroke-width="3"') +
+      path('M100 60 L107 69 L100 78 L93 69Z', '#c0392b', 'stroke-width="3"') +
+      // long braid over her right shoulder, tied with red
+      [0, 1, 2, 3, 4].map((k) => ell(56 - k * 3, 118 + k * 16, 11 - k, 10, '#1e3a6e')).join('') +
+      rect(37, 196, 12, 7, '#c0392b', 'stroke-width="3"') +
+      path('M70 64 Q86 54 102 56', 'rgba(160,200,255,0.35)', NS),
+  },
+
+  // Fizzwick, the Sapper Gnome (Trapper): a tiny gnome with huge pointed ears, brass goggles pushed up on a leather cap,
+  // a wild orange beard, and a lit round bomb held up beside him.
+  fizzwick: {
+    bg: ['#e0812f', '#5a2410'],
+    art:
+      // body and apron
+      path('M34 204 Q40 150 100 144 Q160 150 166 204Z', '#5d7a3a') +
+      path('M70 204 L74 160 L126 160 L130 204Z', '#a0703f') + rect(90, 170, 20, 14, '#f2b631', 'stroke-width="3"') +
+      // ears
+      both(path('M58 104 Q8 84 2 54 Q34 70 64 86Z', '#f0b48a') + path('M54 96 Q26 82 18 68 Q38 78 60 88Z', '#d98a68', NS)) +
+      // face
+      path('M56 104 Q54 150 100 156 Q146 150 144 104 Q140 64 100 62 Q60 64 56 104Z', '#f0b48a') +
+      // beard
+      path('M54 112 Q50 170 100 184 Q150 170 146 112 Q138 140 120 138 Q100 150 80 138 Q62 140 54 112Z', '#e8682a') +
+      path('M80 146 Q100 154 120 146 Q112 136 100 138 Q88 136 80 146Z', '#c24d18', NS) +
+      // nose and grin
+      ell(100, 120, 14, 11, '#e89a74') + path('M84 136 Q100 148 116 136', 'none', `stroke="${O}" stroke-width="4"`) +
+      // eyes
+      both(circ(80, 104, 7, '#fff', 'stroke-width="3"') + circ(81, 105, 3.5, O, NS) + line('M68 92 L90 96', O, 5)) +
+      // cap
+      path('M52 92 Q48 40 100 34 Q152 40 148 92 Q100 76 52 92Z', '#7a4a26') +
+      path('M62 74 Q70 46 96 42 Q76 56 72 78Z', HI, NS) +
+      // goggles on the cap
+      rect(56, 62, 88, 10, '#3a2a1a', 'stroke-width="3"') +
+      both(circ(78, 62, 16, '#c9a24a') + circ(78, 62, 10, '#7fe0f0', 'stroke-width="3"') + circ(74, 58, 3.5, '#fff', NS)) +
+      // bomb with a lit fuse
+      circ(166, 156, 26, '#2a2a36') + circ(158, 147, 7, 'rgba(255,255,255,0.3)', NS) + path('M160 126 L172 126 L172 134 L160 134Z', '#8796a8', 'stroke-width="3"') +
+      line('M166 126 Q170 108 186 104', '#c9b48a', 4) +
+      spark(188, 102, 13, '#ffd84d') + spark(194, 94, 6, '#ff7a1a'),
+  },
+
+  // Hektor Van Doom, the Doomcaller (Zone Mage), a nod to the classic iron-masked tyrant (Roger): a riveted iron faceplate with
+  // glowing red eye slits and a slotted mouth grille, a dark crimson hood (Roger: not green) and cloak with a gold clasp, plated shoulders,
+  // and his own red-eyed satellite hovering beside him.
+  hektor: {
+    bg: ['#2a9d8f', '#0c2b2e'],
+    art:
+      // cloak
+      path('M10 204 Q20 146 100 136 Q180 146 190 204Z', '#4a1424') +
+      // hood: it drapes all the way down over the shoulders into the cloak (Roger)
+      path('M36 204 Q42 160 52 132 Q46 84 66 52 Q100 22 134 52 Q154 84 148 132 Q158 160 164 204Z', '#6b1a2c') +
+      path('M100 150 L80 204 M100 150 L120 204', 'none', `stroke="rgba(0,0,0,0.25)" stroke-width="4"`) +
+      // plated shoulders resting on the hood
+      both(path('M6 178 Q14 136 70 134 L82 160 Q46 162 20 194Z', '#8d97a3') + line('M24 162 Q44 146 72 142', '#c3cbd4', 3) + line('M14 180 Q40 166 76 164', 'rgba(0,0,0,0.25)', 3)) +
+      // armoured gorget and gold clasp
+      path('M72 140 Q100 158 128 140 L124 160 Q100 172 76 160Z', '#6f7a86') +
+      circ(100, 160, 10, '#d4a72c') + circ(100, 160, 4.5, '#7a5a12', NS) +
+      // the hood's dark opening and a sheen on top
+      path('M62 128 Q56 86 72 64 Q100 42 128 64 Q144 86 138 128 Q120 120 100 120 Q80 120 62 128Z', '#1a0a10', NS) +
+      line('M66 58 Q100 32 134 58', 'rgba(255,255,255,0.18)', 4) +
+      // iron faceplate
+      path('M68 70 Q100 56 132 70 L130 118 Q122 140 100 146 Q78 140 70 118Z', '#a9b2bc') +
+      path('M100 60 L100 146', 'none', `stroke="rgba(0,0,0,0.22)" stroke-width="3"`) +
+      path('M70 70 Q84 64 98 62 L98 144 Q80 138 72 118Z', 'rgba(255,255,255,0.18)', NS) +
+      // brow ridge
+      path('M70 84 Q100 74 130 84 L128 92 Q100 84 72 92Z', '#7d8792') +
+      // glowing red eye slits
+      both(path('M76 96 L94 98 L92 104 L78 102Z', '#14080a') + ell(85, 100, 9, 3, '#ff3b30', NS) + ell(85, 100, 14, 6, 'rgba(255,59,48,0.25)', NS)) +
+      // cheek plates and nose line
+      both(line('M74 110 Q80 122 90 128', 'rgba(0,0,0,0.3)', 3)) + line('M100 98 L100 118', '#7d8792', 3) +
+      // slotted mouth grille
+      rect(86, 124, 28, 12, '#3a4048', 'stroke-width="3"') + line('M93 125 L93 135 M100 125 L100 135 M107 125 L107 135', '#14080a', 2.5) +
+      // rivets
+      [[76, 78], [124, 78], [74, 114], [126, 114], [100, 66]].map(([x, y]) => circ(x, y, 2.6, '#5b636d', NS) + circ(x - 0.8, y - 0.8, 1, HI, NS)).join('') +
+      // the satellite: grey orb with a red eye and solar wings
+      rect(144, 46, 10, 8, '#2c3e70', 'stroke-width="2"') + rect(176, 46, 10, 8, '#2c3e70', 'stroke-width="2"') +
+      circ(165, 50, 12, '#8796a8') + circ(165, 50, 5, '#ff3b30', NS) + circ(161, 45, 2.6, 'rgba(255,255,255,0.5)', NS) +
+      path('M161 62 L169 62 L173 76 L157 76Z', 'rgba(255,70,60,0.5)', NS),
   },
 };
 

@@ -10,10 +10,12 @@
  * nearest free spot or dropped, and the dropped names are kept so the fight screen can say so.
  */
 import { BAG_BY_ID, CHAMPIONS, ITEM_BY_ID, migrateId } from '../data';
+import { isUnlocked } from './devUnlock';
 import { Rng, hashSeed } from '../sim/rng';
 import { canPlaceBag, canPlaceItem, findSpot, normRot, type Board, type Placed } from './grid';
 import type { RunState } from './run';
 import { getPlayerName, safeName } from './playerName';
+import type { MatchLog } from './matchLog';
 
 export const GHOST_VERSION = 1;
 /** Stamped on every run this build records. Date-based, so builds compare as strings. */
@@ -34,6 +36,10 @@ export interface GhostRound {
   board: Board;
   /** Result of this fight for the ghost's owner, once known. */
   won?: boolean;
+  /** The fight itself: opponent, length, HP left and the review numbers (absent before match logging shipped, Dec 2026). */
+  fight?: MatchLog;
+  /** When the fight was played (ms since epoch). */
+  at?: number;
 }
 
 export interface GhostRun {
@@ -52,6 +58,8 @@ export interface GhostRun {
   rounds: Record<string, GhostRound>;
   done?: boolean;
   finalWins?: number;
+  /** Set when the run is shared (Roger, Dec 4): the opponent's board in the last fight, for short links. */
+  final?: { enemyBoard: Board };
 }
 
 /** Where ghost runs are kept: the artifact's shared database, Supabase (hosted build), localStorage, or nothing (tests). */
@@ -100,11 +108,14 @@ export function restoreBoard(stored: Board): { board: Board; dropped: string[] }
     if (spot) board.items.push({ ...spot, uid: uid++ });
     else dropped.push(id);
   }
+  // Champion upgrades (Hektor) come back as they were; anything unknown is dropped.
+  const ups = (stored?.upgrades ?? []).filter((u): u is 'a1' | 'a2' => u === 'a1' || u === 'a2');
+  if (ups.length) board.upgrades = ups;
   return { board, dropped: dropped.map((id) => ITEM_BY_ID[id]?.name ?? BAG_BY_ID[id]?.name ?? id) };
 }
 
 const strip = (p: Placed) => ({ defId: p.defId, x: p.x, y: p.y, rot: p.rot });
-const snapshotBoard = (b: Board): Board => ({ bags: b.bags.map(strip), items: b.items.map(strip) }) as Board;
+const snapshotBoard = (b: Board): Board => ({ bags: b.bags.map(strip), items: b.items.map(strip), ...(b.upgrades?.length ? { upgrades: [...b.upgrades] } : {}) }) as Board;
 
 export const newRunId = (seed: number) => `${Date.now().toString(36)}-${(seed >>> 0).toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 
@@ -168,6 +179,28 @@ export class GhostPool {
     return safeName(r.playerName) || safeName(r.ownerId && this.names.get(r.ownerId)) || NAME_FALLBACK;
   }
 
+  /** A recorded run by id (this session's own runs and loaded ghosts). */
+  get(runId: string): GhostRun | undefined { return this.runs.get(runId); }
+
+  /**
+   * Short share links (Roger, Dec 4): makes sure the run is stored with its last fight's enemy
+   * board. Resolves true once saved to Supabase; false if the run isn't here, isn't on Supabase,
+   * or the save fails (the caller then falls back to a link that carries everything).
+   */
+  async storeForShare(runId: string, enemyBoard: Board | undefined): Promise<boolean> {
+    const g = this.runs.get(runId);
+    if (!g || this.backend.kind !== 'supabase') return false;
+    if (enemyBoard && !g.final) g.final = { enemyBoard: snapshotBoard(enemyBoard) };
+    await this.saving.get(runId);
+    try {
+      await this.backend.save(structuredClone(g));
+      return true;
+    } catch (e) {
+      console.warn('[ghosts] share save failed', e);
+      return false;
+    }
+  }
+
   /** Adds runs directly (seeding, tests). */
   add(...runs: GhostRun[]) {
     for (const r of runs) if (isGhostRun(r)) this.runs.set(r.runId, r);
@@ -177,7 +210,7 @@ export class GhostPool {
    * Records the board a player took into this round's fight, with the result.
    * Called once per fight, after the result is known.
    */
-  record(run: RunState, round: number, board: Board, won: boolean, before: { wins: number; lives: number }) {
+  record(run: RunState, round: number, board: Board, won: boolean, before: { wins: number; lives: number }, fight?: MatchLog) {
     if (!run.runId) return;
     const now = Date.now();
     let g = this.runs.get(run.runId);
@@ -188,7 +221,7 @@ export class GhostPool {
       };
       this.runs.set(run.runId, g);
     }
-    g.rounds[String(round)] = { round, wins: before.wins, lives: before.lives, board: snapshotBoard(board), won };
+    g.rounds[String(round)] = { round, wins: before.wins, lives: before.lives, board: snapshotBoard(board), won, ...(fight ? { fight } : {}), at: now };
     g.updatedAt = now;
     g.build = GAME_BUILD;
     // Latest name each round, so a rename mid-run shows from the next fight on.
@@ -218,7 +251,8 @@ export class GhostPool {
   /**
    * This round's opponent pool: up to POOL_SIZE ghosts at this round with the closest record (never
    * the current run, never the previous round's ghost), plus which of the POOL_SIZE slots the fight
-   * will use. Slots past the ghosts are bots. Seeded by the run, so the shop can show the same pool
+   * will use. Slots past the ghosts are bots. Ghosts of unreleased champions only count on devices
+   * that unlocked that champion (Roger, Dec 4). Seeded by the run, so the shop can show the same pool
    * the fight draws from (as long as no new ghosts arrive in between).
    */
   matchup(run: RunState): { ghosts: GhostRun[]; slot: number } {
@@ -230,7 +264,7 @@ export class GhostPool {
     };
     const lastGhost = run.history[run.history.length - 1]?.ghost;
     const pool = this.all()
-      .filter((r) => r.runId !== run.runId && r.runId !== lastGhost && r.rounds[key] && CHAMPIONS[r.championId])
+      .filter((r) => r.runId !== run.runId && r.runId !== lastGhost && r.rounds[key] && CHAMPIONS[r.championId] && isUnlocked(r.championId))
       .map((r) => ({ r, d: recDiff(r), tie: rng.next() }))
       .sort((x, y) => x.d - y.d || x.tie - y.tie)
       .slice(0, POOL_SIZE)

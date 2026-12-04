@@ -47,6 +47,36 @@ const spikes = (cx: number, cy: number, r0: number, r1: number, n: number, half:
 const heart = (x: number, y: number, r: number, fill: string, extra = '') =>
   path(`M${x} ${y + r} C${x - r * 1.6} ${y - r * 0.1} ${x - r * 0.9} ${y - r * 1.3} ${x} ${y - r * 0.45} C${x + r * 0.9} ${y - r * 1.3} ${x + r * 1.6} ${y - r * 0.1} ${x} ${y + r}Z`, fill, extra);
 const g = (transform: string, body: string) => `<g transform="${transform}">${body}</g>`;
+/**
+ * A curved katana blade along a quadratic Bezier (S -> C -> E, spine side), edge on the convex side.
+ * Returns the blade polygon plus helpers for lines that follow the curve (hamon, ridge).
+ */
+const katana = (S: [number, number], C: [number, number], E: [number, number], w0: number, w1: number) => {
+  const at = (t: number) => {
+    const u = 1 - t;
+    const x = u * u * S[0] + 2 * u * t * C[0] + t * t * E[0], y = u * u * S[1] + 2 * u * t * C[1] + t * t * E[1];
+    let tx = 2 * u * (C[0] - S[0]) + 2 * t * (E[0] - C[0]), ty = 2 * u * (C[1] - S[1]) + 2 * t * (E[1] - C[1]);
+    const l = Math.hypot(tx, ty); tx /= l; ty /= l;
+    return { x, y, nx: -ty, ny: tx, w: w0 + (w1 - w0) * t };
+  };
+  const f = (n: number) => +n.toFixed(1);
+  /** A polyline at fraction k of the blade width from the spine (0 = spine, 1 = edge), t from a to b, optional wave. */
+  const along = (k: number, a: number, b: number, wave = 0, waves = 0) => {
+    let d = '';
+    for (let i = 0; i <= 40; i++) {
+      const t = a + ((b - a) * i) / 40, p = at(t), o = p.w * k + wave * Math.sin(i / 40 * Math.PI * 2 * waves);
+      d += `${i ? 'L' : 'M'}${f(p.x + p.nx * o)} ${f(p.y + p.ny * o)} `;
+    }
+    return d;
+  };
+  // blade outline: spine out to the tip, kissaki curving from the tip back to the edge, edge home
+  const K = 0.9, e = at(1), ke = at(K), kc = at(0.99);
+  const tip = { x: f(e.x + e.nx * e.w * 0.3), y: f(e.y + e.ny * e.w * 0.3) };
+  let d = along(0, 0, 0.965) + `L${tip.x} ${tip.y} `;
+  d += `Q${f(kc.x + kc.nx * kc.w * 1.1)} ${f(kc.y + kc.ny * kc.w * 1.1)} ${f(ke.x + ke.nx * ke.w)} ${f(ke.y + ke.ny * ke.w)} `;
+  for (let i = 40; i >= 0; i--) { const p = at((K * i) / 40); d += `L${f(p.x + p.nx * p.w)} ${f(p.y + p.ny * p.w)} `; }
+  return { d: d + 'Z', along, at, tip };
+};
 
 // ---- the art: inner SVG markup per item id ----
 export const ITEM_ART: Record<string, string> = {
@@ -303,10 +333,10 @@ export const ITEM_ART: Record<string, string> = {
     path('M88 196 Q92 188 100 190', 'none', `stroke="${HI}" stroke-width="5" stroke-linecap="round"`),
 
   // ---- 2x4 bases (Roger's named items) ----
-  ga_sword: // G.A. Sword: comically huge
+  ga_sword: // H.A. Sword: comically huge
     poly([100, 6, 152, 60, 148, 284, 52, 284, 48, 60], steel) +
     poly([100, 14, 124, 60, 120, 278, 100, 278], HI, NS) + line('M100 60 V270', steelD, 6) +
-    `<text x="100" y="252" font-family="Georgia,serif" font-size="30" font-weight="900" text-anchor="middle" fill="${steelD}" stroke="none" transform="rotate(-90 100 252)" dx="0">G.A.</text>` +
+    `<text x="100" y="252" font-family="Georgia,serif" font-size="30" font-weight="900" text-anchor="middle" fill="${steelD}" stroke="none" transform="rotate(-90 100 252)" dx="0">H.A.</text>` +
     rect(12, 282, 176, 24, gold, 10) + rect(86, 306, 28, 66, '#5b3a29', 4) +
     line('M86 318 L114 328 M86 338 L114 348 M86 358 L114 368', '#3b2418', 4) + circ(100, 382, 14, gold),
 
@@ -327,16 +357,26 @@ export const ITEM_ART: Record<string, string> = {
     path('M84 148 Q100 136 116 148', 'none', `stroke="${O}" stroke-width="5" stroke-linecap="round"`) +
     line('M82 116 Q80 150 86 190 M118 116 Q120 160 114 200', '#9b5de5', 5, 'stroke-linecap="round"'),
 
-  boundless_edge: // ['####..', '..####']: one impossibly long blade
-    g('translate(30 50) rotate(10.49)',
-      rect(0, -10, 92, 20, '#3a2a4a', 6) + circ(0, 0, 14, gold) + line('M20 -10 L30 10 M44 -10 L54 10 M68 -10 L78 10', '#5c4670', 4) +
-      rect(88, -32, 18, 64, gold, 6) +
-      poly([106, -17, 520, -17, 552, 0, 512, 17, 106, 17], steel) +
-      poly([106, -17, 520, -17, 540, -7, 106, -7], HI, NS) + line('M120 3 H490', steelD, 3.5) +
-      line('M160 6 H260 M330 6 H430', '#b48cff', 3, 'opacity=".8"')) +
-    spark(548, 116, 16, '#fff6c9') + spark(250, 22, 9, '#e9dbff'),
+  boundless_edge: // ['####..', '..####']: an impossibly long katana (Roger, Dec 3), handle top-left, blade curving down into the lower row
+    (() => {
+      const k = katana([140, 52], [370, 125], [588, 140], 24, 17);
+      const wrap = Array.from({ length: 6 }, (_, i) => { const x = -98 + i * 16; return `M${x} 0 L${x + 16} 24 M${x} 24 L${x + 16} 0`; }).join(' ');
+      return path(k.d, steel) +
+        path(k.along(0.6, 0.02, 0.9, 2.2, 9) + k.along(1, 0.9, 0.02).replace('M', 'L') + 'Z', '#eef4fa', NS) +
+        line(k.along(0.6, 0.02, 0.9, 2.2, 9), '#a9b6c6', 2) +
+        path(k.along(0, 0.02, 0.97) + k.along(0.28, 0.97, 0.02).replace('M', 'L') + 'Z', HI, NS) +
+        line(k.along(0.3, 0.04, 0.9), steelD, 3) +
+        line(k.along(0.42, 0.16, 0.34) + k.along(0.42, 0.5, 0.68), '#b48cff', 3, 'opacity=".85"') +
+        g('translate(140 52) rotate(17.6)',
+          rect(-104, 0, 100, 24, '#ece4cf', 5) + line(wrap, '#2b2f52', 7, 'stroke-linecap="butt"') + rect(-104, 0, 100, 24, 'none', 5) +
+          rect(-114, -1, 14, 26, gold, 5) + rect(-10, -1, 12, 26, goldD, 3) +
+          ell(6, 12, 8, 31, '#3d3a4c') + line('M6 -12 V36', goldD, 2.5) +
+          poly([14, 0, 28, 0, 28, 24, 14, 24], gold)) +
+        spark(k.tip.x - 30, k.tip.y - 26, 15, '#fff6c9') + spark(370, 46, 9, '#e9dbff');
+    })(),
 
-  crimson_drinker: // sword with crossguard, ['.#.','###','.#.'x4]
+  crimson_drinker: // sword with crossguard, blade up: ['.#.'x4,'###','.#.'] (drawn hilt-down, flipped)
+    g('translate(0 600) scale(1 -1)',
     path('M150 6 Q170 30 166 46 A16 16 0 0 1 134 46 Q130 30 150 6Z', red) +
     rect(138, 54, 24, 70, '#4a1d1d', 6) + line('M138 70 L162 80 M138 90 L162 100 M138 110 L162 120', '#7b2f2f', 4) +
     poly([128, 178, 172, 178, 176, 520, 150, 592, 124, 520], '#cfd6df') +
@@ -345,7 +385,7 @@ export const ITEM_ART: Record<string, string> = {
     poly([12, 150, 60, 120, 240, 120, 288, 150, 240, 180, 60, 180], '#8b1e2a') +
     path('M60 120 L240 120', 'none', `stroke="${gold}" stroke-width="5"`) +
     circ(150, 150, 18, '#ff4d5e') + circ(145, 144, 6, HI, NS) +
-    path('M86 180 Q90 200 84 210 Q78 200 86 180Z M212 180 Q216 196 212 204 Q206 196 212 180Z', red),
+    path('M86 180 Q90 200 84 210 Q78 200 86 180Z M212 180 Q216 196 212 204 Q206 196 212 180Z', red)),
 
   angels_bargain: // cross ['.##.','####','.##.']: winged sword with halo
     g('', path('M186 140 C140 98 64 96 8 118 C36 132 28 146 56 156 C34 168 56 178 88 176 C120 192 160 176 186 162Z', '#f6f3ea') +
@@ -541,6 +581,55 @@ export const ITEM_ART: Record<string, string> = {
     rod('M218 352 L262 430', '#5a4630', 14) + line('M226 370 L240 362 M236 388 L250 380 M246 406 L260 398', '#8a6a46', 3) +
     path('M286 480 A30 30 0 1 1 256 446 A22 22 0 1 0 286 480Z', '#e8dcff') +
     star(96, 112, 7, '#e8dcff', 0.5) + star(168, 266, 6, '#e8dcff', 0.5) + spark(244, 290, 10, '#d9c2ff'),
+
+  hundredfold_scabbard: // Legendary, Varrie. 2x3: a tall leather scabbard bristling with five sword hilts, gold-banded
+    circ(100, 160, 110, 'rgba(200,215,235,0.14)', NS) +
+    // hilts fanning out of the mouth
+    [[-46, 0.5], [-22, 0.25], [0, 0], [22, -0.25], [46, -0.5]].map(([dx, a]) => {
+      const x = 100 + dx, y = 96;
+      const tx = x + Math.sin(a) * -70, ty = y - Math.cos(a) * 70;
+      const gx = x + Math.sin(a) * -18, gy = y - Math.cos(a) * 18;
+      return rod(`M${x} ${y} L${tx.toFixed(1)} ${ty.toFixed(1)}`, '#5a3a1f', 9) +
+        line(`M${(gx - Math.cos(a) * 16).toFixed(1)} ${(gy - Math.sin(a) * 16).toFixed(1)} L${(gx + Math.cos(a) * 16).toFixed(1)} ${(gy + Math.sin(a) * 16).toFixed(1)}`, gold, 7) +
+        circ(+tx.toFixed(1), +ty.toFixed(1), 8, gold);
+    }).join('') +
+    // the scabbard body
+    path('M44 96 Q100 84 156 96 L136 286 Q100 300 64 286Z', leather) +
+    path('M58 104 Q66 200 76 280 L66 282 Q54 200 50 104Z', 'rgba(255,255,255,0.18)', NS) +
+    line('M48 130 Q100 140 152 130 M54 200 Q100 210 146 200 M60 262 Q100 272 140 262', gold, 7) +
+    path('M44 96 Q100 84 156 96 L154 110 Q100 98 46 110Z', steelD, 'stroke-width="3"') +
+    poly([84, 286, 116, 286, 100, 300], steel) +
+    spark(150, 60, 12, '#e8f0ff') + spark(40, 40, 7, '#e8f0ff'),
+
+  blast_powder_barrel: // Legendary, Fizzwick. 2x3: a banded powder keg with a skull label, three bombs and a lit fuse
+    circ(100, 170, 110, 'rgba(255,140,40,0.14)', NS) +
+    path('M40 110 Q30 190 40 270 Q100 290 160 270 Q170 190 160 110 Q100 92 40 110Z', '#8a5a32') +
+    line('M44 140 Q100 156 156 140 M38 190 Q100 206 162 190 M44 240 Q100 256 156 240', '#5a3a1f', 5) +
+    path('M38 124 Q100 140 162 124 L162 136 Q100 152 38 136Z', steelD, 'stroke-width="3"') +
+    path('M38 250 Q100 266 162 250 L162 262 Q100 278 38 262Z', steelD, 'stroke-width="3"') +
+    ell(100, 110, 60, 16, '#b07a46') + ell(100, 110, 44, 10, '#3a2414', NS) +
+    rect(70, 172, 60, 44, cream, 6) + circ(100, 190, 11, O, NS) + circ(96, 188, 3, cream, NS) + circ(104, 188, 3, cream, NS) + rect(94, 198, 12, 8, O, 1, NS) +
+    circ(48, 64, 26, '#2a2a36') + circ(40, 56, 7, HI, NS) + rect(42, 30, 12, 12, steelD, 2) +
+    circ(152, 70, 22, '#2a2a36') + circ(146, 63, 6, HI, NS) + rect(146, 40, 12, 10, steelD, 2) +
+    circ(100, 50, 18, '#2a2a36') + circ(95, 45, 5, HI, NS) +
+    line('M48 30 Q60 8 84 14 Q96 18 102 6', '#c9b48a', 4) +
+    spark(104, 6, 14, '#ffd84d') + spark(116, 14, 7, '#ff7a1a'),
+  doomsday_array: // Legendary, Hektor. 2x3: a dark iron satellite with two solar wings and a red eye, firing a beam straight down
+    circ(100, 150, 110, 'rgba(255,60,60,0.14)', NS) +
+    // the beam
+    path('M88 130 L112 130 L132 292 L68 292Z', 'rgba(255,70,60,0.55)', NS) +
+    path('M96 130 L104 130 L110 292 L90 292Z', 'rgba(255,230,210,0.85)', NS) +
+    ell(100, 284, 46, 12, 'rgba(255,90,60,0.7)', NS) +
+    // solar wings
+    rect(8, 64, 58, 40, '#2c3e70', 4) + line('M27 64 L27 104 M46 64 L46 104 M8 84 L66 84', '#6f8fd8', 3) +
+    rect(134, 64, 58, 40, '#2c3e70', 4) + line('M153 64 L153 104 M172 64 L172 104 M134 84 L192 84', '#6f8fd8', 3) +
+    rod('M66 84 L76 84 M124 84 L134 84', steelD, 6) +
+    // body and dish
+    path('M70 52 L130 52 L138 116 L62 116Z', '#3a3448') + path('M76 58 L96 58 L92 110 L70 110Z', HI, NS) +
+    line('M70 72 L130 72 M66 96 L134 96', '#5d5470', 4) +
+    ell(100, 30, 30, 12, steelD) + line('M100 30 L100 52', steel, 5) + circ(100, 14, 6, gold) +
+    // red eye
+    circ(100, 124, 16, '#1a1420') + circ(100, 124, 10, red, NS) + circ(96, 120, 4, '#ffd0c8', NS),
 };
 
 /**

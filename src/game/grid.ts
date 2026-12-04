@@ -18,9 +18,14 @@ export const ROTS: readonly Rot[] = [0, 1, 2, 3];
 /** Any stored value (old snapshots used 0/1, true/false) as a valid rotation. */
 export const normRot = (v: unknown): Rot => ((Number(v) | 0) & 3) as Rot;
 
+/** Champion upgrades taken this run (Hektor): 'a1' / 'a2' upgrade a skill. */
+export type Upgrade = 'a1' | 'a2';
+
 export interface Board {
   bags: Placed[];
   items: Placed[];
+  /** Champion upgrades (Hektor) ride along with the board, so ghost snapshots and fights carry them. */
+  upgrades?: Upgrade[];
 }
 
 export type Cell = [number, number];

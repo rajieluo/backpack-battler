@@ -72,4 +72,31 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
     item: 'boundless_orb',
     why: 'His core item: AP and crit chance, and his skills and Veil Flurry can crit.',
   },
+  fizzwick: {
+    stats: [
+      { stat: 'ap', why: 'Blast Mine, Big Boom and his blowdarts scale with AP.' },
+      { stat: 'haste', why: 'Blast Mine has a short cooldown, so haste means more mines on the field for Big Boom.' },
+      { stat: 'hp', why: 'He is small and squishy. Extra HP keeps him alive while the enemy walks into his mines.' },
+    ],
+    item: 'hollowvoid_rod',
+    why: 'His core item: AP, mana regen for more mines, and 45% magic pen so every mine and Big Boom hits through magic resist.',
+  },
+  varro: {
+    stats: [
+      { stat: 'ad', why: 'My Best Weapon, Blade Recall and her basic attacks all scale with AD, and the swing counts the swung weapon\'s AD again.' },
+      { stat: 'hp', why: 'She fights in melee range and needs to live long enough to recall a full set of blades.' },
+      { stat: 'crit', why: 'My Best Weapon rolls the swung weapon\'s own crit chance, so a crit blade makes the swing spike.' },
+    ],
+    item: 'crimson_drinker',
+    why: 'Her core item: the most AD of any weapon, so it becomes the weapon she swings, and its lifesteal heals on every swing.',
+  },
+  hektor: {
+    stats: [
+      { stat: 'ap', why: 'Doom Laser, its fire wall, Orbital Laser and his zaps all scale with AP.' },
+      { stat: 'haste', why: 'More Slow Fields means more instant Orbital Laser drops and more beams lined up on the enemy.' },
+      { stat: 'manaRegen', why: 'Mana spent charges Orbital Laser, and his skills need it to keep the zones coming.' },
+    ],
+    item: 'hollowvoid_rod',
+    why: 'His core item: AP, mana regen for more fields and beams, and magic pen so every beam burns through magic resist.',
+  },
 };

@@ -39,8 +39,8 @@ describe('consumables', () => {
     expect(run.bench.map((i) => i.defId)).toContain('apple');
   });
 
-  it('buffed values: Apple +2 regen, Healing Draught heals 35', () => {
+  it('buffed values: Apple +2 regen, Healing Draught heals 45', () => {
     expect(ITEM_BY_ID.apple.stats?.regen).toBe(2);
-    expect(ITEM_BY_ID.health_potion.lowHpHeal?.amount).toBe(35);
+    expect(ITEM_BY_ID.health_potion.lowHpHeal?.amount).toBe(45);
   });
 });

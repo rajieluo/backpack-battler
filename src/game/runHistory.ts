@@ -5,6 +5,7 @@
 import { BAG_BY_ID, ITEM_BY_ID, migrateId } from '../data';
 import type { Board } from './grid';
 import { type RoundRecord, type RunState } from './run';
+import { recordRunStats } from './playerStats';
 
 export const MAX_PAST = 10;
 const KEY = 'backpack-battler:past-runs:v1';
@@ -35,6 +36,8 @@ export function loadPastRuns(): PastRun[] {
 
 /** Adds a finished run (once per run id) and trims the list. Returns the new list. */
 export function rememberRun(run: PastRun): PastRun[] {
+  // Lifetime stats first: on their first use they are seeded from the runs saved before this one.
+  recordRunStats(run);
   const list = [run, ...loadPastRuns().filter((r) => r.runId !== run.runId)].slice(0, MAX_PAST);
   try {
     localStorage.setItem(KEY, JSON.stringify(list));
