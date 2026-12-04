@@ -42,7 +42,7 @@ describe('Legendary items: one per champion', () => {
     expect(migrateId('heart_of_stone')).toBe('berserkers_heart');
   });
 
-  it("Berserker's Heart: Ironclad Challenge halves armor and MR for 4s, raises damage and attack speed, then gives them back", () => {
+  it("Berserker's Heart: Ironclad Challenge halves armor and MR for 4s, raises damage, then gives them back", () => {
     let seen = 0;
     for (let seed = 1; seed <= 10; seed++) {
       const r = simulate(fighter('brakka', ['berserkers_heart', 'bramble_mail']), fighter('lyra'), seed);

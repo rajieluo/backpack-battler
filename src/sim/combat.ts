@@ -1350,7 +1350,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const r = takeDamage(foe, extra, t, true, 'skill');
       events.push({ t, kind: 'hit', side, uid: -1, amount: extra, blocked: r.blocked, crit: false, magic: true, skill: 'Field Shot' });
     }
-    // Berserker's Heart: hits while Berserk don't charge the ultimate, else max attack speed refills it and Berserk never ends (Roger).
+    // Berserker's Heart: hits while Berserk don't charge the ultimate (Roger).
     if (t > f.berserkUntil && ultCharging(f, t)) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
     if (f.rampAs && f.rampStacks < f.rampAs.max) f.rampStacks++;
     if (f.lifesteal > 0 && dealt > 0) {
@@ -1680,8 +1680,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         let as = 1 + f.as * (f.champ.asRatio ?? 1) + f.rampStacks * (f.rampAs?.perAttack ?? 0);
         if (t <= f.hasteUntil) as += f.hasteAs;
         if (t <= f.skillHasteUntil) as += f.skillHasteAs;
-        // Berserker's Heart: attack speed maxed out while Berserk (the cap below applies), back to normal after.
-        if (t <= f.berserkUntil) as = Infinity;
         // League-style cap: at most MAX_ATTACKS_PER_SEC basic attacks per second.
         as = Math.min(as, MAX_ATTACKS_PER_SEC / f.champ.attackSpeed);
         if (t <= f.slowUntil) as *= 1 - f.slowPct;
