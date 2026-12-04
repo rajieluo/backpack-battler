@@ -123,14 +123,19 @@ describe('Hektor Van Doom, the Doomcaller', () => {
     expect(r1.duration).toBe(r2.duration);
   });
 
-  it('Doomsday Array: each Orbital Lazer strike calls aftershocks', () => {
+  it('Doomsday Array: Orbital Lazer burns the ground underneath (Roger)', () => {
     expect(ITEM_BY_ID.doomsday_array.champion).toBe('hektor');
-    let shocks = 0;
+    let burns = 0, pools = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const r = simulate(fighter('hektor', ['doomsday_array', 'big_staff'], 9), fighter('brakka', [], 9), seed);
-      shocks += r.events.filter(orbital).filter((e) => e.side === 0 && e.r === 55).length;
+      burns += hits(r, 0, 'Burning Ground').length;
+      for (const s of r.snapshots) for (const [, , rad, side] of s.doom?.pools ?? []) if (side === 0) { expect(rad).toBe(110); pools++; }
+      // With Orbital Lazer+ too, the burning ground replaces the smaller fire pool.
+      const up = simulate(fighter('hektor', ['doomsday_array', 'big_staff'], 11, ['a1', 'a2', 'ult']), fighter('brakka', [], 11), seed);
+      expect(hits(up, 0, 'Fire Pool')).toHaveLength(0);
     }
-    expect(shocks).toBeGreaterThan(0);
+    expect(burns).toBeGreaterThan(0);
+    expect(pools).toBeGreaterThan(0);
   });
 });
 

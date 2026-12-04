@@ -109,9 +109,9 @@ export interface ItemDef {
   /** Legendary (Fizzwick): the mines the ultimate drops roll around the arena at `speed`, bouncing off walls, and the one that hits the enemy
    * blasts it away (knockback at `knock.speed` for `knock.duration` s) on top of its damage. */
   bouncingMines?: { speed: number; knock: { speed: number; duration: number } };
-  /** Legendary (Hektor): each Orbital Lazer strike calls `strikes` aftershocks, one every `interval` s: a circle of `radius`
-   * lands on the enemy and strikes `interval` s later for `mult` × the Orbital Lazer's damage if the enemy is still in it. */
-  orbitalEcho?: { strikes: number; interval: number; mult: number; radius: number };
+  /** Legendary (Hektor, Roger): every Orbital Lazer strike burns the ground underneath: a circle of `radius` for `duration` s that burns
+   * base + ap × AP magic damage per second while the enemy touches it (replaces Orbital Lazer+'s smaller fire pool). */
+  orbitalBurn?: { radius: number; duration: number; base: number; ap: number };
   /** Legendary (Varrie): blades on the field can number `max` instead of the champion's limit, and My Best Weapon drops `swing` more. */
   bladeSheath?: { max: number; swing: number; slash?: number };
   /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */

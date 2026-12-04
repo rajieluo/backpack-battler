@@ -329,8 +329,8 @@ interface FighterRt extends FighterStats {
   up: Set<Upgrade>;
   /** Slow Field: the next basic attack that lands deals this much more. */
   autoAmp: number;
-  /** Doomsday Array: Orbital Lazer aftershocks. */
-  orbitalEcho: { strikes: number; interval: number; mult: number; radius: number } | null;
+  /** Doomsday Array: Orbital Lazer leaves burning ground. */
+  orbitalBurn: { radius: number; duration: number; base: number; ap: number } | null;
   /** Orbital Lazer: the target circle while it counts down. */
   orbital: { x: number; y: number; start: number; lockAt: number; r: number } | null;
 }
@@ -517,7 +517,7 @@ function buildFighter(f: FighterInput): FighterRt {
     bladeSheath: items.map((i) => i.def.bladeSheath).filter((b) => !!b).sort((a, b) => b!.max - a!.max)[0] ?? null,
     up: new Set(champ.upgrades ? (f.board.upgrades ?? []).filter((u) => u === 'a1' || u === 'a2' || u === 'ult') : []),
     autoAmp: 0,
-    orbitalEcho: items.map((i) => i.def.orbitalEcho).find((e) => !!e) ?? null,
+    orbitalBurn: items.map((i) => i.def.orbitalBurn).find((e) => !!e) ?? null,
     orbital: null,
   };
 }
@@ -836,9 +836,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   let beams: Beam[] = [];
   let burners: Burner[] = [];
   let fields: Field[] = [];
-  /** Doomsday Array aftershocks: a fixed circle that strikes at `at`. */
-  interface Shock { side: Side; x: number; y: number; r: number; start: number; at: number; mult: number }
-  let shocks: Shock[] = [];
   /** How long a fired beam stays drawn. */
   const BEAM_FLASH = 0.2;
   /** Is `side`'s enemy standing in one of `side`'s Slow Fields? */
@@ -858,12 +855,6 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     { amount: 0, blocked: 0, name: '' }, { amount: 0, blocked: 0, name: '' },
   ];
   const stepZones = (t: number) => {
-    // Doomsday Array: aftershocks strike their circle.
-    for (const k of [...shocks]) {
-      if (t < k.at - 1e-9) continue;
-      shocks = shocks.filter((q) => q !== k);
-      strikeAt(k.side, t, k.x, k.y, k.r, k.mult, 'Aftershock');
-    }
     // Beams: the warning line, then the shot(s).
     for (const b of [...beams]) {
       const f = F[b.side], foe = F[1 - b.side];
@@ -922,7 +913,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       }
     }
   };
-  /** One orbital beam (the Orbital Lazer, or a Doomsday Array aftershock) strikes a circle at x, y. */
+  /** One orbital beam (Orbital Lazer) strikes a circle at x, y. */
   const strikeAt = (side: Side, t: number, x: number, y: number, r: number, mult: number, name: string) => {
     const f = F[side], foe = F[1 - side];
     const ult = f.champ.ult;
@@ -941,25 +932,17 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   };
   /** Orbital Lazer strikes x, y. */
   const orbitalStrike = (side: Side, t: number, x: number, y: number) => {
-    const f = F[side], foe = F[1 - side];
+    const f = F[side];
     const ult = f.champ.ult;
     if (ult.kind !== 'orbital') return;
     const r = f.orbital?.r ?? ult.radius;
     f.orbital = null;
     strikeAt(side, t, x, y, r, 1, ult.name);
-    // Doomsday Array: aftershock circles land on the enemy, one after another.
-    const echo = f.orbitalEcho;
-    if (echo && foe.hp > 0)
-      for (let n = 0; n < echo.strikes; n++) {
-        // Each circle appears where the enemy will be heading as the previous one strikes (aimed at its current spot plus its drift).
-        const lead = n * echo.interval;
-        shocks.push({
-          side, r: echo.radius, start: t + lead, at: t + lead + echo.interval, mult: echo.mult,
-          x: Math.min(ARENA.w, Math.max(0, foe.x + foe.vx * lead)), y: Math.min(ARENA.h, Math.max(0, foe.y + foe.vy * lead)),
-        });
-      }
+    // Doomsday Array (Roger): the strike burns the ground underneath. It replaces Orbital Lazer+'s smaller fire pool.
+    const lb = f.orbitalBurn;
+    if (lb) burners.push({ side, kind: 'pool', x0: x, y0: y, x1: x, y1: y, r: lb.radius, until: t + lb.duration, dps: lb.base + lb.ap * f.ap, name: 'Burning Ground' });
     // Upgraded: the strike leaves a fire pool.
-    if (f.up.has('ult')) {
+    else if (f.up.has('ult')) {
       const p = ult.upgrade.pool;
       burners.push({ side, kind: 'pool', x0: x, y0: y, x1: x, y1: y, r, until: t + p.duration, dps: p.base + p.ap * f.ap, name: 'Fire Pool' });
     }
@@ -1212,20 +1195,15 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       ...(blades.length ? { blades: blades.map((b) => [Math.round(b.x), Math.round(b.y), b.side, b.flying ? 1 : 0, b.id] as [number, number, Side, 0 | 1, number]) } : {}),
       ...(traps.length ? { traps: traps.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side] as [number, number, number, Side]) } : {}),
       ...(rocks.length ? { rocks: rocks.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side, k.hits] as [number, number, number, Side, number]) } : {}),
-      ...(beams.length || burners.length || fields.length || shocks.length || F[0].orbital || F[1].orbital
+      ...(beams.length || burners.length || fields.length || F[0].orbital || F[1].orbital
         ? {
             doom: {
               ...(beams.length ? { beams: beams.map((b) => [Math.round(b.x0), Math.round(b.y0), Math.round(b.x1), Math.round(b.y1), b.side, t - b.firedAt < BEAM_FLASH - 1e-9 ? 1 : 0] as [number, number, number, number, Side, 0 | 1]) } : {}),
               ...(burners.some((z) => z.kind === 'wall') ? { walls: burners.filter((z) => z.kind === 'wall').map((z) => [Math.round(z.x0), Math.round(z.y0), Math.round(z.x1), Math.round(z.y1), z.side] as [number, number, number, number, Side]) } : {}),
               ...(burners.some((z) => z.kind === 'pool') ? { pools: burners.filter((z) => z.kind === 'pool').map((z) => [Math.round(z.x0), Math.round(z.y0), z.r, z.side] as [number, number, number, Side]) } : {}),
               ...(fields.length ? { fields: fields.map((z) => [Math.round(z.x), Math.round(z.y), z.r, z.side] as [number, number, number, Side]) } : {}),
-              ...(F[0].orbital || F[1].orbital || shocks.some((k) => t >= k.start - 1e-9)
-                ? {
-                    reticles: [
-                      ...F.flatMap((f, i) => (f.orbital ? [[Math.round(f.orbital.x), Math.round(f.orbital.y), f.orbital.r, i as Side, round1(Math.min(1, (t - f.orbital.start) / Math.max(0.01, f.orbital.lockAt - f.orbital.start)))] as [number, number, number, Side, number]] : [])),
-                      ...shocks.filter((k) => t >= k.start - 1e-9).map((k) => [Math.round(k.x), Math.round(k.y), k.r, k.side, round1(Math.min(1, (t - k.start) / (k.at - k.start)))] as [number, number, number, Side, number]),
-                    ],
-                  }
+              ...(F[0].orbital || F[1].orbital
+                ? { reticles: F.flatMap((f, i) => (f.orbital ? [[Math.round(f.orbital.x), Math.round(f.orbital.y), f.orbital.r, i as Side, round1(Math.min(1, (t - f.orbital.start) / Math.max(0.01, f.orbital.lockAt - f.orbital.start)))] as [number, number, number, Side, number]] : [])) }
                 : {}),
             },
           }
@@ -1666,7 +1644,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     if (galaxies.length) stepOrreries(t);
     stepProjectiles(t);
     if (blades.length) stepBlades(t);
-    if (beams.length || burners.length || fields.length || shocks.length || burnAcc[0].amount || burnAcc[1].amount) stepZones(t);
+    if (beams.length || burners.length || fields.length || burnAcc[0].amount || burnAcc[1].amount) stepZones(t);
     const g = gap();
     for (const side of [0, 1] as Side[]) {
       const f = F[side];

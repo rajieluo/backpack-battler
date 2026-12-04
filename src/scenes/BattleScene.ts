@@ -427,7 +427,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Orbital Lazer (or a Doomsday Array aftershock) landing: a beam from the top of the arena onto the circle, then a red blast. */
+  /** Orbital Lazer landing: a beam from the top of the arena onto the circle, then a red blast. */
   private orbitalBeam(x: number, y: number, r: number, hit: boolean) {
     const p = this.screen([x, y]);
     const R = r * AS;
