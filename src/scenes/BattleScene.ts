@@ -348,7 +348,7 @@ export class BattleScene extends Phaser.Scene {
 
   /**
    * Hektor's zones. Slow Fields: a violet disc with a slowly turning spiral. Fire walls and pools: flickering orange flame.
-   * Doom Lazer: a thin pulsing red warning line, then a thick red beam with a white-hot core. Orbital Lazer: a red target
+   * Doom Laser: a thin pulsing red warning line, then a thick red beam with a white-hot core. Orbital Laser: a red target
    * circle with crosshairs whose inner ring closes in as the countdown runs out.
    */
   private drawDoom() {
@@ -427,7 +427,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** Orbital Lazer landing: a beam from the top of the arena onto the circle, then a red blast. */
+  /** Orbital Laser landing: a beam from the top of the arena onto the circle, then a red blast. */
   private orbitalBeam(x: number, y: number, r: number, hit: boolean) {
     const p = this.screen([x, y]);
     const R = r * AS;
@@ -1525,7 +1525,7 @@ export class BattleScene extends Phaser.Scene {
           this.cameras.main.flash(160, 90, 100, 120);
           floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon} ×${e.amount}`, '#e2e8f0', 30);
         } else if (ult.kind === 'orbital') {
-          // Orbital Lazer: a red lock-on flash; the target circle and the strike are the show.
+          // Orbital Laser: a red lock-on flash; the target circle and the strike are the show.
           this.cameras.main.flash(140, 120, 20, 20);
           floatText(this, p.x, p.y - 80, `${ult.name.toUpperCase()}! ${ult.icon}`, '#f87171', 30);
         } else if (ult.kind === 'boom') {

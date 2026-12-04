@@ -18,8 +18,8 @@ export function upgradesFor(championId: string, round: number, first: SkillUpgra
 }
 
 /**
- * The first skill upgrade a bot takes: Lazer+ (A1, more damage) on a board with real AP, Field+ (A2, holds the enemy
- * for basic attacks and the Orbital Lazer) on one built around AD, attack speed or defence.
+ * The first skill upgrade a bot takes: Laser+ (A1, more damage) on a board with real AP, Field+ (A2, holds the enemy
+ * for basic attacks and the Orbital Laser) on one built around AD, attack speed or defence.
  */
 export function botFirstPick(board: Board): SkillUpgrade {
   let ap = 0, other = 0;

@@ -337,13 +337,13 @@ const VARRO: ChampionDef = {
 
 /**
  * Balance (Dec 4, scripts/hektor.ts vs bots, N=40), Roger: weak early, stronger once the upgrades land.
- * AD 4, Lazer 5s cooldown, 6 + 15% AP, skill range 280; Field Shot 4 + 10% AP; Orbital 30 + 20% AP; no ult upgrade.
+ * AD 4, Laser 5s cooldown, 6 + 15% AP, skill range 280; Field Shot 4 + 10% AP; Orbital 30 + 20% AP; no ult upgrade.
  * Sim: r1 16, r3 21, r5 55, r7 53, r9 59, r11 63, r13 51 (avg 45).
  */
 /**
- * Hektor Van Doom, the Doomcaller (Roger, Dec 3): ranged AP zone mage. Doom Lazer lines up beams on the enemy's path,
- * Slow Field holds it in place, and Orbital Lazer's circle catches an enemy slowed by a field. Upgrades (Roger): pick
- * Lazer+ or Field+ after round 4, the other after round 7. No ultimate upgrade (Roger: the legendary is enough).
+ * Hektor Van Doom, the Doomcaller (Roger, Dec 3): ranged AP zone mage. Doom Laser lines up beams on the enemy's path,
+ * Slow Field holds it in place, and Orbital Laser's circle catches an enemy slowed by a field. Upgrades (Roger): pick
+ * Laser+ or Field+ after round 4, the other after round 7. No ultimate upgrade (Roger: the legendary is enough).
  */
 export const HEKTOR: ChampionDef = {
   id: 'hektor',
@@ -356,8 +356,8 @@ export const HEKTOR: ChampionDef = {
   attackSpeed: 0.65,
   body: { radius: 28, speed: 250, attackRange: 260, chase: 0 },
   icon: '🛰️',
-  passive: 'Doom Mark: enemies in his fire walls, burning ground or Slow Fields take 10% more damage from his skills and ultimate. Upgrades: pick Lazer+ or Field+ after round 4; the other comes after round 7. Zaps deal 60% AD + 10% AP magic.',
-  ultimate: 'Orbital Lazer: charges as you spend mana on skills and land basic attacks. Each time it fills, a target circle locks onto the enemy and drifts after it, then a beam from the sky strikes it after 1.5s. Enemies slowed by a Slow Field cannot outrun it.',
+  passive: 'Doom Mark: enemies in his fire walls, burning ground or Slow Fields take 10% more damage from his skills and ultimate. Upgrades: pick Laser+ or Field+ after round 4; the other comes after round 7. Zaps deal 60% AD + 10% AP magic.',
+  ultimate: 'Orbital Laser: charges as you spend mana on skills and land basic attacks. Each time it fills, a target circle locks onto the enemy and drifts after it, then a beam from the sky strikes it after 1.5s. Enemies slowed by a Slow Field cannot outrun it.',
   armorMult: 1,
   apMult: 1,
   baseArmor: 14,
@@ -366,9 +366,9 @@ export const HEKTOR: ChampionDef = {
   auto: { projectile: { speed: 750 }, adRatio: 0.6, apRatio: 0.1, magic: true },
   skills: [
     {
-      name: 'Doom Lazer',
-      desc: 'Doom Lazer (25 mana, 5s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 6 + 15% AP magic damage.',
-      upgradeDesc: 'Lazer+: the beam fires a second time on the same line, and the line burns as a fire wall until the next Doom Lazer (2 + 2% AP magic damage per second to an enemy touching it).',
+      name: 'Doom Laser',
+      desc: 'Doom Laser (25 mana, 5s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 6 + 15% AP magic damage.',
+      upgradeDesc: 'Laser+: the beam fires a second time on the same line, and the line burns as a fire wall until the next Doom Laser (2 + 2% AP magic damage per second to an enemy touching it).',
       cost: 25,
       cooldown: 5,
       range: 280,
@@ -390,7 +390,7 @@ export const HEKTOR: ChampionDef = {
   doomMark: 0.1,
   upgrades: { first: 5, second: 8 },
   ult: {
-    kind: 'orbital', name: 'Orbital Lazer', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 120, radius: 90,
+    kind: 'orbital', name: 'Orbital Laser', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 120, radius: 90,
     damage: { base: 30, ap: 0.2 },
   },
   starter: ['blasting_wand', 'iron_plate'],

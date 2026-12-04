@@ -1,6 +1,6 @@
 // Hektor matchups vs bots of every champion: `N=80 npx vite-node scripts/hektor.ts` (ROUNDS=1,3,..., FOES=a,b).
-// What-if overrides (no code edits): HP, HPR, AD, AS, L (Lazer AP ratio), LB (Lazer base), W (wall AP/s), CHG (ult charge),
-// O (Orbital AP ratio), OB (Orbital base), LOCK, FOL (circle follow speed), SPREAD (Lazer aim spread, degrees), DELAY (Lazer warning), PICK=a1|a2 (force the first pick).
+// What-if overrides (no code edits): HP, HPR, AD, AS, L (Laser AP ratio), LB (Laser base), W (wall AP/s), CHG (ult charge),
+// O (Orbital AP ratio), OB (Orbital base), LOCK, FOL (circle follow speed), SPREAD (Laser aim spread, degrees), DELAY (Laser warning), PICK=a1|a2 (force the first pick).
 import { simulate } from '../src/sim/combat';
 import { botBoard } from '../src/game/bot';
 import { upgradesFor } from '../src/game/upgrades';

@@ -460,13 +460,13 @@ const SOUNDS: Record<Sfx, Synth> = {
     a.noise({ filter: 'bandpass', freq: 800, q: 2, dur: 0.03, gain: 0.08 });
   },
   // Fizzwick's traps: a soft metallic click as one is set down
-  // Doom Lazer firing: a sharp rising zap with a buzzing tail
+  // Doom Laser firing: a sharp rising zap with a buzzing tail
   beam: (a, p) => {
     a.tone({ type: 'sawtooth', freq: 600 * p, to: 1800 * p, dur: 0.12, gain: 0.1, lp: 4000 });
     a.tone({ type: 'square', freq: 220 * p, to: 200 * p, dur: 0.22, gain: 0.05, at: 0.05, lp: 1500 });
     a.noise({ filter: 'highpass', freq: 4000, dur: 0.1, gain: 0.06 });
   },
-  // Orbital Lazer strike: a falling whine, then a heavy blast
+  // Orbital Laser strike: a falling whine, then a heavy blast
   orbital: (a, p) => {
     a.tone({ type: 'sawtooth', freq: 2400 * p, to: 300 * p, dur: 0.25, gain: 0.08, lp: 5000 });
     a.noise({ filter: 'lowpass', freq: 2600, to: 120, dur: 0.5, gain: 0.35, at: 0.18 });
@@ -602,7 +602,7 @@ const SKILLS: Record<string, [Synth, Synth]> = {
     },
   ],
   hektor: [
-    // Doom Lazer: a charging hum while the warning line glows
+    // Doom Laser: a charging hum while the warning line glows
     (a, p) => {
       a.tone({ type: 'sine', freq: 300 * p, to: 900 * p, dur: 0.3, gain: 0.1, attack: 0.05 });
       a.tone({ type: 'square', freq: 150 * p, to: 450 * p, dur: 0.3, gain: 0.03, lp: 1200 });
@@ -664,7 +664,7 @@ const ULTS: Record<string, Synth> = {
     for (let i = 0; i < 6; i++) a.tone({ type: 'triangle', freq: jit(2600 * p, 0.2), dur: 0.12, gain: 0.07, at: 0.35 + i * 0.05 });
     a.noise({ filter: 'highpass', freq: 2500, dur: 0.15, gain: 0.25, at: 0.7 });
   },
-  // Orbital Lazer: a satellite lock-on beeping (the strike has its own sound)
+  // Orbital Laser: a satellite lock-on beeping (the strike has its own sound)
   hektor: (a, p) => {
     [0, 0.18, 0.32, 0.42].forEach((at) => a.tone({ type: 'square', freq: 1400 * p, dur: 0.06, gain: 0.06, at, lp: 3000 }));
     a.tone({ type: 'sine', freq: 120 * p, to: 240 * p, dur: 0.6, gain: 0.12, attack: 0.2 });

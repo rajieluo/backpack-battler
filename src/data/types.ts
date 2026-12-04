@@ -109,7 +109,7 @@ export interface ItemDef {
   /** Legendary (Fizzwick): the mines the ultimate drops roll around the arena at `speed`, bouncing off walls, and the one that hits the enemy
    * blasts it away (knockback at `knock.speed` for `knock.duration` s) on top of its damage. */
   bouncingMines?: { speed: number; knock: { speed: number; duration: number } };
-  /** Legendary (Hektor, Roger): every Orbital Lazer strike burns the ground underneath: a circle of `radius` for `duration` s that burns
+  /** Legendary (Hektor, Roger): every Orbital Laser strike burns the ground underneath: a circle of `radius` for `duration` s that burns
    * base + ap × AP magic damage per second while the enemy touches it */
   orbitalBurn?: { radius: number; duration: number; base: number; ap: number };
   /** Legendary (Varrie): blades on the field can number `max` instead of the champion's limit, and My Best Weapon drops `swing` more. */
@@ -205,7 +205,7 @@ export interface SkillDef {
    */
   dashThrough?: { speed: number; past: number; every: number; reduce: number; reduceFor: number };
   /**
-   * Doom Lazer (Hektor): a warning line runs from `back` behind the enemy to a point `length` ahead (aimed at a random angle within
+   * Doom Laser (Hektor): a warning line runs from `back` behind the enemy to a point `length` ahead (aimed at a random angle within
    * `spread` radians of the enemy's heading), and after `delay` s a beam `width` wide fires along it; the skill's damage
    * lands if the enemy's body touches the line then. Upgraded: a second beam fires on the same line `again` s later and the
    * line burns as a fire wall for `wall.duration` s (wall.base + wall.ap × AP magic damage per second while the enemy touches it).
@@ -347,7 +347,7 @@ export interface UltRecallDef {
 }
 
 /**
- * Orbital-style (Hektor's Orbital Lazer): a target circle of `radius` appears on the enemy and drifts after it at `follow`
+ * Orbital-style (Hektor's Orbital Laser): a target circle of `radius` appears on the enemy and drifts after it at `follow`
  * units/s; after `lock` s a beam strikes the circle for base + ap × AP magic damage if the enemy's body is in it. If the
  * enemy is inside one of the caster's Slow Fields, the circle sticks to it (it still counts down: Roger). A full charge waits while a circle is up.
  */

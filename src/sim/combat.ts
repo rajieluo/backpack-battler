@@ -83,9 +83,9 @@ export type BattleEvent =
   | { t: number; kind: 'swing'; side: Side; weapon: string | null; reach: number; counter?: boolean }
   /** Blade Step (Varrie): `side` charges (for `dur` s) from (x0, y0) to (x1, y1). */
   | { t: number; kind: 'dash'; side: Side; x0: number; y0: number; x1: number; y1: number; dur: number }
-  /** Doom Lazer (Hektor): `side` fired a beam from (x0, y0) to (x1, y1); `wall` = it left a fire wall. */
+  /** Doom Laser (Hektor): `side` fired a beam from (x0, y0) to (x1, y1); `wall` = it left a fire wall. */
   | { t: number; kind: 'beam'; side: Side; x0: number; y0: number; x1: number; y1: number; wall: boolean }
-  /** Orbital Lazer (Hektor): `side`'s beam struck x, y (radius r); `hit` = it caught the enemy. */
+  /** Orbital Laser (Hektor): `side`'s beam struck x, y (radius r); `hit` = it caught the enemy. */
   | { t: number; kind: 'orbital'; side: Side; x: number; y: number; r: number; hit: boolean }
   | { t: number; kind: 'fatigue'; amount: number };
 
@@ -118,7 +118,7 @@ export interface Snapshot {
   blades?: [number, number, Side, 0 | 1, number][];
   /**
    * Hektor's zones. beams: x0, y0, x1, y1, owner, 0 = warning line / 1 = firing. walls: fire walls x0, y0, x1, y1, owner.
-   * fields: Slow Fields x, y, r, owner. pools: fire pools x, y, r, owner. reticles: Orbital Lazer circles x, y, r, owner, share of the countdown gone (0 to 1).
+   * fields: Slow Fields x, y, r, owner. pools: fire pools x, y, r, owner. reticles: Orbital Laser circles x, y, r, owner, share of the countdown gone (0 to 1).
    */
   doom?: {
     beams?: [number, number, number, number, Side, 0 | 1][];
@@ -332,9 +332,9 @@ interface FighterRt extends FighterStats {
   /** Slow Field: the next basic attack that lands deals this much more. */
   /** Slow Field: the next basic attack that lands adds this skill hit (Roger: skill damage with an AP ratio). */
   fieldShot: { base: number; ap: number } | null;
-  /** Doomsday Array: Orbital Lazer leaves burning ground. */
+  /** Doomsday Array: Orbital Laser leaves burning ground. */
   orbitalBurn: { radius: number; duration: number; base: number; ap: number } | null;
-  /** Orbital Lazer: the target circle while it counts down. */
+  /** Orbital Laser: the target circle while it counts down. */
   orbital: { x: number; y: number; start: number; lockAt: number; r: number } | null;
 }
 
@@ -832,7 +832,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
   };
 
-  /** Hektor's zones: Doom Lazer beams (warning, then firing), fire walls and pools, Slow Fields. */
+  /** Hektor's zones: Doom Laser beams (warning, then firing), fire walls and pools, Slow Fields. */
   interface Beam { side: Side; x0: number; y0: number; x1: number; y1: number; fireAt: number; shots: number; firedAt: number; land: (t: number) => void; wall: boolean; dps: number; wallFor: number; width: number; again: number }
   interface Burner { side: Side; kind: 'wall' | 'pool'; x0: number; y0: number; x1: number; y1: number; r: number; until: number; dps: number; name: string }
   interface Field { side: Side; x: number; y: number; r: number; until: number; slow: number; pull: number; caught: boolean; inside: boolean; pullUntil: number; land: (t: number) => void }
@@ -867,8 +867,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         b.firedAt = t;
         const first = !b.wall || b.shots === 1;
         events.push({ t, kind: 'beam', side: b.side, x0: Math.round(b.x0), y0: Math.round(b.y0), x1: Math.round(b.x1), y1: Math.round(b.y1), wall: b.wall && first });
-        // Lazer+: the line catches fire with the first shot.
-        // Lazer+ (Roger): the fire wall lasts until the next Doom Lazer's wall replaces it.
+        // Laser+: the line catches fire with the first shot.
+        // Laser+ (Roger): the fire wall lasts until the next Doom Laser's wall replaces it.
         if (b.wall && first) burners = burners.filter((z) => !(z.side === b.side && z.kind === 'wall'));
         if (b.wall && first) burners.push({ side: b.side, kind: 'wall', x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, r: b.width / 2, until: t + b.wallFor, dps: b.dps, name: 'Fire Wall' });
         if (foe.hp > 0 && segmentHitsCircle(b.x0, b.y0, b.x1, b.y1, foe.x, foe.y, foe.radius + b.width / 2)) {
@@ -920,7 +920,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       }
     }
   };
-  /** One orbital beam (Orbital Lazer) strikes a circle at x, y. */
+  /** One orbital beam (Orbital Laser) strikes a circle at x, y. */
   const strikeAt = (side: Side, t: number, x: number, y: number, r: number, mult: number, name: string) => {
     const f = F[side], foe = F[1 - side];
     const ult = f.champ.ult;
@@ -937,7 +937,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       checkSaves(side, t);
     }
   };
-  /** Orbital Lazer strikes x, y. */
+  /** Orbital Laser strikes x, y. */
   const orbitalStrike = (side: Side, t: number, x: number, y: number) => {
     const f = F[side];
     const ult = f.champ.ult;
@@ -1498,7 +1498,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         events.push({ t, kind: 'knock', side });
       }
     };
-    // Doom Lazer (Hektor): a warning line from the enemy along (roughly) its heading, then the beam.
+    // Doom Laser (Hektor): a warning line from the enemy along (roughly) its heading, then the beam.
     if (sk.beam) {
       const bm = sk.beam;
       const heading = Math.hypot(foe.vx, foe.vy) > 1 ? Math.atan2(foe.vy, foe.vx) : rng.next() * 2 * Math.PI;
@@ -1765,7 +1765,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         f.ultUsed = true;
       }
       if (ult.kind === 'orbital') {
-        // Orbital Lazer (Hektor): a target circle drifts after the enemy, then the beam strikes.
+        // Orbital Laser (Hektor): a target circle drifts after the enemy, then the beam strikes.
         const foe = F[foeSide];
         if (ultReady) {
           f.orbital = { x: foe.x, y: foe.y, start: t, lockAt: t + ult.lock, r: ult.radius };

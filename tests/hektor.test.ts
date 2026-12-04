@@ -27,22 +27,22 @@ describe('Hektor Van Doom, the Doomcaller', () => {
     for (const t of [HEKTOR.passive, HEKTOR.ultimate, ...HEKTOR.skills.map((s) => s.desc)]) expect(t.length).toBeLessThanOrEqual(290);
   });
 
-  it('Doom Lazer fires one beam per cast, and the beams land on the enemy a good share of the time', () => {
+  it('Doom Laser fires one beam per cast, and the beams land on the enemy a good share of the time', () => {
     let shots = 0, landed = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const r = simulate(fighter('hektor'), fighter('brakka'), seed);
-      const casts = r.events.filter((e) => e.kind === 'cast' && e.side === 0 && e.skill === 'Doom Lazer').length;
+      const casts = r.events.filter((e) => e.kind === 'cast' && e.side === 0 && e.skill === 'Doom Laser').length;
       const b = r.events.filter(beam).filter((e) => e.side === 0);
       expect(b.length).toBeLessThanOrEqual(casts);
       expect(b.every((e) => !e.wall)).toBe(true);
       expect(hits(r, 0, 'Fire Wall')).toHaveLength(0);
       shots += b.length;
-      landed += hits(r, 0, 'Doom Lazer').length;
+      landed += hits(r, 0, 'Doom Laser').length;
     }
     expect(landed / shots).toBeGreaterThan(0.3);
   });
 
-  it('Lazer+ fires twice on the same line and leaves a fire wall that burns', () => {
+  it('Laser+ fires twice on the same line and leaves a fire wall that burns', () => {
     let walls = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const r = simulate(fighter('hektor', [], 6, ['a1']), fighter('brakka'), seed);
@@ -82,7 +82,7 @@ describe('Hektor Van Doom, the Doomcaller', () => {
     expect(spread(['a2'])).toBeLessThan(spread([]) * 0.95);
   });
 
-  it('Orbital Lazer: a circle follows the enemy and always counts down before it strikes, even on a Slow Field (Roger)', () => {
+  it('Orbital Laser: a circle follows the enemy and always counts down before it strikes, even on a Slow Field (Roger)', () => {
     let strikes = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const r = simulate(fighter('hektor', ['big_staff'], 8), fighter('brakka', [], 8), seed);
@@ -114,7 +114,7 @@ describe('Hektor Van Doom, the Doomcaller', () => {
     expect(r1.duration).toBe(r2.duration);
   });
 
-  it('Doomsday Array: Orbital Lazer burns the ground underneath (Roger)', () => {
+  it('Doomsday Array: Orbital Laser burns the ground underneath (Roger)', () => {
     expect(ITEM_BY_ID.doomsday_array.champion).toBe('hektor');
     let burns = 0, pools = 0;
     for (let seed = 1; seed <= 20; seed++) {
