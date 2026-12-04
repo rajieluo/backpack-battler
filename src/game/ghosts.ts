@@ -57,6 +57,8 @@ export interface GhostRun {
   rounds: Record<string, GhostRound>;
   done?: boolean;
   finalWins?: number;
+  /** Set when the run is shared (Roger, Dec 4): the opponent's board in the last fight, for short links. */
+  final?: { enemyBoard: Board };
 }
 
 /** Where ghost runs are kept: the artifact's shared database, Supabase (hosted build), localStorage, or nothing (tests). */
@@ -171,6 +173,28 @@ export class GhostPool {
   nameOf(r: GhostRun): string {
     if (r.source === 'seed') return 'Seeded run';
     return safeName(r.playerName) || safeName(r.ownerId && this.names.get(r.ownerId)) || NAME_FALLBACK;
+  }
+
+  /** A recorded run by id (this session's own runs and loaded ghosts). */
+  get(runId: string): GhostRun | undefined { return this.runs.get(runId); }
+
+  /**
+   * Short share links (Roger, Dec 4): makes sure the run is stored with its last fight's enemy
+   * board. Resolves true once saved to Supabase; false if the run isn't here, isn't on Supabase,
+   * or the save fails (the caller then falls back to a link that carries everything).
+   */
+  async storeForShare(runId: string, enemyBoard: Board | undefined): Promise<boolean> {
+    const g = this.runs.get(runId);
+    if (!g || this.backend.kind !== 'supabase') return false;
+    if (enemyBoard && !g.final) g.final = { enemyBoard: snapshotBoard(enemyBoard) };
+    await this.saving.get(runId);
+    try {
+      await this.backend.save(structuredClone(g));
+      return true;
+    } catch (e) {
+      console.warn('[ghosts] share save failed', e);
+      return false;
+    }
   }
 
   /** Adds runs directly (seeding, tests). */

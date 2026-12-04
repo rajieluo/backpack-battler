@@ -3,6 +3,9 @@ import { applyResult, fight, isOver, newRun } from '../src/game/run';
 import { summarize } from '../src/game/runHistory';
 import { PUBLIC_URL, bestStreak, decodeBoard, decodeShare, encodeBoard, encodeShare, idHash, shareBase, shareText, shareUrl } from '../src/game/shareRun';
 import { BAGS, ITEMS, RENAMED_IDS } from '../src/data';
+import { GhostPool, ghosts } from '../src/game/ghosts';
+import { fetchRun } from '../src/game/supabaseStore';
+import { isShortCode, sharedFromGhost, shortShareUrl } from '../src/game/shareRun';
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -103,5 +106,49 @@ describe('share run', () => {
     expect(back.playerName).toBeUndefined();
     expect(decodeBoard(encodeBoard({ bags: [], items: [{ uid: 1, defId: 'seedstone', x: 2, y: 3, rot: 1 }] }))?.items[0].defId).toBe('garnet_shard');
     expect(shareUrl(r, 'Roger').length).toBeLessThan(400);
+  });
+
+  it('short links: a bare run id, rebuilt from the stored run', () => {
+    const run = newRun(21, 'pebble');
+    let guard = 0;
+    while (!isOver(run) && guard++ < 30) applyResult(run, fight(run, false));
+    const g = structuredClone(ghosts.get(run.runId!)!);
+    const last = run.history[run.history.length - 1];
+    g.final = { enemyBoard: last.enemyBoard! };
+    const s = sharedFromGhost(g)!;
+    expect(s.championId).toBe('pebble');
+    expect(s.wins).toBe(run.wins);
+    expect(s.lives).toBe(run.lives);
+    expect(s.history.map((h) => h.won)).toEqual(run.history.map((h) => h.won));
+    expect(s.history.map((h) => h.champions?.[1])).toEqual(run.history.map((h) => h.champions?.[1]));
+    expect(s.history.every((h) => h.board)).toBe(true);
+    expect(s.history[s.history.length - 1].enemyBoard).toBeTruthy();
+    expect(isShortCode(run.runId!)).toBe(true);
+    expect(isShortCode(encodeShare(summarize(run)))).toBe(false);
+    const url = shortShareUrl(run.runId!);
+    expect(url.length).toBeLessThan(80);
+  });
+
+  it('stores the run (with the last enemy board) before handing out a short link', async () => {
+    const saved: any[] = [];
+    const pool = new GhostPool();
+    await pool.use({ kind: 'supabase', load: async () => [], save: async (r) => void saved.push(r) });
+    const run = newRun(5, 'wren');
+    const setup = fight(run, false);
+    applyResult(run, setup);
+    pool.record(run, 1, setup.playerBoard, setup.result.winner === 0, { wins: 0, lives: 5 });
+    expect(await pool.storeForShare(run.runId!, setup.enemyBoard)).toBe(true);
+    expect(saved[saved.length - 1].final.enemyBoard.items.length).toBe(setup.enemyBoard.items.length);
+    expect(await pool.storeForShare('missing', undefined)).toBe(false);
+    const local = new GhostPool();
+    expect(await local.storeForShare(run.runId!, undefined)).toBe(false);
+  });
+
+  it('fetches one run by id with the public key', async () => {
+    let url = '';
+    const f = (async (u: string) => { url = u; return { ok: true, json: async () => [{ data: { runId: 'abc' } }] }; }) as any;
+    const g = await fetchRun({ url: 'https://x.supabase.co', key: 'k' }, 'abc-1', f);
+    expect(url).toBe('https://x.supabase.co/rest/v1/ghost_runs?select=data&run_id=eq.abc-1&limit=1');
+    expect(g?.runId).toBe('abc');
   });
 });

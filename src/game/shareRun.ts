@@ -19,6 +19,7 @@ import { BAGS, BAG_BY_ID, CHAMPIONS, ITEMS, RENAMED_IDS } from '../data';
 import type { Board, Placed, Rot } from './grid';
 import { START_LIVES, WINS_TO_WIN, type RoundRecord } from './run';
 import type { PastRun } from './runHistory';
+import type { GhostRun } from './ghosts';
 import { cleanName, safeName } from './playerName';
 
 export const SHARE_PARAM = 'r';
@@ -143,6 +144,46 @@ export function shareUrl(run: PastRun, playerName = '', base = shareBase()): str
 }
 
 /**
+ * Short links (Roger, Dec 4): just the run id, e.g. `?r=mx87l9bm-14wbufm-j5zx`. The page loads the
+ * run from the ghost pool (Supabase `ghost_runs`). Used whenever the run is stored there; otherwise
+ * the long self-contained link above.
+ */
+export const shortShareUrl = (runId: string, base = shareBase()) => `${base}?${SHARE_PARAM}=${runId}`;
+/** A short link's code is a bare run id (no dots); long codes always have dots. */
+export const isShortCode = (code: string | null | undefined): code is string => !!code && /^[a-z0-9-]{6,40}$/.test(code);
+
+/** A stored run as the shared results page shows it: every round with your board, both boards in the last fight. */
+export function sharedFromGhost(g: GhostRun): SharedRun | null {
+  if (!g || !CHAMPIONS[g.championId]) return null;
+  const rounds = Object.values(g.rounds ?? {}).filter((r) => typeof r.won === 'boolean').sort((a, b) => a.round - b.round);
+  if (!rounds.length) return null;
+  const history: RoundRecord[] = rounds.map((r, i) => {
+    const opp = r.fight?.opp;
+    const champ = opp?.champion && CHAMPIONS[opp.champion] ? opp.champion : undefined;
+    const ghost = opp?.kind === 'ghost';
+    const last = i === rounds.length - 1;
+    return {
+      round: r.round, won: !!r.won,
+      wins: r.wins + (r.won ? 1 : 0), lives: r.lives - (r.won ? 0 : 1),
+      enemy: champ ? CHAMPIONS[champ].name : ghost ? 'Player ghost' : 'Bot',
+      ...(ghost ? { ghost: opp?.runId ?? '?' } : {}),
+      ...(champ ? { champions: [g.championId, champ] as [string, string] } : {}),
+      ...(r.fight ? { duration: r.fight.duration } : {}),
+      board: r.board,
+      ...(last && g.final?.enemyBoard ? { enemyBoard: g.final.enemyBoard } : {}),
+    };
+  });
+  const end = history[history.length - 1];
+  const name = safeName(g.playerName);
+  return {
+    shared: true, runId: g.runId, championId: g.championId,
+    wins: g.finalWins ?? end.wins ?? 0, lives: Math.max(0, end.lives ?? 0),
+    endedAt: rounds[rounds.length - 1].at ?? g.updatedAt, history,
+    ...(name ? { playerName: name } : {}),
+  };
+}
+
+/**
  * The text to paste (format A, Roger's pick):
  *   Backpack Battler ⚔ Varrie
  *   🟩🟩🟥🟩🟩🟩🟥🟩🟩🟩🟩🟩
@@ -158,11 +199,11 @@ export function shareText(run: PastRun, url: string): string {
   return [`Backpack Battler ⚔ ${champ}`, grid, record, url].join('\n');
 }
 
-/** The shared run in this page's URL, if it was opened from a share link. */
-export function sharedRunFromUrl(): SharedRun | null {
+/** The share code in this page's URL, if it was opened from a share link. */
+export function shareCodeFromUrl(): string | null {
   if (typeof location === 'undefined') return null;
   try {
-    return decodeShare(new URLSearchParams(location.search).get(SHARE_PARAM));
+    return new URLSearchParams(location.search).get(SHARE_PARAM);
   } catch {
     return null;
   }
