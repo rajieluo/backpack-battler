@@ -244,7 +244,7 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       // cloak
       path('M10 204 Q20 146 100 136 Q180 146 190 204Z', '#4a1424') +
       // hood: it drapes all the way down over the shoulders into the cloak (Roger)
-      path('M26 204 Q30 160 40 132 Q28 80 56 46 Q100 8 144 46 Q172 80 160 132 Q170 160 174 204Z', '#6b1a2c') +
+      path('M36 204 Q42 160 52 132 Q46 84 66 52 Q100 22 134 52 Q154 84 148 132 Q158 160 164 204Z', '#6b1a2c') +
       path('M100 150 L80 204 M100 150 L120 204', 'none', `stroke="rgba(0,0,0,0.25)" stroke-width="4"`) +
       // plated shoulders resting on the hood
       both(path('M30 172 Q36 142 70 138 L80 160 Q56 164 40 184Z', '#8d97a3') + line('M44 162 Q56 150 72 146', '#c3cbd4', 3)) +
@@ -252,16 +252,17 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       path('M72 140 Q100 158 128 140 L124 160 Q100 172 76 160Z', '#6f7a86') +
       circ(100, 160, 10, '#d4a72c') + circ(100, 160, 4.5, '#7a5a12', NS) +
       // the hood's dark opening and a sheen on top
-      path('M58 128 Q50 84 68 60 Q100 34 132 60 Q150 84 142 128 Q120 120 100 120 Q80 120 58 128Z', '#1a0a10', NS) +
-      line('M56 52 Q100 20 144 52', 'rgba(255,255,255,0.18)', 4) +
+      path('M62 128 Q56 86 72 64 Q100 42 128 64 Q144 86 138 128 Q120 120 100 120 Q80 120 62 128Z', '#1a0a10', NS) +
+      line('M66 58 Q100 32 134 58', 'rgba(255,255,255,0.18)', 4) +
       // iron faceplate (Roger's reference: a smooth, rounded steel mask, wide at the brow and tapering to the chin)
       path('M66 74 Q68 58 100 56 Q132 58 134 74 L132 116 Q126 140 100 148 Q74 140 68 116Z', '#a3adb8') +
       path('M68 74 Q70 60 98 58 L98 146 Q76 138 70 116Z', 'rgba(255,255,255,0.16)', NS) +
-      // angular eye holes under a heavy brow line, glowing red
+      // a heavy brow line
       line('M72 88 Q84 84 96 90 M104 90 Q116 84 128 88', '#6b7580', 4) +
-      both(path('M74 94 L95 96 L92 106 L78 104Z', '#14080a') + ell(85, 100, 8, 3, '#ff3b30', NS) + ell(85, 100, 13, 6, 'rgba(255,59,48,0.25)', NS)) +
-      // raised nose ridge running down from the brow
-      path('M97 92 L100 90 L103 92 L105 120 L100 123 L95 120Z', '#9aa4b0', 'stroke-width="2.5"') + line('M100 92 L100 120', 'rgba(255,255,255,0.3)', 2) +
+      // square eye holes, glowing red (Roger)
+      both(rect(74, 92, 20, 15, '#14080a', 'stroke-width="3"') + rect(78, 96, 12, 7, '#ff3b30', NS) + rect(76, 94, 16, 11, 'rgba(255,59,48,0.25)', NS)) +
+      // triangular nose plate (Roger)
+      path('M100 94 L109 120 L91 120Z', '#9aa4b0', 'stroke-width="2.5"') + path('M100 98 L100 118 L94 118Z', 'rgba(255,255,255,0.3)', NS) +
       // seams down the cheeks to the jaw
       both(line('M70 108 Q78 124 88 136', 'rgba(0,0,0,0.3)', 3)) +
       // a thin, flat mouth slit
