@@ -207,10 +207,9 @@ export interface SkillDef {
   /**
    * Doom Laser (Hektor): a warning line runs from `back` behind the enemy to a point `length` ahead (aimed at a random angle within
    * `spread` radians of the enemy's heading), and after `delay` s a beam `width` wide fires along it; the skill's damage
-   * lands if the enemy's body touches the line then. Upgraded: a second beam fires on the same line `again` s later and the
-   * line burns as a fire wall for `wall.duration` s (wall.base + wall.ap × AP magic damage per second while the enemy touches it).
+   * lands if the enemy's body touches the line then. Upgraded: the line burns as a fire wall for `wall.duration` s (until the next Doom Laser's wall) (wall.base + wall.ap × AP magic damage per second while the enemy touches it).
    */
-  beam?: { length: number; width: number; delay: number; spread: number; back: number; again: number; wall: { duration: number; base: number; ap: number } };
+  beam?: { length: number; width: number; delay: number; spread: number; back: number; wall: { duration: number; base: number; ap: number } };
   /**
    * Slow Field (Hektor): a field of radius `radius` lands on the enemy and stays `duration` s (Infinity = until the caster's next field replaces it). While inside, the enemy moves
    * `slow` slower; the first time a field catches it, the caster's next basic attack that lands adds `shot.base + shot.ap × AP` magic skill damage.

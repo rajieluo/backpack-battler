@@ -42,18 +42,14 @@ describe('Hektor Van Doom, the Doomcaller', () => {
     expect(landed / shots).toBeGreaterThan(0.3);
   });
 
-  it('Laser+ fires twice on the same line and leaves a fire wall that burns', () => {
+  it('Laser+ fires once and leaves a fire wall that burns (Roger: no second shot)', () => {
     let walls = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const r = simulate(fighter('hektor', [], 6, ['a1']), fighter('brakka'), seed);
       const b = r.events.filter(beam).filter((e) => e.side === 0);
-      const first = b.filter((e) => e.wall);
-      for (const f of first) {
-        if (f.t + HEKTOR.skills[0].beam!.again > r.duration - 1e-6) continue; // the fight ended first
-        const again = b.find((e) => !e.wall && e.t > f.t && e.x0 === f.x0 && e.y0 === f.y0 && e.x1 === f.x1 && e.y1 === f.y1);
-        expect(again).toBeDefined();
-        expect(again!.t - f.t).toBeCloseTo(HEKTOR.skills[0].beam!.again, 5);
-      }
+      for (const f of b) expect(f.wall).toBe(true);
+      const casts = r.events.filter((e) => e.kind === 'cast' && e.side === 0 && e.skill === 'Doom Laser').length;
+      expect(b.length).toBeLessThanOrEqual(casts);
       walls += hits(r, 0, 'Fire Wall').length;
     }
     expect(walls).toBeGreaterThan(0);

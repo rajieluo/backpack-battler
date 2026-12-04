@@ -833,7 +833,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   };
 
   /** Hektor's zones: Doom Laser beams (warning, then firing), fire walls and pools, Slow Fields. */
-  interface Beam { side: Side; x0: number; y0: number; x1: number; y1: number; fireAt: number; shots: number; firedAt: number; land: (t: number) => void; wall: boolean; dps: number; wallFor: number; width: number; again: number }
+  interface Beam { side: Side; x0: number; y0: number; x1: number; y1: number; fireAt: number; shots: number; firedAt: number; land: (t: number) => void; wall: boolean; dps: number; wallFor: number; width: number }
   interface Burner { side: Side; kind: 'wall' | 'pool'; x0: number; y0: number; x1: number; y1: number; r: number; until: number; dps: number; name: string }
   interface Field { side: Side; x: number; y: number; r: number; until: number; slow: number; pull: number; caught: boolean; inside: boolean; pullUntil: number; land: (t: number) => void }
   let beams: Beam[] = [];
@@ -865,18 +865,15 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (b.shots > 0 && t >= b.fireAt - 1e-9) {
         b.shots--;
         b.firedAt = t;
-        const first = !b.wall || b.shots === 1;
-        events.push({ t, kind: 'beam', side: b.side, x0: Math.round(b.x0), y0: Math.round(b.y0), x1: Math.round(b.x1), y1: Math.round(b.y1), wall: b.wall && first });
-        // Laser+: the line catches fire with the first shot.
-        // Laser+ (Roger): the fire wall lasts until the next Doom Laser's wall replaces it.
-        if (b.wall && first) burners = burners.filter((z) => !(z.side === b.side && z.kind === 'wall'));
-        if (b.wall && first) burners.push({ side: b.side, kind: 'wall', x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, r: b.width / 2, until: t + b.wallFor, dps: b.dps, name: 'Fire Wall' });
+        events.push({ t, kind: 'beam', side: b.side, x0: Math.round(b.x0), y0: Math.round(b.y0), x1: Math.round(b.x1), y1: Math.round(b.y1), wall: b.wall });
+        // Laser+ (Roger): no second shot any more, the line just catches fire; the wall lasts until the next Doom Laser's wall replaces it.
+        if (b.wall) burners = burners.filter((z) => !(z.side === b.side && z.kind === 'wall'));
+        if (b.wall) burners.push({ side: b.side, kind: 'wall', x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, r: b.width / 2, until: t + b.wallFor, dps: b.dps, name: 'Fire Wall' });
         if (foe.hp > 0 && segmentHitsCircle(b.x0, b.y0, b.x1, b.y1, foe.x, foe.y, foe.radius + b.width / 2)) {
           b.land(t);
           checkSaves((1 - b.side) as Side, t);
           checkSaves(b.side, t);
         }
-        if (b.shots > 0) b.fireAt = t + b.again;
       }
       if (b.shots <= 0 && t >= b.firedAt + BEAM_FLASH - 1e-9) beams = beams.filter((q) => q !== b);
     }
@@ -1508,8 +1505,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const x1 = Math.min(ARENA.w, Math.max(0, foe.x + Math.cos(a) * bm.length)), y1 = Math.min(ARENA.h, Math.max(0, foe.y + Math.sin(a) * bm.length));
       const upg = f.up.has(slot === 0 ? 'a1' : 'a2');
       beams.push({
-        side, x0, y0, x1, y1, fireAt: t + bm.delay, shots: upg ? 2 : 1, firedAt: -Infinity, land, wall: upg,
-        dps: bm.wall.base + bm.wall.ap * f.ap, wallFor: bm.wall.duration, width: bm.width, again: bm.again,
+        side, x0, y0, x1, y1, fireAt: t + bm.delay, shots: 1, firedAt: -Infinity, land, wall: upg,
+        dps: bm.wall.base + bm.wall.ap * f.ap, wallFor: bm.wall.duration, width: bm.width,
       });
       return;
     }
