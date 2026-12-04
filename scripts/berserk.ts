@@ -1,5 +1,5 @@
 // Berserker's Heart impact: `N=150 npx vite-node scripts/berserk.ts`. Brakka win rate vs every champion,
-// both sides, with: no Heart / Heart stats only / full Heart. Knobs: SHARE, AMP, DUR (Berserk), ARM, MRS (base armor / magic resist), MODES, ROUNDS.
+// both sides, with: no Heart / Heart stats only / full Heart. Knobs: SHARE, ASPER, DUR (Berserk), ARM, MRS (base armor / magic resist), MODES, ROUNDS.
 import { simulate } from '../src/sim/combat';
 import { botBoard } from '../src/game/bot';
 import { CHAMPION_LIST, ITEM_BY_ID } from '../src/data';
@@ -9,7 +9,7 @@ const H = ITEM_BY_ID['berserkers_heart'] as any;
 const full = { ...H.berserk };
 const e = process.env;
 if (e.SHARE) full.share = +e.SHARE;
-if (e.AMP) full.ampPer = +e.AMP;
+if (e.ASPER) full.asPer = +e.ASPER;
 if (e.DUR) full.duration = +e.DUR;
 if (e.ARM) H.stats = { ...H.stats, armor: +e.ARM };
 if (e.MRS) H.stats = { ...H.stats, mr: +e.MRS };
