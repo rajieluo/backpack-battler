@@ -96,7 +96,11 @@ export class EndScene extends Phaser.Scene {
     if (this.shared) {
       text(this, 190, 168, `${this.shared.playerName ? `👤 ${this.shared.playerName}` : 'Shared run'} · ${when(r.endedAt)}`, 22, '#a59fc0');
       text(this, 60, 260, 'Run history', 30, '#f3efe0', { fontStyle: 'bold' });
-      this.drawRounds(r.history, false);
+      // Links carry both boards of the last fight (Roger, Dec 4): that row and "Final fight" open them.
+      const last = r.history.length - 1;
+      const hasBoards = !!(r.history[last]?.board || r.history[last]?.enemyBoard);
+      if (hasBoards) button(this, W - 160, 278, 240, 56, '🔎 Final fight', () => this.showRound(last), { size: 22, fill: C.buttonHi });
+      this.drawRounds(r.history, false, hasBoards ? last : -1);
       // Hook for ghost challenges (accounts work): `this.shared.runId` is the run's key in the ghost
       // pool, so a "⚔ Fight this ghost" button can go next to Play once challenges exist.
       button(this, W / 2, H - 110, 500, 90, '🎒 Play Backpack Battler', () => {
@@ -133,7 +137,7 @@ export class EndScene extends Phaser.Scene {
     }
   }
 
-  private drawRounds(history: RoundRecord[], tappable = true) {
+  private drawRounds(history: RoundRecord[], tappable = true, alsoTappable = -1) {
     const g = this.add.graphics();
     const h = Math.max(1, history.length) * ROW_H + 20;
     g.fillStyle(C.panel, 1).fillRoundedRect(40, LIST_Y - 10, W - 80, h, 18);
@@ -154,8 +158,8 @@ export class EndScene extends Phaser.Scene {
       if (enemyChamp) row.add(champIcon(this, 222, ROW_H / 2 - 2, enemyChamp, 38).root);
       const name = `${rec.ghost ? '👻' : '🤖'} ${rec.enemy}`;
       row.add(text(this, 250, ROW_H / 2 - 2, name.length > 22 ? name.slice(0, 21) + '…' : name, 22, '#f3efe0').setOrigin(0, 0.5));
-      if (rec.wins !== undefined) row.add(text(this, tappable ? W - 100 : W - 72, ROW_H / 2 - 2, `🏆${rec.wins} ❤️${rec.lives}`, 20, '#e7e2f7').setOrigin(1, 0.5));
-      if (!tappable) return;
+      if (rec.wins !== undefined) row.add(text(this, tappable || i === alsoTappable ? W - 100 : W - 72, ROW_H / 2 - 2, `🏆${rec.wins} ❤️${rec.lives}`, 20, '#e7e2f7').setOrigin(1, 0.5));
+      if (!tappable && i !== alsoTappable) return;
       row.add(text(this, W - 70, ROW_H / 2 - 2, '›', 30, '#a59fc0').setOrigin(0.5));
       const zone = this.add.zone(52, 2, W - 104, ROW_H - 6).setOrigin(0).setInteractive({ useHandCursor: true });
       zone.on('pointerover', () => paint(true));
@@ -216,14 +220,17 @@ export class EndScene extends Phaser.Scene {
       }
       else o.add(text(this, W / 2, (top + y + boxH) / 2, 'Board not recorded for this round.', 20, '#a59fc0').setOrigin(0.5));
     };
-    side(166, 0, 'You', me, rec.board);
-    side(166 + boxH + 14, 1, rec.enemy, them, rec.enemyBoard);
+    // Shared links: name the player, and the enemy by kind (its label is already the champion's name).
+    const sh = this.shared;
+    side(166, 0, sh ? sh.playerName || 'Player' : 'You', me, rec.board);
+    side(166 + boxH + 14, 1, sh ? (rec.ghost ? 'Player ghost' : 'Bot') : rec.enemy, them, rec.enemyBoard);
 
     const by = H - 100;
     const prev = button(this, 130, by, 170, 76, '‹ Prev', () => this.showRound(i - 1), { size: 24 });
     const next = button(this, W - 130, by, 170, 76, 'Next ›', () => this.showRound(i + 1), { size: 24 });
-    prev.setEnabled(i > 0);
-    next.setEnabled(i < hist.length - 1);
+    // A shared link only carries the last fight's boards.
+    prev.setEnabled(i > 0 && !this.shared);
+    next.setEnabled(i < hist.length - 1 && !this.shared);
     o.add([prev, next, button(this, W / 2, by, 220, 76, 'Close', () => this.closeOverlay(), { size: 24, fill: C.buttonHi })]);
   }
 
