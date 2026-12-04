@@ -99,7 +99,9 @@ export class EndScene extends Phaser.Scene {
       // Links carry both boards of the last fight (Roger, Dec 4): that row and "Final fight" open them.
       const last = r.history.length - 1;
       const hasBoards = !!(r.history[last]?.board || r.history[last]?.enemyBoard);
-      if (hasBoards) button(this, W - 160, 278, 240, 56, '🔎 Final fight', () => this.showRound(last), { size: 22, fill: C.buttonHi });
+      if (hasBoards) button(this, W - 165, 278, 250, 60, '🔎 Final builds', () => this.showRound(last), { size: 23, fill: 0x166534 });
+      // Links made before builds were added (or by a page loaded before that update) carry results only.
+      else text(this, W - 60, 278, 'No builds in this link\n(shared from an older version)', 17, '#a59fc0', { align: 'right' }).setOrigin(1, 0.5);
       this.drawRounds(r.history, false, hasBoards ? last : -1);
       // Hook for ghost challenges (accounts work): `this.shared.runId` is the run's key in the ghost
       // pool, so a "⚔ Fight this ghost" button can go next to Play once challenges exist.
