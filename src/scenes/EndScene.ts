@@ -231,9 +231,8 @@ export class EndScene extends Phaser.Scene {
    * Share card (Roger, Dec 3): the Wordle-style text with its link, a Copy button and, on phones,
    * the system share sheet. The link opens this run's results for whoever taps it.
    */
-  private showShare() {
+  private showShare(run: PastRun = this.viewing, back?: () => void) {
     this.closeOverlay();
-    const run = this.viewing;
     const msg = shareText(run, shareUrl(run, getPlayerName()));
     const o = this.add.container(0, 0).setDepth(50);
     this.overlay = o;
@@ -262,7 +261,7 @@ export class EndScene extends Phaser.Scene {
     } else {
       o.add(button(this, W / 2, by, 420, 80, '📋 Copy to clipboard', () => void copy(), { size: 26, fill: 0x166534 }));
     }
-    o.add(button(this, W / 2, top + ph - 50, 220, 64, 'Close', () => this.closeOverlay(), { size: 22, fill: C.buttonHi }));
+    o.add(button(this, W / 2, top + ph - 50, 220, 64, back ? '‹ Back' : 'Close', () => (back ? back() : this.closeOverlay()), { size: 22, fill: C.buttonHi }));
   }
 
   /** Earlier runs on this device; tap one to view its history. */
@@ -290,8 +289,7 @@ export class EndScene extends Phaser.Scene {
       o.add(champIcon(this, 92, y + (rowH - 10) / 2, r.championId, 52).root);
       o.add(text(this, 132, y + 12, `${won ? '🏆' : '💀'} ${champName(r.championId)} · ${r.wins}-${losses(r)}`, 24, won ? hex(C.gold) : '#f3efe0', { fontStyle: 'bold' }));
       o.add(text(this, 132, y + 44, new Date(r.endedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + (current ? ' · showing' : ''), 18, '#a59fc0'));
-      o.add(text(this, W - 76, y + (rowH - 10) / 2, '›', 30, '#a59fc0').setOrigin(0.5));
-      const zone = this.add.zone(48, y, W - 96, rowH - 10).setOrigin(0).setInteractive({ useHandCursor: true });
+      const zone = this.add.zone(48, y, W - 96 - 130, rowH - 10).setOrigin(0).setInteractive({ useHandCursor: true });
       zone.on('pointerover', () => paint(true));
       zone.on('pointerout', () => paint(false));
       zone.on('pointerup', () => {
@@ -301,6 +299,8 @@ export class EndScene extends Phaser.Scene {
         this.scene.start('end', { past: r, current: r.runId === justFinished?.runId } satisfies EndData);
       });
       o.add(zone);
+      // Share any past run straight from the list (Roger, Dec 4).
+      if (r.history.length) o.add(button(this, W - 124, y + (rowH - 10) / 2, 120, 52, '📤 Share', () => this.showShare(r, () => this.showPastRuns()), { size: 20, fill: 0x166534 }));
     });
     if (!runs.length) o.add(text(this, W / 2, 400, 'No finished runs yet.', 22, '#a59fc0').setOrigin(0.5));
     o.add(button(this, W / 2, H - 150, 260, 76, 'Close', () => this.closeOverlay(), { size: 24, fill: C.buttonHi }));
