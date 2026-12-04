@@ -122,6 +122,21 @@ describe('Hektor Van Doom, the Doomcaller', () => {
   });
 });
 
+describe('Hektor burns and Wardveil (Roger)', () => {
+  it('fire wall and burning ground ticks pop a ready spell shield', () => {
+    const by = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      // With and without Laser+: the fire wall usually pops the shield before the burning ground gets a chance.
+      for (const ups of [['a1', 'a2'], ['a2']] as Upgrade[][]) {
+        const r = simulate(fighter('hektor', ['doomsday_array', 'big_staff'], 9, ups), fighter('brakka', ['wardveil_scepter'], 9), seed);
+        for (const e of r.events) if (e.kind === 'block' && e.side === 1 && e.by) by.add(e.by);
+      }
+    }
+    expect(by.has('Fire Wall')).toBe(true);
+    expect(by.has('Burning Ground')).toBe(true);
+  });
+});
+
 describe('Hektor upgrades (Roger: pick after round 4, the other after round 7; no ultimate upgrade)', () => {
   it('upgradesFor follows the rounds', () => {
     expect(upgradesFor('hektor', 4, 'a2')).toEqual([]);

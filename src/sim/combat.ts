@@ -59,7 +59,8 @@ export type BattleEvent =
   | { t: number; kind: 'knock'; side: Side }
   /** Growth (Pebble): side now has `stacks` stacks and body radius `radius`. */
   | { t: number; kind: 'grow'; side: Side; stacks: number; radius: number; hp: number }
-  | { t: number; kind: 'block'; side: Side }
+  /** A spell shield blocked a hit on `side`; `by` = the burn that popped it (Fire Wall, Burning Ground), if it was one. */
+  | { t: number; kind: 'block'; side: Side; by?: string }
   /** Stonewall (Pebble): `side` dropped boulder `id` at x, y with radius r (arena units). */
   | { t: number; kind: 'rock'; side: Side; id: number; x: number; y: number; r: number }
   /** A projectile hit `side`'s boulder `id` and was stopped; `left` more hits before it crumbles. */
@@ -903,7 +904,11 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       }
       const burning = burners.filter((z) => z.side === side && touchesBurner(z, foe)).sort((a, b) => b.dps - a.dps)[0];
       const acc = burnAcc[side];
-      if (burning && t > foe.itemStasisUntil) {
+      // A burn tick pops a ready spell shield (Wardveil Scepter) like a skill hit does (Roger): that tick is blocked, the next ones burn.
+      if (burning && t > foe.itemStasisUntil && Number.isFinite(foe.spellShieldCd) && t >= foe.spellShieldReadyAt) {
+        foe.spellShieldReadyAt = t + foe.spellShieldCd;
+        events.push({ t, kind: 'block', side: (1 - side) as Side, by: burning.name });
+      } else if (burning && t > foe.itemStasisUntil) {
         const raw = burning.dps * TICK * magicMult(f, foe);
         const { blocked } = takeDamage(foe, raw, t, true, burning.kind === 'pool' ? 'ult' : 'skill', true);
         acc.amount += raw;
