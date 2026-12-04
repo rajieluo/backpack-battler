@@ -54,10 +54,10 @@ describe('Legendary items: one per champion', () => {
       seen++;
       expect(during.armor[0]).toBeLessThan(before.armor[0] * 0.6);
       expect(during.mr[0]).toBeLessThan(before.mr[0] * 0.6);
-      // 1% attack speed per point of armor and MR lost
+      // 0.75% attack speed per point of armor and MR lost
       const lost = before.armor[0] - during.armor[0] + before.mr[0] - during.mr[0];
-      expect(on.as).toBeGreaterThan(lost * 0.01 * 0.8);
-      expect(on.as).toBeLessThan(lost * 0.01 * 1.2);
+      expect(on.as).toBeGreaterThan(lost * 0.0075 * 0.8);
+      expect(on.as).toBeLessThan(lost * 0.0075 * 1.2);
       const off = r.events.find((e) => e.kind === 'berserk' && e.as === 0 && e.t > on.t);
       if (off) {
         expect(off.t - on.t).toBeLessThanOrEqual(4.05);
