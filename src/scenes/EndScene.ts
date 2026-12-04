@@ -107,13 +107,12 @@ export class EndScene extends Phaser.Scene {
     if (this.shared) {
       text(this, 190, 168, `${this.shared.playerName ? `👤 ${this.shared.playerName}` : 'Shared run'} · ${when(r.endedAt)}`, 22, '#a59fc0');
       text(this, 60, 260, 'Run history', 30, '#f3efe0', { fontStyle: 'bold' });
-      // Builds (Roger, Dec 4): only the final fight's builds, from the "Final builds" button; rows don't open.
+      // Builds (Roger, Dec 4): the player's own build only. Rows with a board open it; "Final build" opens the last.
       const last = r.history.length - 1;
-      const hasBoards = !!(r.history[last]?.board || r.history[last]?.enemyBoard);
-      if (hasBoards) button(this, W - 165, 278, 250, 60, '🔎 Final builds', () => this.showRound(last), { size: 23, fill: 0x166534 });
+      if (this.hasBoard(last)) button(this, W - 165, 278, 250, 60, '🔎 Final build', () => this.showRound(last), { size: 23, fill: 0x166534 });
       // Links made before builds were added (or by a page loaded before that update) carry results only.
       else text(this, W - 60, 278, 'No builds in this link\n(shared from an older version)', 17, '#a59fc0', { align: 'right' }).setOrigin(1, 0.5);
-      this.drawRounds(r.history, false);
+      this.drawRounds(r.history, (i) => this.hasBoard(i));
       // Hook for ghost challenges (accounts work): `this.shared.runId` is the run's key in the ghost
       // pool, so a "⚔ Fight this ghost" button can go next to Play once challenges exist.
       button(this, W / 2, H - 110, 500, 90, '🎒 Play Backpack Battler', () => {
@@ -148,6 +147,11 @@ export class EndScene extends Phaser.Scene {
         this.scene.start('menu');
       }, { size: 28, fill: 0x166534 });
     }
+  }
+
+  private hasBoard(i: number) {
+    const h = this.viewing?.history[i];
+    return !!(this.shared ? h?.board : h?.board || h?.enemyBoard);
   }
 
   /** Short share link: fetch the stored run, then show it like any shared run. */
@@ -238,7 +242,7 @@ export class EndScene extends Phaser.Scene {
 
     const boxW = W - 96;
     const boxH = 466;
-    const side = (y: number, k: 0 | 1, who: string, champ: string | undefined, board: Board | undefined) => {
+    const side = (y: number, k: 0 | 1, who: string, champ: string | undefined, board: Board | undefined, boxH = 466) => {
       o.add(this.add.graphics().fillStyle(0x12101b, 1).fillRoundedRect(48, y, boxW, boxH, 16));
       if (champ) o.add(champIcon(this, 84, y + 32, champ, 46).root);
       const label = `${who}${champ ? ` · ${champName(champ)}` : ''}`;
@@ -261,20 +265,21 @@ export class EndScene extends Phaser.Scene {
       }
       else o.add(text(this, W / 2, (top + y + boxH) / 2, 'Board not recorded for this round.', 20, '#a59fc0').setOrigin(0.5));
     };
-    // Shared links: name the player, and the enemy by kind (its label is already the champion's name).
+    // Shared links (Roger, Dec 4): only the player's own build, round by round; no opponent boards.
     const sh = this.shared;
-    side(166, 0, sh ? sh.playerName || 'Player' : 'You', me, rec.board);
-    side(166 + boxH + 14, 1, sh ? (rec.ghost ? 'Player ghost' : 'Bot') : rec.enemy, them, rec.enemyBoard);
+    if (sh) side(166, 0, sh.playerName || 'Player', me, rec.board, boxH * 2 + 14);
+    else {
+      side(166, 0, 'You', me, rec.board);
+      side(166 + boxH + 14, 1, rec.enemy, them, rec.enemyBoard);
+    }
 
     const by = H - 100;
-    const close = button(this, W / 2, by, 220, 76, 'Close', () => this.closeOverlay(), { size: 24, fill: C.buttonHi });
-    // Shared runs show only the final builds (Roger, Dec 4): no paging through rounds.
-    if (this.shared) { o.add(close); return; }
     const prev = button(this, 130, by, 170, 76, '‹ Prev', () => this.showRound(i - 1), { size: 24 });
     const next = button(this, W - 130, by, 170, 76, 'Next ›', () => this.showRound(i + 1), { size: 24 });
-    prev.setEnabled(i > 0);
-    next.setEnabled(i < hist.length - 1);
-    o.add([prev, next, close]);
+    // A long shared link only carries the last fight's board.
+    prev.setEnabled(i > 0 && (!this.shared || this.hasBoard(i - 1)));
+    next.setEnabled(i < hist.length - 1 && (!this.shared || this.hasBoard(i + 1)));
+    o.add([prev, next, button(this, W / 2, by, 220, 76, 'Close', () => this.closeOverlay(), { size: 24, fill: C.buttonHi })]);
   }
 
   /**
