@@ -350,7 +350,7 @@ export const HEKTOR: ChampionDef = {
   name: 'Hektor Van Doom',
   title: 'the Doomcaller',
   role: 'Zone Mage',
-  baseHp: 92,
+  baseHp: 90,
   hpPerRound: 10,
   baseAd: 4,
   attackSpeed: 0.65,
@@ -393,7 +393,7 @@ export const HEKTOR: ChampionDef = {
     kind: 'orbital', name: 'Orbital Laser', icon: '🛰️', charge: 100, chargePerAuto: 8, lock: 1.5, follow: 120, radius: 90,
     damage: { base: 30, ap: 0.3 },
   },
-  starter: ['blasting_wand', 'garnet_shard'],
+  starter: ['primer_tome', 'garnet_shard'],
 };
 
 export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH, fizzwick: FIZZWICK, varro: VARRO, hektor: HEKTOR };
