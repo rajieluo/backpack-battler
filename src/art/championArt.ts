@@ -247,7 +247,7 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       path('M36 204 Q42 160 52 132 Q46 84 66 52 Q100 22 134 52 Q154 84 148 132 Q158 160 164 204Z', '#6b1a2c') +
       path('M100 150 L80 204 M100 150 L120 204', 'none', `stroke="rgba(0,0,0,0.25)" stroke-width="4"`) +
       // plated shoulders resting on the hood
-      both(path('M30 172 Q36 142 70 138 L80 160 Q56 164 40 184Z', '#8d97a3') + line('M44 162 Q56 150 72 146', '#c3cbd4', 3)) +
+      both(path('M6 178 Q14 136 70 134 L82 160 Q46 162 20 194Z', '#8d97a3') + line('M24 162 Q44 146 72 142', '#c3cbd4', 3) + line('M14 180 Q40 166 76 164', 'rgba(0,0,0,0.25)', 3)) +
       // armoured gorget and gold clasp
       path('M72 140 Q100 158 128 140 L124 160 Q100 172 76 160Z', '#6f7a86') +
       circ(100, 160, 10, '#d4a72c') + circ(100, 160, 4.5, '#7a5a12', NS) +
