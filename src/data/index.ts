@@ -73,3 +73,4 @@ export const isConsumable = (id: string): boolean => {
   const d = ITEM_BY_ID[id];
   return !!d && d.tags.some((t) => t === 'Potion' || t === 'Food');
 };
+export * from './release';

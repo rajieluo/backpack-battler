@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { CHAMPION_LIST, ITEM_BY_ID } from '../data';
+import { CHAMPION_LIST, ITEM_BY_ID, isReleased } from '../data';
+import { devUnlocked, playableChampions } from '../game/devUnlock';
 import { loadRun, newRun, newTutorialRun, saveRun } from '../game/run';
 import { markTutorialSeen, tutorialSeen } from '../game/tutorial';
 import { loadPastRuns } from '../game/runHistory';
@@ -25,6 +26,8 @@ const TEST_LEGENDARY = import.meta.env.VITE_LEGENDARY_TEST === '1' || (typeof lo
 
 export class MenuScene extends Phaser.Scene {
   private picked = CHAMPION_LIST[0].id;
+  /** Champions in the picker: released ones plus this device's dev unlocks (Roger, Dec 4). */
+  private champs = playableChampions();
   private detail?: Phaser.GameObjects.Container;
   private cards: Phaser.GameObjects.Graphics[] = [];
   /** Run buttons sit just under the champion panel, whose height depends on the champion. */
@@ -48,9 +51,11 @@ export class MenuScene extends Phaser.Scene {
       }
     }
     this.cameras.main.setBackgroundColor(C.bg);
+    this.champs = playableChampions();
+    if (!this.champs.some((c) => c.id === this.picked)) this.picked = this.champs[0].id;
     try {
       const saved = localStorage.getItem(PICK_KEY);
-      if (saved && CHAMPION_LIST.some((c) => c.id === saved)) this.picked = saved;
+      if (saved && this.champs.some((c) => c.id === saved)) this.picked = saved;
     } catch { /* storage blocked: keep the default */ }
     this.stats = loadStats();
     this.streakChip();
@@ -62,8 +67,8 @@ export class MenuScene extends Phaser.Scene {
     text(this, W / 2, 278, 'Win 10 battles before you lose 5 lives · pick your champion', 22, '#a59fc0').setOrigin(0.5);
 
     // Champion cards side by side.
-    const n = CHAMPION_LIST.length, gap = 16, cw = (W - 80 - gap * (n - 1)) / n, cy = 318, ch = 130;
-    this.cards = CHAMPION_LIST.map((c, i) => {
+    const n = this.champs.length, gap = 16, cw = (W - 80 - gap * (n - 1)) / n, cy = 318, ch = 130;
+    this.cards = this.champs.map((c, i) => {
       const x = 40 + i * (cw + gap);
       const g = this.add.graphics();
       // Icon on top, short name and role below, so four or more cards still fit across.
@@ -71,6 +76,7 @@ export class MenuScene extends Phaser.Scene {
       text(this, x + cw / 2, cy + 69, c.name.split(' ')[0], 20, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
       const roleT = text(this, x + cw / 2, cy + 92, c.role, 15, hex(C.accent)).setOrigin(0.5);
       if (roleT.width > cw - 4) roleT.setScale((cw - 4) / roleT.width); // long roles (Weaponmaster) shrink to fit the card
+      if (!isReleased(c.id)) text(this, x + cw - 6, cy + 4, 'DEV', 13, '#fbbf24', { fontStyle: 'bold' }).setOrigin(1, 0).setDepth(5); // dev-unlocked, not released yet
       // Your fight record with this champion (wins–losses), or "No runs" yet.
       const cs = champStats(this.stats, c.id);
       text(this, x + cw / 2, cy + 115, cs.runs ? `${cs.fightWins}–${cs.fightLosses}` : 'No runs', 15, cs.runs ? '#c7f9d4' : '#7c7598', { fontStyle: cs.runs ? 'bold' : 'normal' }).setOrigin(0.5);
@@ -96,6 +102,9 @@ export class MenuScene extends Phaser.Scene {
     // Tutorial (Roger, Dec 2): a short scripted run; offered once to new players, replayable from here.
     this.runButtons.push(button(this, W / 2, 0, 500, 60, '🎓 How to play (tutorial)', () => this.startTutorial(), { size: 22 }));
     this.pick(this.picked);
+    // Dev unlocks (Roger, Dec 4): say which unreleased champions this device can play.
+    const dev = devUnlocked();
+    if (dev.length) text(this, W / 2, H - 98, `🧪 Dev unlock: ${dev.map((c) => c.name.split(' ')[0]).join(', ')} · their runs only meet unlocked devices`, 16, '#fbbf24').setOrigin(0.5);
     if (TEST_LEGENDARY) text(this, W / 2, H - 72, '🧪 Test mode: start with your Legendary + a Satchel · not saved as a ghost', 17, '#fbbf24').setOrigin(0.5);
     // Item index: every item's shape, price, effect and recipe (top left).
     button(this, 110, 120, 190, 54, '📚 Item index', () => this.scene.start('index'), { size: 20 });
@@ -148,8 +157,12 @@ export class MenuScene extends Phaser.Scene {
       if (chip.label.width > 270) chip.label.setScale(270 / chip.label.width); else chip.label.setScale(1);
     };
     const edit = async (first: boolean) => {
+      const before = playableChampions().length;
       await askPlayerName({ first });
-      if (chip.scene) fit();
+      if (!chip.scene) return;
+      // A dev code (un)locked a champion: redraw the picker.
+      if (playableChampions().length !== before) this.scene.restart();
+      else fit();
     };
     fit();
     // First visit: the name first, then the tutorial offer.
@@ -206,7 +219,7 @@ export class MenuScene extends Phaser.Scene {
   private pick(id: string) {
     this.picked = id;
     try { localStorage.setItem(PICK_KEY, id); } catch { /* ignore */ }
-    CHAMPION_LIST.forEach((c, i) => {
+    this.champs.forEach((c, i) => {
       const g = this.cards[i];
       const [x, y, w, h] = g.getData('rect') as number[];
       const on = c.id === id;
@@ -215,7 +228,7 @@ export class MenuScene extends Phaser.Scene {
       g.lineStyle(on ? 4 : 2, on ? C.accent : 0x3d3560, 1).strokeRoundedRect(x, y, w, h, 18);
     });
     this.detail?.destroy();
-    const c = CHAMPION_LIST.find((ch) => ch.id === id)!;
+    const c = this.champs.find((ch) => ch.id === id)!;
     const root = this.add.container(0, 0);
     this.detail = root;
     const g = this.add.graphics();

@@ -1,4 +1,4 @@
-import { ITEMS, ITEM_BY_ID, RARITY_MIN_ROUND, RECIPES, priceOf, sellValue, getDef, CHAMPIONS, CHAMPION_LIST, type Rarity, type Stats } from '../data';
+import { ITEMS, ITEM_BY_ID, RARITY_MIN_ROUND, RECIPES, priceOf, sellValue, getDef, CHAMPIONS, CHAMPION_LIST, isReleased, type Rarity, type Stats } from '../data';
 import { RECOMMENDED } from '../data/recommended';
 import { Rng } from '../sim/rng';
 import { bestSpot, cellsOf, findBagSpot, findSpot, type Board, type Placed } from './grid';
@@ -19,7 +19,9 @@ export function starterBoard(nextUid: () => number, championId = 'brakka'): Boar
 export const itemPoolFor = (championId: string) => ITEMS.filter((i) => !i.champion || i.champion === championId);
 
 /** Picks the champion a bot plays this fight. */
-export const botChampion = (seed: number) => new Rng(seed ^ 0x5bd1e995).pick(CHAMPION_LIST).id;
+/** Released champions only (Roger, Dec 4): unreleased ones never show up as bots. */
+const BOT_CHAMPIONS = CHAMPION_LIST.filter((c) => isReleased(c.id));
+export const botChampion = (seed: number) => new Rng(seed ^ 0x5bd1e995).pick(BOT_CHAMPIONS).id;
 
 /** Share of a player's total earnings a bot gets to spend (weaker early so new players can win). */
 export const botStrength = (round: number) => Math.min(1, 0.55 + 0.035 * round);
