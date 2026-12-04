@@ -96,7 +96,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'gloomfire_staff', name: 'Gloomfire Staff', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🔥', price: 12,
     desc: '+60 ability power. +40 max HP. +40% magic damage vs enemies below 50% HP. Unique: the bonus doesn\'t stack.', stats: { ap: 60, hp: 40 }, executeMagic: { threshold: 0.5, bonus: 0.4 } },
   { kind: 'item', id: 'echoing_lantern', name: 'Echoing Lantern', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🏮', price: 12,
-    desc: '+30 ability power. +2 mana regen per second. +15 haste. +15 starting mana. +20 magic resist. +25 max HP. Each skill that lands fires an echo bolt for 12 + 4% AP magic damage. Unique: only one echo bolt per skill.', stats: { ap: 30, manaRegen: 2, haste: 15, mana: 15, mr: 20, hp: 25 }, skillEcho: { base: 12, ap: 0.04 } },
+    desc: '+30 ability power. +2 mana regen per second. +15 haste. +15 starting mana. +20 magic resist. +25 max HP. Each skill that lands fires an echo bolt for 6 + 5% AP magic damage. Unique: only one echo bolt per skill.', stats: { ap: 30, manaRegen: 2, haste: 15, mana: 15, mr: 20, hp: 25 }, skillEcho: { base: 6, ap: 0.05 } },
   { kind: 'item', id: 'sorrowveil', name: 'Sorrowveil', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '👺', price: 12,
     desc: "+25 ability power. +110 max HP. Your skills burn the enemy for 2% of its max HP per second for 3s. Unique: the burn doesn't stack.", stats: { ap: 25, hp: 110 }, skillBurn: { pctMaxHp: 0.02, duration: 3 } },
   { kind: 'item', id: 'hollowvoid_rod', name: 'Hollowvoid Rod', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🕳️', price: 12,
