@@ -34,7 +34,7 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
 | H.A. Sword | Leech Fang | Crimson Drinker (lifesteal, overheal shield) | Bloodthirster |
 | H.A. Sword | Iron Plate | Angel's Bargain (revive once) | Guardian Angel |
 | H.A. Sword | Hunter's Recurve | Leviathan Slayer (every 3rd hit deals bonus damage) | Kraken Slayer |
-| Unnecessarily Big Staff | Sparkcaster Wand | Wizard's Overhat (+35% magic damage) | Rabadon's Deathcap |
+| Unnecessarily Big Staff | Sparkcaster Wand | Wizard's Overhat (+25% magic damage) | Rabadon's Deathcap |
 | Unnecessarily Big Staff | Warded Bracer | Stillstone Hourglass (invulnerable at low HP) | Zhonya's Hourglass |
 | Unnecessarily Big Staff | Dark Shard | Gloomfire Staff (+60% magic damage below 50% HP) | Shadowflame |
 | Iron Plate | Spiked Shield | Thornweave Mail | |

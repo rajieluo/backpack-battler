@@ -16,8 +16,8 @@ describe("Unique items (Wizard's Overhat)", () => {
     const one = computeStats('lyra', 5, board(['wizards_overhat'])) as unknown as { ap: number; magicAmp: number };
     const two = computeStats('lyra', 5, board(['wizards_overhat', 'wizards_overhat'])) as unknown as { ap: number; magicAmp: number };
     expect(two.ap).toBe(one.ap);
-    expect(two.magicAmp).toBeCloseTo(0.35);
-    expect(one.magicAmp).toBeCloseTo(0.35);
+    expect(two.magicAmp).toBeCloseTo(ITEM_BY_ID.wizards_overhat.magicAmp!);
+    expect(one.magicAmp).toBeCloseTo(ITEM_BY_ID.wizards_overhat.magicAmp!);
     // other items still stack
     const staffs = computeStats('lyra', 5, board(['wizards_overhat', 'big_staff', 'big_staff']));
     expect(staffs.ap).toBeGreaterThan(one.ap);
