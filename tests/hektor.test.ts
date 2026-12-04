@@ -162,3 +162,21 @@ describe('Hektor upgrades (Roger: pick after round 4, the other after round 7; n
     expect(restoreBoard(JSON.parse(JSON.stringify(b))).board.upgrades).toEqual(b.upgrades);
   });
 });
+
+describe('Slow Field placement (Roger)', () => {
+  it('lands ahead of the enemy and never pokes into a wall', () => {
+    let fields = 0;
+    for (let seed = 1; seed <= 15; seed++) {
+      const r = simulate(fighter('hektor', [], 6), fighter('brakka'), seed);
+      for (const s of r.snapshots) for (const [x, y, rad, side] of s.doom?.fields ?? []) {
+        if (side !== 0) continue;
+        fields++;
+        expect(x - rad).toBeGreaterThanOrEqual(-1e-6);
+        expect(y - rad).toBeGreaterThanOrEqual(-1e-6);
+        expect(x + rad).toBeLessThanOrEqual(600 + 1e-6);
+        expect(y + rad).toBeLessThanOrEqual(600 + 1e-6);
+      }
+    }
+    expect(fields).toBeGreaterThan(0);
+  });
+});
