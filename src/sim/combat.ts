@@ -112,6 +112,8 @@ export interface Snapshot {
   traps?: [number, number, number, Side][];
   /** Fizzwick's traps: x, y, radius, owner, armed (1) or not yet (0), look (0 mine, 1 tar, 2 bouncing mine). */
   mines?: [number, number, number, Side, 0 | 1, 0 | 1 | 2][];
+  /** Tar Pot oil stacks on each fighter (left out when both are 0). */
+  oil?: [number, number];
   /** Spinning Galaxy stars (Starcaller's Galaxy): x, y, owner. */
   stars?: [number, number, Side][];
   /** Varrie's blades: x, y, owner, flying back (1) or stuck in the ground (0), id (stable, for drawing). */
@@ -317,6 +319,8 @@ interface FighterRt extends FighterStats {
   moveSlowPct: number;
   moveSlowUntil: number;
   mineAmp: number;
+  /** Tar Pot puddles stepped in since the last mine hit (oil stacks, shown on the fight screen). */
+  tarStacks: number;
   /** Blast Powder Barrel (Fizzwick legendary): the ultimate's mines bounce around and blast the enemy away. */
   bouncingMines: { speed: number; knock: { speed: number; duration: number } } | null;
   /** Blade Recall: blades are flying back; the slash lands when the last one arrives. */
@@ -512,6 +516,7 @@ function buildFighter(f: FighterInput): FighterRt {
     moveSlowPct: 0,
     moveSlowUntil: -1,
     mineAmp: 0,
+    tarStacks: 0,
     bouncingMines: items.map((i) => i.def.bouncingMines).find((b) => !!b) ?? null,
     ...weaponOf(champ, f.board),
     recalling: false,
@@ -1190,6 +1195,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       ...(galaxies.length
         ? { stars: galaxies.flatMap((o) => o.alive.flatMap((a, i) => (a ? [[...starPos(o, i, t).map(Math.round), o.side] as [number, number, Side]] : []))) }
         : {}),
+      ...(F[0].tarStacks || F[1].tarStacks ? { oil: [F[0].tarStacks, F[1].tarStacks] as [number, number] } : {}),
       ...(mines.length ? { mines: mines.map((m) => [Math.round(m.x), Math.round(m.y), m.r, m.side, t >= m.armAt - 1e-9 ? 1 : 0, m.look === 'tar' ? 1 : m.vx !== undefined ? 2 : 0] as [number, number, number, Side, 0 | 1, 0 | 1 | 2]) } : {}),
       ...(blades.length ? { blades: blades.map((b) => [Math.round(b.x), Math.round(b.y), b.side, b.flying ? 1 : 0, b.id] as [number, number, Side, 0 | 1, number]) } : {}),
       ...(traps.length ? { traps: traps.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side] as [number, number, number, Side]) } : {}),
@@ -1455,6 +1461,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         if (isMine && foe.mineAmp > 0) {
           mult *= 1 + foe.mineAmp;
           foe.mineAmp = 0;
+          foe.tarStacks = 0;
         }
         const amount = Math.round(dmg * mult);
         const { blocked } = takeDamage(foe, amount, t, sk.damage.magic, src, !!sk.trap);
@@ -1471,7 +1478,10 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         foe.moveSlowUntil = t + sk.moveSlow.duration;
       }
       // Tar stacks (Roger): each puddle the enemy steps in adds its bonus until a mine hit uses them all up.
-      if (sk.mineAmp) foe.mineAmp += sk.mineAmp;
+      if (sk.mineAmp) {
+        foe.mineAmp += sk.mineAmp;
+        foe.tarStacks++;
+      }
       if (sk.slow) {
         foe.slowPct = Math.max(foe.slowPct, sk.slow.pct);
         foe.slowUntil = t + sk.slow.duration;
