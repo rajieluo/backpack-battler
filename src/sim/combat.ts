@@ -1306,7 +1306,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Bullseye (Wren): every Nth basic attack is a sure crit.
     const crit = (f.champ.critEvery ? f.autosFired % f.champ.critEvery === 0 : false) || (f.autoCrit && rng.next() < f.crit);
     const dmg = Math.round(((auto?.adRatio ?? 1) * f.ad + (auto?.apRatio ?? 0) * f.ap) * (crit ? f.critMult : 1));
-    if (auto?.projectile) launch(side, auto.projectile.speed, 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic));
+    // Kind 3 on a non-Wren bolt: Hektor's charged Field Shot (drawn in its own colour, Roger).
+    if (auto?.projectile) launch(side, auto.projectile.speed, f.fieldShot ? 3 : 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic));
     else landAuto(side, t, dmg, crit, !!auto?.magic);
     // Tempest Bow: a second arrow for a share of the damage (no further on-hit effects).
     if (f.splitShot > 0) {

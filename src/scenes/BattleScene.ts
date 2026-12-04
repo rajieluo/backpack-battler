@@ -1192,6 +1192,13 @@ export class BattleScene extends Phaser.Scene {
         this.drawArrow(g, p.x, p.y, ang, q[3] as 0 | 1 | 2 | 3);
         return;
       }
+      // Hektor's Field Shot (the charged basic attack after a Slow Field catches the enemy): a big cyan bolt with a pulsing halo (Roger).
+      if (q[3] === 3 && this.champs[q[2] as Side].id === 'hektor') {
+        g.fillStyle(0x22d3ee, 0.2 + 0.1 * Math.sin(this.elapsed * 25)).fillCircle(p.x, p.y, 24);
+        g.fillStyle(0x22d3ee, 1).fillCircle(p.x, p.y, 11);
+        g.fillStyle(0xecfeff, 0.95).fillCircle(p.x, p.y, 5);
+        return;
+      }
       const [r, color] = q[3] === 0 ? [7, 0xc4b5fd] : q[3] === 1 ? [13, 0xe879f9] : [11, 0xfde047];
       // Starfall (Lyra's bolt ultimate) flies as spinning gold stars, like the Galaxy's (Roger).
       if (q[3] === 2 && this.champs[q[2] as Side].ult.kind === 'barrage') {
