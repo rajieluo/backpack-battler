@@ -18,6 +18,8 @@ export const MAX_ATTACKS_PER_SEC = 2.5;
 export const HP_ON_HIT_CD = 1;
 /** Blade Recall's slash still lands if the enemy is within the ult's range + this when the last blade gets back. */
 export const RECALL_SLASH_LEEWAY = 80;
+/** Slow Field+ (Hektor): how long the tug toward the centre lasts each time the enemy enters the field. */
+export const FIELD_PULL_TIME = 0.5;
 /** Most extra physical damage giant slayer can give. */
 export const GIANT_SLAYER_CAP = 0.5;
 /** Haste above this counts half, so stacking lots of haste gives less and less. */
@@ -832,7 +834,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
   /** Hektor's zones: Doom Lazer beams (warning, then firing), fire walls and pools, Slow Fields. */
   interface Beam { side: Side; x0: number; y0: number; x1: number; y1: number; fireAt: number; shots: number; firedAt: number; land: (t: number) => void; wall: boolean; dps: number; wallFor: number; width: number; again: number }
   interface Burner { side: Side; kind: 'wall' | 'pool'; x0: number; y0: number; x1: number; y1: number; r: number; until: number; dps: number; name: string }
-  interface Field { side: Side; x: number; y: number; r: number; until: number; slow: number; pull: number; caught: boolean; land: (t: number) => void }
+  interface Field { side: Side; x: number; y: number; r: number; until: number; slow: number; pull: number; caught: boolean; inside: boolean; pullUntil: number; land: (t: number) => void }
   let beams: Beam[] = [];
   let burners: Burner[] = [];
   let fields: Field[] = [];
@@ -882,7 +884,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       if (f.hp <= 0 || foe.hp <= 0) continue;
       for (const z of fields.filter((q) => q.side === side)) {
         const d = Math.hypot(foe.x - z.x, foe.y - z.y);
-        if (d > z.r) continue;
+        if (d > z.r) { z.inside = false; continue; }
+        // Field+: each time the enemy walks in, it gets a short tug toward the centre, then it is free to walk out (Roger: never trapped for good).
+        if (!z.inside) { z.inside = true; z.pullUntil = t + FIELD_PULL_TIME; }
         // Inside: slowed (the slow lingers a moment after it steps out).
         foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, z.slow);
         foe.moveSlowUntil = Math.max(foe.moveSlowUntil, t + 0.2);
@@ -891,7 +895,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
           z.land(t);
         }
         // Field+: pulled toward the centre.
-        if (z.pull > 0 && d > 1 && t > foe.itemStasisUntil) {
+        if (z.pull > 0 && t <= z.pullUntil && d > 1 && t > foe.itemStasisUntil) {
           const step = Math.min(d, z.pull * TICK);
           foe.x += ((z.x - foe.x) / d) * step;
           foe.y += ((z.y - foe.y) / d) * step;
@@ -1514,7 +1518,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       // Each Slow Field lasts until the next one replaces it (Roger).
       fields = fields.filter((z) => z.side !== side);
       fields.push({
-        side, x: foe.x, y: foe.y, r: fd.radius, until: t + fd.duration, slow: fd.slow, pull: upg ? fd.pull : 0, caught: false,
+        side, x: foe.x, y: foe.y, r: fd.radius, until: t + fd.duration, slow: fd.slow, pull: upg ? fd.pull : 0, caught: false, inside: false, pullUntil: -1,
         land: (t2) => {
           if (t2 <= foe.itemStasisUntil) return;
           f.autoAmp = fd.autoAmp;
