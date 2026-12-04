@@ -337,8 +337,8 @@ const VARRO: ChampionDef = {
 
 /**
  * Balance (Dec 4, scripts/hektor.ts vs bots, N=40), Roger: weak early, stronger once the upgrades land.
- * AD 4, Laser 5s cooldown, 8 + 15% AP, skill range 280; Field Shot 4 + 10% AP; Orbital 30 + 20% AP; no ult upgrade.
- * Sim: r1 16, r3 21, r5 55, r7 53, r9 59, r11 63, r13 51 (avg 45).
+ * AD 4, Laser 5s cooldown, 8 + 15% AP, skill range 280; Field Shot 4 + 10% AP; Orbital 30 + 30% AP, +8 charge per basic attack; no ult upgrade.
+ * Sim: r1 46, r3 48, r5 56, r7 58, r9 53, r11 51, r13 42 (avg 51).
  */
 /**
  * Hektor Van Doom, the Doomcaller (Roger, Dec 3): ranged AP zone mage. Doom Laser lines up beams on the enemy's path,
@@ -390,8 +390,8 @@ export const HEKTOR: ChampionDef = {
   doomMark: 0.1,
   upgrades: { first: 5, second: 8 },
   ult: {
-    kind: 'orbital', name: 'Orbital Laser', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 120, radius: 90,
-    damage: { base: 30, ap: 0.2 },
+    kind: 'orbital', name: 'Orbital Laser', icon: '🛰️', charge: 100, chargePerAuto: 8, lock: 1.5, follow: 120, radius: 90,
+    damage: { base: 30, ap: 0.3 },
   },
   starter: ['blasting_wand', 'garnet_shard'],
 };
