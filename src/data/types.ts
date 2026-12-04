@@ -66,6 +66,8 @@ export interface ItemDef {
   critToSkills?: boolean;
   /** All your magic damage is multiplied by (1 + magicAmp). */
   magicAmp?: number;
+  /** Unique item: only one copy counts. Extra copies give no stats and no effects, and bots never get a second one. */
+  unique?: boolean;
   /** Your magic damage +bonus against an enemy below the HP threshold. */
   executeMagic?: { threshold: number; bonus: number };
   /** Each skill that lands fires an extra homing echo bolt: base + ap × AP magic damage. */

@@ -90,7 +90,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'galeshot_longbow', name: 'Leviathan Slayer', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon'], icon: '🎯', price: 12,
     desc: "+25 attack damage, +40% attack speed. Your physical damage ignores 30% of the enemy's armor. Unique: armor pen doesn't stack.", stats: { ad: 25, as: 0.4 }, armorPen: 0.3 },
   { kind: 'item', id: 'wizards_overhat', name: "Wizard's Overhat", rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🎩', price: 12,
-    desc: '+80 ability power. All your magic damage +35%.', stats: { ap: 80 }, magicAmp: 0.35 },
+    desc: '+80 ability power. All your magic damage +35%. Unique: extra copies give nothing.', stats: { ap: 80 }, magicAmp: 0.35, unique: true },
   { kind: 'item', id: 'stillstone_hourglass', name: 'Stillstone Hourglass', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic', 'Armor'], icon: '⏳', price: 12,
     desc: '+60 ability power. +42 armor. At 35% HP (once): invulnerable for 2s, and you keep fighting. Unique: only one stasis per battle.', stats: { ap: 60, armor: 42 }, stasis: { threshold: 0.35, duration: 2 } },
   { kind: 'item', id: 'gloomfire_staff', name: 'Gloomfire Staff', rarity: 'Epic', w: 2, h: 4, tags: ['Weapon', 'Magic'], icon: '🔥', price: 12,
