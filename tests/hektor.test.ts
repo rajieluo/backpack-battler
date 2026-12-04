@@ -82,8 +82,8 @@ describe('Hektor Van Doom, the Doomcaller', () => {
     expect(spread(['a2'])).toBeLessThan(spread([]) * 0.95);
   });
 
-  it('Orbital Lazer: a circle follows the enemy and strikes; it drops at once on an enemy in a Slow Field', () => {
-    let strikes = 0, instant = 0;
+  it('Orbital Lazer: a circle follows the enemy and always counts down before it strikes, even on a Slow Field (Roger)', () => {
+    let strikes = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const r = simulate(fighter('hektor', ['big_staff'], 8), fighter('brakka', [], 8), seed);
       const ults = r.events.filter((e) => e.kind === 'ult' && e.side === 0);
@@ -93,12 +93,10 @@ describe('Hektor Van Doom, the Doomcaller', () => {
       for (const u of ults) {
         const s = o.find((e) => e.t >= u.t - 1e-9);
         if (!s) continue;
-        expect(s.t - u.t).toBeLessThanOrEqual(HEKTOR.ult.kind === 'orbital' ? HEKTOR.ult.lock + 1e-6 : 0);
-        if (s.t - u.t < 1e-6) instant++;
+        expect(s.t - u.t).toBeCloseTo(HEKTOR.ult.kind === 'orbital' ? HEKTOR.ult.lock : 0, 5);
       }
     }
     expect(strikes).toBeGreaterThan(10);
-    expect(instant).toBeGreaterThan(0);
   });
 
   it('Orbital Lazer+: locks on faster and leaves a fire pool', () => {

@@ -205,12 +205,12 @@ export interface SkillDef {
    */
   dashThrough?: { speed: number; past: number; every: number; reduce: number; reduceFor: number };
   /**
-   * Doom Lazer (Hektor): a warning line runs from the enemy to a point `length` away (aimed at a random angle within
+   * Doom Lazer (Hektor): a warning line runs from `back` behind the enemy to a point `length` ahead (aimed at a random angle within
    * `spread` radians of the enemy's heading), and after `delay` s a beam `width` wide fires along it; the skill's damage
    * lands if the enemy's body touches the line then. Upgraded: a second beam fires on the same line `again` s later and the
    * line burns as a fire wall for `wall.duration` s (wall.base + wall.ap × AP magic damage per second while the enemy touches it).
    */
-  beam?: { length: number; width: number; delay: number; spread: number; again: number; wall: { duration: number; base: number; ap: number } };
+  beam?: { length: number; width: number; delay: number; spread: number; back: number; again: number; wall: { duration: number; base: number; ap: number } };
   /**
    * Slow Field (Hektor): a field of radius `radius` lands on the enemy and stays `duration` s (Infinity = until the caster's next field replaces it). While inside, the enemy moves
    * `slow` slower; the first time a field catches it, the caster's next basic attack that lands deals `autoAmp` more.
@@ -349,7 +349,7 @@ export interface UltRecallDef {
 /**
  * Orbital-style (Hektor's Orbital Lazer): a target circle of `radius` appears on the enemy and drifts after it at `follow`
  * units/s; after `lock` s a beam strikes the circle for base + ap × AP magic damage if the enemy's body is in it. If the
- * enemy is inside one of the caster's Slow Fields, the beam drops at once, right on it. A full charge waits while a circle is up.
+ * enemy is inside one of the caster's Slow Fields, the circle sticks to it (it still counts down: Roger). A full charge waits while a circle is up.
  * Upgraded: the circle locks after `upgrade.lock` s and the strike leaves a fire pool (radius `radius`) for `upgrade.pool.duration` s
  * burning for pool.base + pool.ap × AP magic damage per second while the enemy touches it.
  */

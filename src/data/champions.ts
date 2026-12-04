@@ -357,7 +357,7 @@ export const HEKTOR: ChampionDef = {
   body: { radius: 28, speed: 250, attackRange: 260, chase: 0 },
   icon: '🛰️',
   passive: 'Doom Mark: enemies in his fire walls, fire pools or Slow Fields take 10% more damage from his skills and ultimate. Upgrades: pick Lazer+ or Field+ after round 4; the other comes after round 7, Orbital Lazer+ after round 10. Zaps deal 60% AD + 10% AP magic.',
-  ultimate: 'Orbital Lazer: charges as you spend mana on skills and land basic attacks. Each time it fills, a target circle locks onto the enemy and drifts after it, then a beam from the sky strikes it after 1.5s. If the enemy is inside a Slow Field, the beam drops at once.',
+  ultimate: 'Orbital Lazer: charges as you spend mana on skills and land basic attacks. Each time it fills, a target circle locks onto the enemy and drifts after it, then a beam from the sky strikes it after 1.5s. While the enemy is in a Slow Field, the circle sticks to it.',
   armorMult: 1,
   apMult: 1,
   baseArmor: 14,
@@ -367,14 +367,14 @@ export const HEKTOR: ChampionDef = {
   skills: [
     {
       name: 'Doom Lazer',
-      desc: 'Doom Lazer (25 mana, 4s cooldown): a warning line runs from the enemy toward where it is heading, then a beam fires along it for 13 + 10% AP magic damage.',
+      desc: 'Doom Lazer (25 mana, 4s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 13 + 10% AP magic damage.',
       upgradeDesc: 'Lazer+: the beam fires a second time on the same line, and the line burns as a fire wall for 3s (2 + 2% AP magic damage per second to an enemy touching it).',
       cost: 25,
       cooldown: 4,
       range: 320,
       fx: 'beam',
       damage: { base: 13, ap: 0.1, magic: true },
-      beam: { length: 260, width: 30, delay: 0.3, spread: Math.PI / 3, again: 0.6, wall: { duration: 3, base: 2, ap: 0.02 } },
+      beam: { length: 260, width: 30, delay: 0.3, spread: Math.PI / 12, back: 40, again: 0.6, wall: { duration: 3, base: 2, ap: 0.02 } },
     },
     {
       name: 'Slow Field',

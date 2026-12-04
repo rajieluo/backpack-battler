@@ -1497,8 +1497,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const bm = sk.beam;
       const heading = Math.hypot(foe.vx, foe.vy) > 1 ? Math.atan2(foe.vy, foe.vx) : rng.next() * 2 * Math.PI;
       const a = heading + (rng.next() * 2 - 1) * bm.spread;
-      const x0 = foe.x, y0 = foe.y;
-      const x1 = Math.min(ARENA.w, Math.max(0, x0 + Math.cos(a) * bm.length)), y1 = Math.min(ARENA.h, Math.max(0, y0 + Math.sin(a) * bm.length));
+      // Starts a little behind the enemy so a turn or a bounce doesn't slip off the end (Roger: it should land).
+      const x0 = Math.min(ARENA.w, Math.max(0, foe.x - Math.cos(a) * bm.back)), y0 = Math.min(ARENA.h, Math.max(0, foe.y - Math.sin(a) * bm.back));
+      const x1 = Math.min(ARENA.w, Math.max(0, foe.x + Math.cos(a) * bm.length)), y1 = Math.min(ARENA.h, Math.max(0, foe.y + Math.sin(a) * bm.length));
       const upg = f.up.has(slot === 0 ? 'a1' : 'a2');
       beams.push({
         side, x0, y0, x1, y1, fireAt: t + bm.delay, shots: upg ? 2 : 1, firedAt: -Infinity, land, wall: upg,
@@ -1767,14 +1768,15 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         }
         const o = f.orbital;
         if (o && f.hp > 0) {
-          if (inField(side)) orbitalStrike(side, t, foe.x, foe.y);
+          // It always charges up (Roger); while the enemy is in a Slow Field the circle snaps onto it instead of drifting after it.
+          if (inField(side)) { o.x = foe.x; o.y = foe.y; }
           else {
             const dx = foe.x - o.x, dy = foe.y - o.y;
             const d = Math.hypot(dx, dy);
             const step = Math.min(d, ult.follow * TICK);
             if (d > 1e-6) { o.x += (dx / d) * step; o.y += (dy / d) * step; }
-            if (t >= o.lockAt - 1e-9) orbitalStrike(side, t, o.x, o.y);
           }
+          if (t >= o.lockAt - 1e-9) orbitalStrike(side, t, o.x, o.y);
         }
       } else if (ult.kind === 'taunt') {
         // Taunt (Brakka): the enemy charges in and swings into the thorns.
