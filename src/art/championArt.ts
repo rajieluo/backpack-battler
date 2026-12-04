@@ -239,7 +239,7 @@ export const CHAMPION_ART: Record<string, Portrait> = {
   // glowing red eye slits and a slotted mouth grille, a dark crimson hood (Roger: not green) and cloak with a gold clasp, plated shoulders,
   // and his own red-eyed satellite hovering beside him.
   hektor: {
-    bg: ['#9b2335', '#1c0b14'],
+    bg: ['#2a9d8f', '#0c2b2e'],
     art:
       // cloak and plated shoulders
       path('M10 204 Q20 146 100 136 Q180 146 190 204Z', '#4a1424') +
