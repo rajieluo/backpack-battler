@@ -215,7 +215,7 @@ export interface SkillDef {
    * `slow` slower; the first time a field catches it, the caster's next basic attack that lands adds `shot.base + shot.ap × AP` magic skill damage.
    * Upgraded: the first time the enemy steps in, it is pulled toward the field's centre at `pull` units/s for FIELD_PULL_TIME s (then it can walk out).
    */
-  field?: { radius: number; duration: number; slow: number; shot: { base: number; ap: number }; pull: number };
+  field?: { radius: number; duration: number; slow: number; shot: { base: number; ap: number }; pull: number; /** Lands this far ahead of the enemy along its movement. */ lead?: number };
   /** Hektor: what the upgraded version adds, shown once the upgrade is taken. */
   upgradeDesc?: string;
   /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */

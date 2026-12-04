@@ -1516,8 +1516,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       const upg = f.up.has(slot === 0 ? 'a1' : 'a2');
       // Each Slow Field lasts until the next one replaces it (Roger).
       fields = fields.filter((z) => z.side !== side);
+      // It lands a little ahead of the enemy along its path, so the enemy walks through more of it (Roger).
+      const sp = Math.hypot(foe.vx, foe.vy);
+      const lead = sp > 1 ? fd.lead ?? 0 : 0;
+      // ...and never pokes into a wall: the whole circle stays inside the arena (Roger).
+      const fx = Math.max(fd.radius, Math.min(ARENA.w - fd.radius, foe.x + (foe.vx / Math.max(sp, 1)) * lead));
+      const fy = Math.max(fd.radius, Math.min(ARENA.h - fd.radius, foe.y + (foe.vy / Math.max(sp, 1)) * lead));
       fields.push({
-        side, x: foe.x, y: foe.y, r: fd.radius, until: t + fd.duration, slow: fd.slow, pull: upg ? fd.pull : 0, caught: false, inside: false, pullUntil: -1,
+        side, x: fx, y: fy, r: fd.radius, until: t + fd.duration, slow: fd.slow, pull: upg ? fd.pull : 0, caught: false, inside: false, pullUntil: -1,
         land: (t2) => {
           if (t2 <= foe.itemStasisUntil) return;
           f.fieldShot = fd.shot;
