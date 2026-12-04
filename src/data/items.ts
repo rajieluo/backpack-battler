@@ -8,7 +8,7 @@ export const ITEMS: ItemDef[] = [
   { kind: 'item', id: 'iron_plate', name: 'Iron Plate', rarity: 'Common', w: 2, h: 2, tags: ['Armor'], icon: '🔩',
     desc: '+25 armor (cuts physical damage).', stats: { armor: 25 } },
   { kind: 'item', id: 'health_potion', name: 'Healing Draught', rarity: 'Common', w: 1, h: 1, tags: ['Potion'], icon: '🧪',
-    desc: 'At 50% HP: heal 45 (once). Consumable: used up after the fight.', lowHpHeal: { threshold: 0.5, amount: 45 } },
+    desc: 'At 30% HP: heal 45 (once). Consumable: used up after the fight.', lowHpHeal: { threshold: 0.3, amount: 45 } },
   { kind: 'item', id: 'apple', name: 'Apple', rarity: 'Common', w: 1, h: 1, tags: ['Food'], icon: '🍎',
     desc: '+2 HP regen per second. Consumable: used up after the fight.', stats: { regen: 2 } },
   { kind: 'item', id: 'whetstone', name: 'Whetstone', rarity: 'Common', w: 1, h: 1, tags: ['Trinket'], icon: '🪨', price: 6,
