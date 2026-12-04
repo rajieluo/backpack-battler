@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { ITEM_BY_ID, type ChampionDef } from '../data';
+import type { Upgrade } from '../game/grid';
 import { hasteMult, type FighterStats } from '../sim/combat';
 import { C, H, W, hex, text } from './theme';
 
-export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨', fist: '👊', mine: '💣', tar: '🛢️', swing: '⚔️', dash: '💨' };
+export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨', fist: '👊', mine: '💣', tar: '🛢️', swing: '⚔️', dash: '💨', beam: '🔴', field: '🌀' };
 /** Ultimate icon for a champion. */
 export const ultIcon = (champ: ChampionDef) => champ.ult.icon;
 /** Short trigger label for the ultimate tile, e.g. "Ult · 90 charge". */
@@ -24,6 +25,11 @@ const critNote = (st: FighterStats) =>
     ? `Crits: yes, with this build (${Math.round(st.crit * 100)}% chance, ${st.skillCritMult}x damage).`
     : `Crits: skills and ultimates only crit with Boundless Orb (Big Staff + Zephyr Blade), Boundless Edge (H.A. Sword + Zephyr Blade) or Frostwaltz Fan (Zephyr Blade + Rimeguard Buckler).`;
 
+/** Is ability `slot` (0, 1, or 2 = ultimate) upgraded on this board (Hektor)? */
+export const isUpgraded = (upgrades: Upgrade[] | undefined, slot: number) => !!upgrades?.includes((['a1', 'a2'] as const)[slot]);
+/** Tile label with a gold star for an upgraded ability, e.g. "A1✦". */
+export const upgradedLabel = (label: string, upgrades: Upgrade[] | undefined, slot: number) => (isUpgraded(upgrades, slot) ? `${label}✦` : label);
+
 /** Short "what does it scale with" label for a skill button, e.g. "AD · Armor". Slot 2 is the ultimate. */
 export function scalingTag(champ: ChampionDef, slot: number): string {
   if (slot === 2) return champ.ult.kind === 'taunt' ? 'Armor'  : champ.ult.kind === 'grow' ? 'Max HP' : champ.ult.kind === 'volley' || champ.ult.kind === 'recall' ? 'AD' : 'AP';
@@ -43,7 +49,7 @@ export function showSkillInfo(
   champ: ChampionDef,
   st: FighterStats,
   slot: number,
-  opts: { color: number; buildLabel: string; onClose: () => void; depth?: number },
+  opts: { color: number; buildLabel: string; onClose: () => void; depth?: number; upgrades?: Upgrade[] },
 ): Phaser.GameObjects.Container {
   const root = scene.add.container(0, 0).setDepth(opts.depth ?? 70);
   const close = () => {
@@ -65,11 +71,17 @@ export function showSkillInfo(
   if (slot < 2) {
     const sk = champ.skills[slot];
     icon = SKILL_ICON[sk.fx];
-    title = sk.name;
+    title = sk.name + (isUpgraded(opts.upgrades, slot) ? ' ✦' : '');
     const cd = Math.round(sk.cooldown * hasteMult(st.haste) * 10) / 10;
     const range = sk.weaponSwing ? st.swingReach ?? sk.range : sk.range;
     meta = `${['A1', 'A2'][slot]} · ${sk.cost} mana · ${cd}s cooldown${st.haste > 0 ? ` (${sk.cooldown}s base, ${st.haste} haste)` : ''} · range ${range}`;
-    body = clean(sk.desc) + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate A1, A2, A1, A2. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
+    const up = champ.upgrades;
+    const upNote = sk.upgradeDesc && up
+      ? isUpgraded(opts.upgrades, slot)
+        ? `\n\n✦ Upgraded. ${sk.upgradeDesc}`
+        : `\n\nUpgrade (pick one after round ${up.first - 1}, the other comes after round ${up.second - 1}): ${sk.upgradeDesc}`
+      : '';
+    body = clean(sk.desc) + upNote + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate A1, A2, A1, A2. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
     const d = sk.damage;
     const sw = champ.skills.find((k) => k.weaponSwing)?.weaponSwing;
     if (sw && sk.weaponSwing) {
@@ -133,6 +145,10 @@ export function showSkillInfo(
       scales.push({ key: 'ad', label: `${Math.round(ult.slash.ad * 100)}% of AD (${Math.round(st.ad)}) on the slash`, value: vS });
       const max = champ.blades?.max ?? 8;
       total = `${Math.round(ult.perBlade.base + vB)} physical damage per blade that passes through the enemy (up to ${max} blades: ${Math.round((ult.perBlade.base + vB) * max)}), then a ${Math.round(ult.slash.base + vS)} damage slash, before crits and armor`;
+    } else if (ult.kind === 'orbital') {
+      const v = ult.damage.ap * st.ap;
+      scales.push({ key: 'ap', label: `${Math.round(ult.damage.ap * 100)}% of AP (${st.ap})`, value: v });
+      total = `${ult.damage.base} base + scaling = ${Math.round(ult.damage.base + v)} magic damage, before crits and the target's MR (+${Math.round((champ.doomMark ?? 0) * 100)}% from Doom Mark when the enemy is in a Slow Field)`;
     } else if (ult.kind === 'boom') {
       const mine = champ.skills.find((k) => k.trap?.look === 'mine')?.damage ?? { base: 0, ap: 0 };
       const v = (mine.ap ?? 0) * st.ap * ult.mult;

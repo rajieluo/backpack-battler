@@ -234,6 +234,45 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       line('M166 126 Q170 108 186 104', '#c9b48a', 4) +
       spark(188, 102, 13, '#ffd84d') + spark(194, 94, 6, '#ff7a1a'),
   },
+
+  // Hektor Van Doom, the Doomcaller (Zone Mage), a nod to the classic iron-masked tyrant (Roger): a riveted iron faceplate with
+  // glowing red eye slits and a slotted mouth grille, a dark crimson hood (Roger: not green) and cloak with a gold clasp, plated shoulders,
+  // and his own red-eyed satellite hovering beside him.
+  hektor: {
+    bg: ['#2a9d8f', '#0c2b2e'],
+    art:
+      // cloak
+      path('M10 204 Q20 146 100 136 Q180 146 190 204Z', '#4a1424') +
+      // hood: it drapes all the way down over the shoulders into the cloak (Roger)
+      path('M36 204 Q42 160 52 132 Q46 84 66 52 Q100 22 134 52 Q154 84 148 132 Q158 160 164 204Z', '#6b1a2c') +
+      path('M100 150 L80 204 M100 150 L120 204', 'none', `stroke="rgba(0,0,0,0.25)" stroke-width="4"`) +
+      // plated shoulders resting on the hood
+      both(path('M6 178 Q14 136 70 134 L82 160 Q46 162 20 194Z', '#8d97a3') + line('M24 162 Q44 146 72 142', '#c3cbd4', 3) + line('M14 180 Q40 166 76 164', 'rgba(0,0,0,0.25)', 3)) +
+      // armoured gorget and gold clasp
+      path('M72 140 Q100 158 128 140 L124 160 Q100 172 76 160Z', '#6f7a86') +
+      circ(100, 160, 10, '#d4a72c') + circ(100, 160, 4.5, '#7a5a12', NS) +
+      // the hood's dark opening and a sheen on top
+      path('M62 128 Q56 86 72 64 Q100 42 128 64 Q144 86 138 128 Q120 120 100 120 Q80 120 62 128Z', '#1a0a10', NS) +
+      line('M66 58 Q100 32 134 58', 'rgba(255,255,255,0.18)', 4) +
+      // iron faceplate
+      path('M68 70 Q100 56 132 70 L130 118 Q122 140 100 146 Q78 140 70 118Z', '#a9b2bc') +
+      path('M100 60 L100 146', 'none', `stroke="rgba(0,0,0,0.22)" stroke-width="3"`) +
+      path('M70 70 Q84 64 98 62 L98 144 Q80 138 72 118Z', 'rgba(255,255,255,0.18)', NS) +
+      // brow ridge
+      path('M70 84 Q100 74 130 84 L128 92 Q100 84 72 92Z', '#7d8792') +
+      // glowing red eye slits
+      both(path('M76 96 L94 98 L92 104 L78 102Z', '#14080a') + ell(85, 100, 9, 3, '#ff3b30', NS) + ell(85, 100, 14, 6, 'rgba(255,59,48,0.25)', NS)) +
+      // cheek plates and nose line
+      both(line('M74 110 Q80 122 90 128', 'rgba(0,0,0,0.3)', 3)) + line('M100 98 L100 118', '#7d8792', 3) +
+      // slotted mouth grille
+      rect(86, 124, 28, 12, '#3a4048', 'stroke-width="3"') + line('M93 125 L93 135 M100 125 L100 135 M107 125 L107 135', '#14080a', 2.5) +
+      // rivets
+      [[76, 78], [124, 78], [74, 114], [126, 114], [100, 66]].map(([x, y]) => circ(x, y, 2.6, '#5b636d', NS) + circ(x - 0.8, y - 0.8, 1, HI, NS)).join('') +
+      // the satellite: grey orb with a red eye and solar wings
+      rect(144, 46, 10, 8, '#2c3e70', 'stroke-width="2"') + rect(176, 46, 10, 8, '#2c3e70', 'stroke-width="2"') +
+      circ(165, 50, 12, '#8796a8') + circ(165, 50, 5, '#ff3b30', NS) + circ(161, 45, 2.6, 'rgba(255,255,255,0.5)', NS) +
+      path('M161 62 L169 62 L173 76 L157 76Z', 'rgba(255,70,60,0.5)', NS),
+  },
 };
 
 /** A full SVG document for one champion portrait, `px` pixels square and clipped to a circle. Null if there is no art. */

@@ -48,6 +48,8 @@ export const ITEMS: ItemDef[] = [
     desc: "+25 attack damage. +15% attack speed. Up to 12 blades on the field (instead of 8), My Best Weapon drops 2 more, and Blade Recall's slash deals +4 base damage. Unique: no stacking.", stats: { ad: 25, as: 0.15 }, bladeSheath: { max: 12, swing: 2, slash: 4 } },
   { kind: 'item', id: 'blast_powder_barrel', name: 'Blast Powder Barrel', rarity: 'Legendary', w: 2, h: 3, tags: ['Magic'], icon: '🧨', champion: 'fizzwick',
     desc: "+30 ability power. +10 haste. After Big Boom, its 3 new mines become bouncing mines that roll around the arena. One that hits the enemy blasts it away. Unique: no stacking.", stats: { ap: 30, haste: 10 }, bouncingMines: { speed: 220, knock: { speed: 500, duration: 0.7 } } },
+  { kind: 'item', id: 'doomsday_array', name: 'Doomsday Array', rarity: 'Legendary', w: 2, h: 3, tags: ['Magic'], icon: '📡', champion: 'hektor',
+    desc: "+30 ability power. +10 haste. Orbital Laser burns the ground underneath: a 110-wide circle burns for 4s, 2 + 5% AP magic damage per second to an enemy in it. Unique: no stacking.", stats: { ap: 30, haste: 10 }, orbitalBurn: { radius: 110, duration: 4, base: 2, ap: 0.05 } },
   // Big bases (2x4)
   { kind: 'item', id: 'ga_sword', name: 'H.A. Sword', rarity: 'Rare', w: 2, h: 4, tags: ['Weapon'], icon: '⚔️', price: 7,
     desc: '+20 attack damage. A great big sword that builds into 4 finished swords.', stats: { ad: 20 } },

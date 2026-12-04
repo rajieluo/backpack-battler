@@ -22,5 +22,6 @@ export const ULT_VOICE: Record<string, VoiceDef> = {
   wren: { lines: ['Loose them all!', 'Never miss.'], pitch: 1.15, rate: 1.15, color: '#86efac', voice: 'female' },
   kesh: { lines: ['You never saw me.', 'Into the veil.'], pitch: 0.8, rate: 0.9, color: '#a78bfa', voice: 'male' },
   varro: { lines: ['Come home, my blades!', 'Stay sharp.'], pitch: 1.0, rate: 0.95, color: '#e2e8f0', voice: 'female' },
+  hektor: { lines: ['Doom from above!', 'Hold still.'], pitch: 0.6, rate: 0.9, color: '#f87171', voice: 'male' },
   fizzwick: { lines: ['Light it up!', "I'm gonna blow!"], pitch: 1.8, rate: 1.25, color: '#fb923c', voice: 'male' },
 };

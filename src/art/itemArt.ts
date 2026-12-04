@@ -614,6 +614,22 @@ export const ITEM_ART: Record<string, string> = {
     circ(100, 50, 18, '#2a2a36') + circ(95, 45, 5, HI, NS) +
     line('M48 30 Q60 8 84 14 Q96 18 102 6', '#c9b48a', 4) +
     spark(104, 6, 14, '#ffd84d') + spark(116, 14, 7, '#ff7a1a'),
+  doomsday_array: // Legendary, Hektor. 2x3: a dark iron satellite with two solar wings and a red eye, firing a beam straight down
+    circ(100, 150, 110, 'rgba(255,60,60,0.14)', NS) +
+    // the beam
+    path('M88 130 L112 130 L132 292 L68 292Z', 'rgba(255,70,60,0.55)', NS) +
+    path('M96 130 L104 130 L110 292 L90 292Z', 'rgba(255,230,210,0.85)', NS) +
+    ell(100, 284, 46, 12, 'rgba(255,90,60,0.7)', NS) +
+    // solar wings
+    rect(8, 64, 58, 40, '#2c3e70', 4) + line('M27 64 L27 104 M46 64 L46 104 M8 84 L66 84', '#6f8fd8', 3) +
+    rect(134, 64, 58, 40, '#2c3e70', 4) + line('M153 64 L153 104 M172 64 L172 104 M134 84 L192 84', '#6f8fd8', 3) +
+    rod('M66 84 L76 84 M124 84 L134 84', steelD, 6) +
+    // body and dish
+    path('M70 52 L130 52 L138 116 L62 116Z', '#3a3448') + path('M76 58 L96 58 L92 110 L70 110Z', HI, NS) +
+    line('M70 72 L130 72 M66 96 L134 96', '#5d5470', 4) +
+    ell(100, 30, 30, 12, steelD) + line('M100 30 L100 52', steel, 5) + circ(100, 14, 6, gold) +
+    // red eye
+    circ(100, 124, 16, '#1a1420') + circ(100, 124, 10, red, NS) + circ(96, 120, 4, '#ffd0c8', NS),
 };
 
 /**

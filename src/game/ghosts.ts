@@ -108,11 +108,14 @@ export function restoreBoard(stored: Board): { board: Board; dropped: string[] }
     if (spot) board.items.push({ ...spot, uid: uid++ });
     else dropped.push(id);
   }
+  // Champion upgrades (Hektor) come back as they were; anything unknown is dropped.
+  const ups = (stored?.upgrades ?? []).filter((u): u is 'a1' | 'a2' => u === 'a1' || u === 'a2');
+  if (ups.length) board.upgrades = ups;
   return { board, dropped: dropped.map((id) => ITEM_BY_ID[id]?.name ?? BAG_BY_ID[id]?.name ?? id) };
 }
 
 const strip = (p: Placed) => ({ defId: p.defId, x: p.x, y: p.y, rot: p.rot });
-const snapshotBoard = (b: Board): Board => ({ bags: b.bags.map(strip), items: b.items.map(strip) }) as Board;
+const snapshotBoard = (b: Board): Board => ({ bags: b.bags.map(strip), items: b.items.map(strip), ...(b.upgrades?.length ? { upgrades: [...b.upgrades] } : {}) }) as Board;
 
 export const newRunId = (seed: number) => `${Date.now().toString(36)}-${(seed >>> 0).toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 

@@ -46,11 +46,11 @@ export type Sfx =
   | 'click' | 'buy' | 'sell' | 'pickup' | 'place' | 'rotate' | 'combine' | 'reroll' | 'lock' | 'unlock' | 'deny' | 'fightStart'
   // battle
   | 'hit' | 'hitRanged' | 'hitMagic' | 'crit' | 'critMagic' | 'shield' | 'stun' | 'slow' | 'knock' | 'block' | 'thorns'
-  | 'grow' | 'revive' | 'stasis' | 'veil' | 'fatigue' | 'wall' | 'clash' | 'rockDrop' | 'rockBlock' | 'rockBreak' | 'rockBump' | 'mineSet' | 'mineBoom' | 'minePop' | 'swing' | 'death' | 'win' | 'lose' | 'runWon' | 'runLost';
+  | 'grow' | 'revive' | 'stasis' | 'veil' | 'fatigue' | 'wall' | 'clash' | 'rockDrop' | 'rockBlock' | 'rockBreak' | 'rockBump' | 'mineSet' | 'mineBoom' | 'minePop' | 'beam' | 'orbital' | 'swing' | 'death' | 'win' | 'lose' | 'runWon' | 'runLost';
 
 /** Minimum gap between two plays of the same sound, so 4x speed fights don't turn into noise. */
 const GAP: Partial<Record<Sfx, number>> = {
-  hit: 0.05, hitRanged: 0.05, hitMagic: 0.05, crit: 0.06, critMagic: 0.06, thorns: 0.12, wall: 0.07, clash: 0.1, rockBlock: 0.06, rockBump: 0.08, rockBreak: 0.12, mineBoom: 0.06, mineSet: 0.1, minePop: 0.1,
+  hit: 0.05, hitRanged: 0.05, hitMagic: 0.05, crit: 0.06, critMagic: 0.06, thorns: 0.12, wall: 0.07, clash: 0.1, rockBlock: 0.06, rockBump: 0.08, rockBreak: 0.12, mineBoom: 0.06, mineSet: 0.1, minePop: 0.1, beam: 0.08,
   shield: 0.15, stun: 0.15, slow: 0.2, click: 0.03, rotate: 0.04,
 };
 
@@ -460,6 +460,18 @@ const SOUNDS: Record<Sfx, Synth> = {
     a.noise({ filter: 'bandpass', freq: 800, q: 2, dur: 0.03, gain: 0.08 });
   },
   // Fizzwick's traps: a soft metallic click as one is set down
+  // Doom Laser firing: a sharp rising zap with a buzzing tail
+  beam: (a, p) => {
+    a.tone({ type: 'sawtooth', freq: 600 * p, to: 1800 * p, dur: 0.12, gain: 0.1, lp: 4000 });
+    a.tone({ type: 'square', freq: 220 * p, to: 200 * p, dur: 0.22, gain: 0.05, at: 0.05, lp: 1500 });
+    a.noise({ filter: 'highpass', freq: 4000, dur: 0.1, gain: 0.06 });
+  },
+  // Orbital Laser strike: a falling whine, then a heavy blast
+  orbital: (a, p) => {
+    a.tone({ type: 'sawtooth', freq: 2400 * p, to: 300 * p, dur: 0.25, gain: 0.08, lp: 5000 });
+    a.noise({ filter: 'lowpass', freq: 2600, to: 120, dur: 0.5, gain: 0.35, at: 0.18 });
+    a.tone({ type: 'sine', freq: 80 * p, to: 30 * p, dur: 0.5, gain: 0.4, at: 0.18 });
+  },
   mineSet: (a, p) => {
     a.tone({ type: 'square', freq: 1800 * p, dur: 0.03, gain: 0.05, lp: 4000 });
     a.tone({ type: 'square', freq: 1300 * p, dur: 0.03, gain: 0.05, lp: 4000, at: 0.05 });
@@ -589,6 +601,18 @@ const SKILLS: Record<string, [Synth, Synth]> = {
       a.noise({ filter: 'bandpass', freq: 3000 * p, to: 5500 * p, q: 4, dur: 0.18, gain: 0.12 });
     },
   ],
+  hektor: [
+    // Doom Laser: a charging hum while the warning line glows
+    (a, p) => {
+      a.tone({ type: 'sine', freq: 300 * p, to: 900 * p, dur: 0.3, gain: 0.1, attack: 0.05 });
+      a.tone({ type: 'square', freq: 150 * p, to: 450 * p, dur: 0.3, gain: 0.03, lp: 1200 });
+    },
+    // Slow Field: a deep warping wobble
+    (a, p) => {
+      a.tone({ type: 'sine', freq: 200 * p, to: 90 * p, dur: 0.5, gain: 0.2, vib: [6, 25] });
+      a.noise({ filter: 'bandpass', freq: 500, to: 200, q: 3, dur: 0.4, gain: 0.08 });
+    },
+  ],
   fizzwick: [
     // Blast Mine: a fuse hiss and a clunk as the mine drops
     (a, p) => {
@@ -639,6 +663,11 @@ const ULTS: Record<string, Synth> = {
     a.noise({ filter: 'bandpass', freq: 1500, to: 6000, q: 3, dur: 0.45, gain: 0.12, attack: 0.3 });
     for (let i = 0; i < 6; i++) a.tone({ type: 'triangle', freq: jit(2600 * p, 0.2), dur: 0.12, gain: 0.07, at: 0.35 + i * 0.05 });
     a.noise({ filter: 'highpass', freq: 2500, dur: 0.15, gain: 0.25, at: 0.7 });
+  },
+  // Orbital Laser: a satellite lock-on beeping (the strike has its own sound)
+  hektor: (a, p) => {
+    [0, 0.18, 0.32, 0.42].forEach((at) => a.tone({ type: 'square', freq: 1400 * p, dur: 0.06, gain: 0.06, at, lp: 3000 }));
+    a.tone({ type: 'sine', freq: 120 * p, to: 240 * p, dur: 0.6, gain: 0.12, attack: 0.2 });
   },
   // Big Boom: a rising fuse hiss, then a rolling chain of blasts
   fizzwick: (a, p) => {

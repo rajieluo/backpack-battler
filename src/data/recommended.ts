@@ -90,4 +90,13 @@ export const RECOMMENDED: Record<string, RecommendedBuild> = {
     item: 'crimson_drinker',
     why: 'Her core item: the most AD of any weapon, so it becomes the weapon she swings, and its lifesteal heals on every swing.',
   },
+  hektor: {
+    stats: [
+      { stat: 'ap', why: 'Doom Laser, its fire wall, Orbital Laser and his zaps all scale with AP.' },
+      { stat: 'haste', why: 'More Slow Fields means more instant Orbital Laser drops and more beams lined up on the enemy.' },
+      { stat: 'manaRegen', why: 'Mana spent charges Orbital Laser, and his skills need it to keep the zones coming.' },
+    ],
+    item: 'hollowvoid_rod',
+    why: 'His core item: AP, mana regen for more fields and beams, and magic pen so every beam burns through magic resist.',
+  },
 };

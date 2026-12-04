@@ -109,6 +109,9 @@ export interface ItemDef {
   /** Legendary (Fizzwick): the mines the ultimate drops roll around the arena at `speed`, bouncing off walls, and the one that hits the enemy
    * blasts it away (knockback at `knock.speed` for `knock.duration` s) on top of its damage. */
   bouncingMines?: { speed: number; knock: { speed: number; duration: number } };
+  /** Legendary (Hektor, Roger): every Orbital Laser strike burns the ground underneath: a circle of `radius` for `duration` s that burns
+   * base + ap × AP magic damage per second while the enemy touches it */
+  orbitalBurn?: { radius: number; duration: number; base: number; ap: number };
   /** Legendary (Varrie): blades on the field can number `max` instead of the champion's limit, and My Best Weapon drops `swing` more. */
   bladeSheath?: { max: number; swing: number; slash?: number };
   /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */
@@ -157,7 +160,7 @@ export interface SkillDef {
   /** Casts only when the enemy is within this gap (edge to edge, arena units). */
   range: number;
   /** How the battle screen draws it. */
-  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist' | 'mine' | 'tar' | 'swing' | 'dash';
+  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist' | 'mine' | 'tar' | 'swing' | 'dash' | 'beam' | 'field';
   /** maxHp is a share of the caster's current max HP (grows with Pebble's Growth). */
   damage?: { base: number; ad?: number; ap?: number; armor?: number; mr?: number; maxHp?: number; magic?: boolean };
   stun?: number;
@@ -201,6 +204,20 @@ export interface SkillDef {
    * Varrie takes `reduce` (fraction) less damage from the start of the charge until `reduceFor` s after it ends.
    */
   dashThrough?: { speed: number; past: number; every: number; reduce: number; reduceFor: number };
+  /**
+   * Doom Laser (Hektor): a warning line runs from `back` behind the enemy to a point `length` ahead (aimed at a random angle within
+   * `spread` radians of the enemy's heading), and after `delay` s a beam `width` wide fires along it; the skill's damage
+   * lands if the enemy's body touches the line then. Upgraded: the line burns as a fire wall for `wall.duration` s (until the next Doom Laser's wall) (wall.base + wall.ap × AP magic damage per second while the enemy touches it).
+   */
+  beam?: { length: number; width: number; delay: number; spread: number; back: number; wall: { duration: number; base: number; ap: number } };
+  /**
+   * Slow Field (Hektor): a field of radius `radius` lands on the enemy and stays `duration` s (Infinity = until the caster's next field replaces it). While inside, the enemy moves
+   * `slow` slower; the first time a field catches it, the caster's next basic attack that lands adds `shot.base + shot.ap × AP` magic skill damage.
+   * Upgraded: the first time the enemy steps in, it is pulled toward the field's centre at `pull` units/s for FIELD_PULL_TIME s (then it can walk out).
+   */
+  field?: { radius: number; duration: number; slow: number; shot: { base: number; ap: number }; pull: number };
+  /** Hektor: what the upgraded version adds, shown once the upgrade is taken. */
+  upgradeDesc?: string;
   /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */
   mineAmp?: number;
   rock?: {
@@ -328,7 +345,25 @@ export interface UltRecallDef {
   slash: { base: number; ad: number };
 }
 
-export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef | UltBoomDef | UltRecallDef;
+/**
+ * Orbital-style (Hektor's Orbital Laser): a target circle of `radius` appears on the enemy and drifts after it at `follow`
+ * units/s; after `lock` s a beam strikes the circle for base + ap × AP magic damage if the enemy's body is in it. If the
+ * enemy is inside one of the caster's Slow Fields, the circle sticks to it (it still counts down: Roger). A full charge waits while a circle is up.
+ */
+export interface UltOrbitalDef {
+  kind: 'orbital';
+  name: string;
+  icon: string;
+  /** Charge needed to fill the ultimate: 1 per mana spent on skills, plus chargePerAuto per basic attack that lands. */
+  charge: number;
+  chargePerAuto: number;
+  lock: number;
+  follow: number;
+  radius: number;
+  damage: { base: number; ap: number };
+}
+
+export type UltDef = UltOrbitalDef | UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef | UltBoomDef | UltRecallDef;
 
 /**
  * Growth (Pebble): each skill cast and each ultimate adds stacks for the rest of the fight.
@@ -413,6 +448,13 @@ export interface ChampionDef {
   critCharge?: number;
   /** Bots favour attack damage, attack speed and crit items (marksmen). */
   autoBuild?: boolean;
+  /**
+   * Upgrades (Hektor, Roger Dec 3): from round `first` the player picks one skill to upgrade, from round `second` the other
+   * one is upgraded too, and from round `ult` the ultimate. Picks are kept on the board (Board.upgrades), so ghosts fight with them.
+   */
+  upgrades?: { first: number; second: number };
+  /** Doom Mark (Hektor): an enemy standing in one of the caster's fire walls, fire pools or Slow Fields takes this much more damage from the caster's skills and ultimate. */
+  doomMark?: number;
   /** Starting bag id (default 'backpack', 4x3). */
   startBag?: string;
   /** Items you start a run with. */

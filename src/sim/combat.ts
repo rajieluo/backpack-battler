@@ -1,5 +1,5 @@
 import { ITEM_BY_ID, CHAMPIONS, priceOf, type ItemDef, type ChampionDef, type SkillDef } from '../data';
-import { neighbours, size, type Board, type Placed } from '../game/grid';
+import { neighbours, size, type Board, type Placed, type Upgrade } from '../game/grid';
 import { Rng } from './rng';
 
 /** Max random turn (radians) when a ball bounces off a wall. */
@@ -18,6 +18,8 @@ export const MAX_ATTACKS_PER_SEC = 2.5;
 export const HP_ON_HIT_CD = 1;
 /** Blade Recall's slash still lands if the enemy is within the ult's range + this when the last blade gets back. */
 export const RECALL_SLASH_LEEWAY = 80;
+/** Slow Field+ (Hektor): how long the tug toward the centre lasts each time the enemy enters the field. */
+export const FIELD_PULL_TIME = 0.5;
 /** Most extra physical damage giant slayer can give. */
 export const GIANT_SLAYER_CAP = 0.5;
 /** Haste above this counts half, so stacking lots of haste gives less and less. */
@@ -81,6 +83,10 @@ export type BattleEvent =
   | { t: number; kind: 'swing'; side: Side; weapon: string | null; reach: number; counter?: boolean }
   /** Blade Step (Varrie): `side` charges (for `dur` s) from (x0, y0) to (x1, y1). */
   | { t: number; kind: 'dash'; side: Side; x0: number; y0: number; x1: number; y1: number; dur: number }
+  /** Doom Laser (Hektor): `side` fired a beam from (x0, y0) to (x1, y1); `wall` = it left a fire wall. */
+  | { t: number; kind: 'beam'; side: Side; x0: number; y0: number; x1: number; y1: number; wall: boolean }
+  /** Orbital Laser (Hektor): `side`'s beam struck x, y (radius r); `hit` = it caught the enemy. */
+  | { t: number; kind: 'orbital'; side: Side; x: number; y: number; r: number; hit: boolean }
   | { t: number; kind: 'fatigue'; amount: number };
 
 export interface Snapshot {
@@ -110,6 +116,17 @@ export interface Snapshot {
   stars?: [number, number, Side][];
   /** Varrie's blades: x, y, owner, flying back (1) or stuck in the ground (0), id (stable, for drawing). */
   blades?: [number, number, Side, 0 | 1, number][];
+  /**
+   * Hektor's zones. beams: x0, y0, x1, y1, owner, 0 = warning line / 1 = firing. walls: fire walls x0, y0, x1, y1, owner.
+   * fields: Slow Fields x, y, r, owner. pools: fire pools x, y, r, owner. reticles: Orbital Laser circles x, y, r, owner, share of the countdown gone (0 to 1).
+   */
+  doom?: {
+    beams?: [number, number, number, number, Side, 0 | 1][];
+    walls?: [number, number, number, number, Side][];
+    fields?: [number, number, number, Side][];
+    pools?: [number, number, number, Side][];
+    reticles?: [number, number, number, Side, number][];
+  };
   /** Orbiting weapon angle per side in radians, ever increasing (null for champions without one). */
   wpn?: [number | null, number | null];
 }
@@ -310,6 +327,15 @@ interface FighterRt extends FighterStats {
   chargeReduce: { amount: number; until: number } | null;
   /** Hundredfold Scabbard (Varrie legendary): more blades allowed, and My Best Weapon drops extra. */
   bladeSheath: { max: number; swing: number; slash?: number } | null;
+  /** Hektor: upgrades taken this run (from the board). */
+  up: Set<Upgrade>;
+  /** Slow Field: the next basic attack that lands deals this much more. */
+  /** Slow Field: the next basic attack that lands adds this skill hit (Roger: skill damage with an AP ratio). */
+  fieldShot: { base: number; ap: number } | null;
+  /** Doomsday Array: Orbital Laser leaves burning ground. */
+  orbitalBurn: { radius: number; duration: number; base: number; ap: number } | null;
+  /** Orbital Laser: the target circle while it counts down. */
+  orbital: { x: number; y: number; start: number; lockAt: number; r: number } | null;
 }
 
 /** Varrie's My Best Weapon weapon: the Weapon in the bag with the highest shop price; ties go to more AD. */
@@ -492,6 +518,10 @@ function buildFighter(f: FighterInput): FighterRt {
     charge: null,
     chargeReduce: null,
     bladeSheath: items.map((i) => i.def.bladeSheath).filter((b) => !!b).sort((a, b) => b!.max - a!.max)[0] ?? null,
+    up: new Set(champ.upgrades ? (f.board.upgrades ?? []).filter((u) => u === 'a1' || u === 'a2') : []),
+    fieldShot: null,
+    orbitalBurn: items.map((i) => i.def.orbitalBurn).find((e) => !!e) ?? null,
+    orbital: null,
   };
 }
 
@@ -802,6 +832,121 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     }
   };
 
+  /** Hektor's zones: Doom Laser beams (warning, then firing), fire walls and pools, Slow Fields. */
+  interface Beam { side: Side; x0: number; y0: number; x1: number; y1: number; fireAt: number; shots: number; firedAt: number; land: (t: number) => void; wall: boolean; dps: number; wallFor: number; width: number }
+  interface Burner { side: Side; kind: 'wall' | 'pool'; x0: number; y0: number; x1: number; y1: number; r: number; until: number; dps: number; name: string }
+  interface Field { side: Side; x: number; y: number; r: number; until: number; slow: number; pull: number; caught: boolean; inside: boolean; pullUntil: number; land: (t: number) => void }
+  let beams: Beam[] = [];
+  let burners: Burner[] = [];
+  let fields: Field[] = [];
+  /** How long a fired beam stays drawn. */
+  const BEAM_FLASH = 0.2;
+  /** Is `side`'s enemy standing in one of `side`'s Slow Fields? */
+  const inField = (side: Side) => {
+    const foe = F[1 - side];
+    return fields.some((z) => z.side === side && Math.hypot(foe.x - z.x, foe.y - z.y) <= z.r);
+  };
+  const touchesBurner = (z: Burner, foe: FighterRt) =>
+    z.kind === 'pool' ? Math.hypot(foe.x - z.x0, foe.y - z.y0) <= z.r + foe.radius : segmentHitsCircle(z.x0, z.y0, z.x1, z.y1, foe.x, foe.y, foe.radius + z.r);
+  /** Doom Mark: `side`'s enemy is standing in one of `side`'s zones. */
+  const inDoomZone = (side: Side) => {
+    const foe = F[1 - side];
+    return inField(side) || burners.some((z) => z.side === side && touchesBurner(z, foe));
+  };
+  /** Burn from fire walls and pools, reported twice a second (the strongest one burning counts, they don't stack). */
+  const burnAcc: [{ amount: number; blocked: number; name: string }, { amount: number; blocked: number; name: string }] = [
+    { amount: 0, blocked: 0, name: '' }, { amount: 0, blocked: 0, name: '' },
+  ];
+  const stepZones = (t: number) => {
+    // Beams: the warning line, then the shot(s).
+    for (const b of [...beams]) {
+      const f = F[b.side], foe = F[1 - b.side];
+      if (f.hp <= 0) { beams = beams.filter((q) => q !== b); continue; }
+      if (b.shots > 0 && t >= b.fireAt - 1e-9) {
+        b.shots--;
+        b.firedAt = t;
+        events.push({ t, kind: 'beam', side: b.side, x0: Math.round(b.x0), y0: Math.round(b.y0), x1: Math.round(b.x1), y1: Math.round(b.y1), wall: b.wall });
+        // Laser+ (Roger): no second shot any more, the line just catches fire; the wall lasts until the next Doom Laser's wall replaces it.
+        if (b.wall) burners = burners.filter((z) => !(z.side === b.side && z.kind === 'wall'));
+        if (b.wall) burners.push({ side: b.side, kind: 'wall', x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, r: b.width / 2, until: t + b.wallFor, dps: b.dps, name: 'Fire Wall' });
+        if (foe.hp > 0 && segmentHitsCircle(b.x0, b.y0, b.x1, b.y1, foe.x, foe.y, foe.radius + b.width / 2)) {
+          b.land(t);
+          checkSaves((1 - b.side) as Side, t);
+          checkSaves(b.side, t);
+        }
+      }
+      if (b.shots <= 0 && t >= b.firedAt + BEAM_FLASH - 1e-9) beams = beams.filter((q) => q !== b);
+    }
+    burners = burners.filter((z) => t < z.until - 1e-9);
+    fields = fields.filter((z) => t < z.until - 1e-9);
+    for (const side of [0, 1] as const) {
+      const f = F[side], foe = F[1 - side];
+      if (f.hp <= 0 || foe.hp <= 0) continue;
+      for (const z of fields.filter((q) => q.side === side)) {
+        const d = Math.hypot(foe.x - z.x, foe.y - z.y);
+        if (d > z.r) { z.inside = false; continue; }
+        // Field+ (Roger): only the enemy's first step into each field gets the tug.
+        if (!z.inside) { if (!z.caught) z.pullUntil = t + FIELD_PULL_TIME; z.inside = true; }
+        // Inside: slowed (the slow lingers a moment after it steps out).
+        foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, z.slow);
+        foe.moveSlowUntil = Math.max(foe.moveSlowUntil, t + 0.2);
+        if (!z.caught) {
+          z.caught = true;
+          z.land(t);
+        }
+        // Field+: pulled toward the centre.
+        if (z.pull > 0 && t <= z.pullUntil && d > 1 && t > foe.itemStasisUntil) {
+          const step = Math.min(d, z.pull * TICK);
+          foe.x += ((z.x - foe.x) / d) * step;
+          foe.y += ((z.y - foe.y) / d) * step;
+        }
+      }
+      const burning = burners.filter((z) => z.side === side && touchesBurner(z, foe)).sort((a, b) => b.dps - a.dps)[0];
+      const acc = burnAcc[side];
+      if (burning && t > foe.itemStasisUntil) {
+        const raw = burning.dps * TICK * magicMult(f, foe);
+        const { blocked } = takeDamage(foe, raw, t, true, burning.kind === 'pool' ? 'ult' : 'skill', true);
+        acc.amount += raw;
+        acc.blocked += blocked;
+        acc.name = burning.name;
+        checkSaves((1 - side) as Side, t);
+      }
+      if (acc.amount > 0 && (Math.round(t / TICK) % 10 === 0 || !burning)) {
+        events.push({ t, kind: 'hit', side, uid: -1, amount: round1(acc.amount), blocked: round1(acc.blocked), crit: false, magic: true, skill: acc.name });
+        burnAcc[side] = { amount: 0, blocked: 0, name: '' };
+      }
+    }
+  };
+  /** One orbital beam (Orbital Laser) strikes a circle at x, y. */
+  const strikeAt = (side: Side, t: number, x: number, y: number, r: number, mult: number, name: string) => {
+    const f = F[side], foe = F[1 - side];
+    const ult = f.champ.ult;
+    if (ult.kind !== 'orbital' || f.hp <= 0) return;
+    const hit = foe.hp > 0 && t > foe.itemStasisUntil && Math.hypot(foe.x - x, foe.y - y) <= r + foe.radius;
+    events.push({ t, kind: 'orbital', side, x: Math.round(x), y: Math.round(y), r, hit });
+    if (hit) {
+      const crit = ultCrit(f);
+      const dmg = Math.round((ult.damage.base + ult.damage.ap * f.ap) * mult * magicMult(f, foe) * (crit ? f.skillCritMult : 1));
+      const { blocked } = takeDamage(foe, dmg, t, true, 'ult', true);
+      events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic: true, skill: name });
+      reflectThorns(side, t);
+      checkSaves((1 - side) as Side, t);
+      checkSaves(side, t);
+    }
+  };
+  /** Orbital Laser strikes x, y. */
+  const orbitalStrike = (side: Side, t: number, x: number, y: number) => {
+    const f = F[side];
+    const ult = f.champ.ult;
+    if (ult.kind !== 'orbital') return;
+    const r = f.orbital?.r ?? ult.radius;
+    f.orbital = null;
+    strikeAt(side, t, x, y, r, 1, ult.name);
+    // Doomsday Array (Roger): the strike burns the ground underneath.
+    const lb = f.orbitalBurn;
+    if (lb) burners.push({ side, kind: 'pool', x0: x, y0: y, x1: x, y1: y, r: lb.radius, until: t + lb.duration, dps: lb.base + lb.ap * f.ap, name: 'Burning Ground' });
+  };
+
   /** Push a ball out of every boulder it overlaps and reflect its velocity, like a wall bounce. */
   const bounceOffRocks = (f: FighterRt, t: number) => {
     const side = F.indexOf(f) as Side;
@@ -1049,6 +1194,19 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       ...(blades.length ? { blades: blades.map((b) => [Math.round(b.x), Math.round(b.y), b.side, b.flying ? 1 : 0, b.id] as [number, number, Side, 0 | 1, number]) } : {}),
       ...(traps.length ? { traps: traps.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side] as [number, number, number, Side]) } : {}),
       ...(rocks.length ? { rocks: rocks.map((k) => [Math.round(k.x), Math.round(k.y), round1(k.r), k.side, k.hits] as [number, number, number, Side, number]) } : {}),
+      ...(beams.length || burners.length || fields.length || F[0].orbital || F[1].orbital
+        ? {
+            doom: {
+              ...(beams.length ? { beams: beams.map((b) => [Math.round(b.x0), Math.round(b.y0), Math.round(b.x1), Math.round(b.y1), b.side, t - b.firedAt < BEAM_FLASH - 1e-9 ? 1 : 0] as [number, number, number, number, Side, 0 | 1]) } : {}),
+              ...(burners.some((z) => z.kind === 'wall') ? { walls: burners.filter((z) => z.kind === 'wall').map((z) => [Math.round(z.x0), Math.round(z.y0), Math.round(z.x1), Math.round(z.y1), z.side] as [number, number, number, number, Side]) } : {}),
+              ...(burners.some((z) => z.kind === 'pool') ? { pools: burners.filter((z) => z.kind === 'pool').map((z) => [Math.round(z.x0), Math.round(z.y0), z.r, z.side] as [number, number, number, Side]) } : {}),
+              ...(fields.length ? { fields: fields.map((z) => [Math.round(z.x), Math.round(z.y), z.r, z.side] as [number, number, number, Side]) } : {}),
+              ...(F[0].orbital || F[1].orbital
+                ? { reticles: F.flatMap((f, i) => (f.orbital ? [[Math.round(f.orbital.x), Math.round(f.orbital.y), f.orbital.r, i as Side, round1(Math.min(1, (t - f.orbital.start) / Math.max(0.01, f.orbital.lockAt - f.orbital.start)))] as [number, number, number, Side, number]] : [])) }
+                : {}),
+            },
+          }
+        : {}),
     });
 
   /**
@@ -1070,6 +1228,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       amount *= 1 + Math.min(GIANT_SLAYER_CAP, (attacker.giantSlayer * (f.maxHp - attacker.maxHp)) / 100);
     // Berserker's Heart: Berserk raises all damage the attacker deals.
     if (t <= attacker.berserkUntil) amount *= 1 + attacker.berserkAmp;
+    // Doom Mark (Hektor): skills and the ultimate hit harder on an enemy standing in his zones.
+    if (attacker.champ.doomMark && (src === 'skill' || src === 'ult') && inDoomZone(F.indexOf(attacker) as Side)) amount *= 1 + attacker.champ.doomMark;
     const pen = magic ? attacker.magicPen : src === 'thorns' ? 0 : attacker.armorPen;
     const stat = Math.max(0, (magic ? f.mr : f.armor) * (1 - pen));
     // Blade Step (Varrie): less damage taken during the charge and a little after.
@@ -1143,7 +1303,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     // Bullseye (Wren): every Nth basic attack is a sure crit.
     const crit = (f.champ.critEvery ? f.autosFired % f.champ.critEvery === 0 : false) || (f.autoCrit && rng.next() < f.crit);
     const dmg = Math.round(((auto?.adRatio ?? 1) * f.ad + (auto?.apRatio ?? 0) * f.ap) * (crit ? f.critMult : 1));
-    if (auto?.projectile) launch(side, auto.projectile.speed, 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic));
+    // Kind 3 on a non-Wren bolt: Hektor's charged Field Shot (drawn in its own colour, Roger).
+    if (auto?.projectile) launch(side, auto.projectile.speed, f.fieldShot ? 3 : 0, (t2) => landAuto(side, t2, dmg, crit, !!auto.magic));
     else landAuto(side, t, dmg, crit, !!auto?.magic);
     // Tempest Bow: a second arrow for a share of the damage (no further on-hit effects).
     if (f.splitShot > 0) {
@@ -1181,6 +1342,14 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     dmg = Math.round(dmg + bonus);
     const { blocked, dealt } = takeDamage(foe, dmg, t, magic);
     events.push({ t, kind: 'hit', side, uid: -1, amount: dmg, blocked, crit, magic });
+    // Slow Field: the next basic attack after the enemy is caught adds a skill hit (Roger: skill damage, AP ratio, Doom Mark applies).
+    if (f.fieldShot && foe.hp > 0) {
+      const fs = f.fieldShot;
+      f.fieldShot = null;
+      const extra = Math.round((fs.base + fs.ap * f.ap) * magicMult(f, foe));
+      const r = takeDamage(foe, extra, t, true, 'skill');
+      events.push({ t, kind: 'hit', side, uid: -1, amount: extra, blocked: r.blocked, crit: false, magic: true, skill: 'Field Shot' });
+    }
     // Berserker's Heart: hits while Berserk don't charge the ultimate, else max attack speed refills it and Berserk never ends (Roger).
     if (t > f.berserkUntil && ultCharging(f, t)) f.ultCharge += f.champ.ult.chargePerAuto + (crit ? f.champ.critCharge ?? 0 : 0);
     if (f.rampAs && f.rampStacks < f.rampAs.max) f.rampStacks++;
@@ -1326,6 +1495,38 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         events.push({ t, kind: 'knock', side });
       }
     };
+    // Doom Laser (Hektor): a warning line from the enemy along (roughly) its heading, then the beam.
+    if (sk.beam) {
+      const bm = sk.beam;
+      const heading = Math.hypot(foe.vx, foe.vy) > 1 ? Math.atan2(foe.vy, foe.vx) : rng.next() * 2 * Math.PI;
+      const a = heading + (rng.next() * 2 - 1) * bm.spread;
+      // Starts a little behind the enemy so a turn or a bounce doesn't slip off the end (Roger: it should land).
+      const x0 = Math.min(ARENA.w, Math.max(0, foe.x - Math.cos(a) * bm.back)), y0 = Math.min(ARENA.h, Math.max(0, foe.y - Math.sin(a) * bm.back));
+      const x1 = Math.min(ARENA.w, Math.max(0, foe.x + Math.cos(a) * bm.length)), y1 = Math.min(ARENA.h, Math.max(0, foe.y + Math.sin(a) * bm.length));
+      const upg = f.up.has(slot === 0 ? 'a1' : 'a2');
+      beams.push({
+        side, x0, y0, x1, y1, fireAt: t + bm.delay, shots: 1, firedAt: -Infinity, land, wall: upg,
+        dps: bm.wall.base + bm.wall.ap * f.ap, wallFor: bm.wall.duration, width: bm.width,
+      });
+      return;
+    }
+    // Slow Field (Hektor): lands on the enemy; catching it primes the next basic attack.
+    if (sk.field) {
+      const fd = sk.field;
+      const upg = f.up.has(slot === 0 ? 'a1' : 'a2');
+      // Each Slow Field lasts until the next one replaces it (Roger).
+      fields = fields.filter((z) => z.side !== side);
+      fields.push({
+        side, x: foe.x, y: foe.y, r: fd.radius, until: t + fd.duration, slow: fd.slow, pull: upg ? fd.pull : 0, caught: false, inside: false, pullUntil: -1,
+        land: (t2) => {
+          if (t2 <= foe.itemStasisUntil) return;
+          f.fieldShot = fd.shot;
+          events.push({ t: t2, kind: 'slow', side, duration: Math.min(fd.duration, MAX_TIME) });
+          land(t2);
+        },
+      });
+      return;
+    }
     if (sk.trap) {
       // Volatile (Fizzwick): the skill waits in a trap at the caster's feet until the enemy walks into it.
       placeMine(side, sk, t, drop?.x ?? f.x, drop?.y ?? f.y, !!drop, land);
@@ -1449,6 +1650,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     if (galaxies.length) stepOrreries(t);
     stepProjectiles(t);
     if (blades.length) stepBlades(t);
+    if (beams.length || burners.length || fields.length || burnAcc[0].amount || burnAcc[1].amount) stepZones(t);
     const g = gap();
     for (const side of [0, 1] as Side[]) {
       const f = F[side];
@@ -1554,12 +1756,28 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       // Fills from mana spent on skills; fires every time it is full.
       // Ironclad Challenge (Brakka) waits, fully charged, until the enemy is within its range (Roger).
       // Blade Recall (Varrie) also waits for the enemy to come close, and never overlaps itself.
-      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && ((ult.kind !== 'taunt' && ult.kind !== 'recall') || g <= ult.range) && !f.recalling;
+      const ultReady = f.hp > 0 && f.ultCharge >= ult.charge - 1e-9 && ((ult.kind !== 'taunt' && ult.kind !== 'recall') || g <= ult.range) && !f.recalling && !f.orbital;
       if (ultReady) {
         f.ultCharge -= ult.charge;
         f.ultUsed = true;
       }
-      if (ult.kind === 'taunt') {
+      if (ult.kind === 'orbital') {
+        // Orbital Laser (Hektor): a target circle drifts after the enemy, then the beam strikes.
+        const foe = F[foeSide];
+        if (ultReady) {
+          f.orbital = { x: foe.x, y: foe.y, start: t, lockAt: t + ult.lock, r: ult.radius };
+          events.push({ t, kind: 'ult', side, amount: 1 });
+        }
+        const o = f.orbital;
+        if (o && f.hp > 0) {
+          // It always charges up and only ever drifts after the enemy (Roger: a Slow Field never re-centres it); slowed enemies just can't outrun it.
+          const dx = foe.x - o.x, dy = foe.y - o.y;
+          const d = Math.hypot(dx, dy);
+          const step = Math.min(d, ult.follow * TICK);
+          if (d > 1e-6) { o.x += (dx / d) * step; o.y += (dy / d) * step; }
+          if (t >= o.lockAt - 1e-9) orbitalStrike(side, t, o.x, o.y);
+        }
+      } else if (ult.kind === 'taunt') {
         // Taunt (Brakka): the enemy charges in and swings into the thorns.
         if (ultReady) {
           const foe = F[foeSide];

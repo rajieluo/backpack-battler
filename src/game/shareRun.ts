@@ -27,7 +27,7 @@ export const SHARE_PARAM = 'r';
 export const PUBLIC_URL = 'https://rajieluo.github.io/backpack-battler/';
 
 /** One letter per champion, fixed forever so old links keep decoding. New champions get a new letter. */
-const LETTER: Record<string, string> = { brakka: 'b', lyra: 'l', pebble: 'p', wren: 'w', kesh: 'k', fizzwick: 'f', varro: 'v' };
+const LETTER: Record<string, string> = { brakka: 'b', lyra: 'l', pebble: 'p', wren: 'w', kesh: 'k', fizzwick: 'f', varro: 'v', hektor: 'h' };
 const BY_LETTER = Object.fromEntries(Object.entries(LETTER).map(([id, l]) => [l, id]));
 
 /** A run opened from a shared link. History rows have no boards or fight stats. */
