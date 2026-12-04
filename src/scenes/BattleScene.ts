@@ -29,6 +29,9 @@ interface Bars {
   g: Phaser.GameObjects.Graphics;
   hpText: Phaser.GameObjects.Text;
   statText: Phaser.GameObjects.Text;
+  /** Tar Pot oil stacks on this fighter: a small chip at the right end of the stat line, hidden at 0. */
+  oilText: Phaser.GameObjects.Text;
+  oil: number;
   y: number;
 }
 
@@ -171,7 +174,10 @@ export class BattleScene extends Phaser.Scene {
     if (side === 1 && session.battle?.enemyBoard) this.damageIcon(nameT.x + nameT.width + 16, nameT.y + nameT.height / 2);
     const hpText = text(this, W - 30, y - 14, '', 18, '#f3efe0', { fontStyle: 'bold' }).setOrigin(1, 0);
     const statText = text(this, 104, y + 46, '', 15, '#a59fc0');
-    return { g: this.add.graphics(), hpText, statText, y };
+    const oilText = text(this, W - 30, y + 57, '', 15, '#ffd9a0', { fontStyle: 'bold', backgroundColor: '#4a2f14', padding: { x: 8, y: 2 } })
+      .setOrigin(1, 0.5)
+      .setVisible(false);
+    return { g: this.add.graphics(), hpText, statText, oilText, oil: 0, y };
   }
 
   private damageIcon(x: number, y: number) {
@@ -304,6 +310,13 @@ export class BattleScene extends Phaser.Scene {
       b.g.fillStyle(0x60a5fa, 1).fillRoundedRect(x0, y + 28, Math.max(0.001, (bw * s.mana[side]) / this.champs[side].mana.max), 8, 4);
       b.hpText.setText(`${s.hp[side]} / ${s.maxHp[side]}`);
       b.statText.setText(`🛡️ ${s.armor[side]}   🧿 ${s.mr[side]}   🔷 ${s.shield[side]}   💧 ${s.mana[side]}`);
+      // Tar Pot oil stacks (Roger, Dec 4): how many puddles this fighter stepped in; the next mine hit uses them all.
+      const oil = s.oil?.[side] ?? 0;
+      if (oil !== b.oil) {
+        b.oilText.setText(`🛢️ Oil ×${oil}`).setVisible(oil > 0);
+        if (oil > b.oil) this.tweens.add({ targets: b.oilText, scale: { from: 1.35, to: 1 }, duration: 220, ease: 'Back.Out' });
+        b.oil = oil;
+      }
 
       const p = this.screen(pos[side]);
       this.balls[side].setPosition(p.x, p.y);

@@ -73,6 +73,24 @@ describe('Fizzwick, the Sapper Gnome', () => {
     expect(amped).toBeGreaterThan(0);
   });
 
+  it('oil stacks: the fight screen sees one per puddle stepped in, cleared by the next mine hit', () => {
+    let stacked = 0, cleared = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = simulate(fighter('fizzwick'), fighter('lyra'), seed);
+      let prev = 0;
+      for (const s of r.snapshots) {
+        const oil = s.oil?.[1] ?? 0;
+        expect(s.oil?.[0] ?? 0).toBe(0); // Lyra lays no tar
+        expect(oil - prev).toBeLessThanOrEqual(1);
+        if (oil > prev) stacked++;
+        if (prev > 0 && oil === 0) cleared++;
+        prev = oil;
+      }
+    }
+    expect(stacked).toBeGreaterThan(0);
+    expect(cleared).toBeGreaterThan(0);
+  });
+
   it('Big Boom blows every mine and drops 3 armed mines around the enemy', () => {
     let reseeded = 0;
     for (let seed = 1; seed <= 20; seed++) {
