@@ -13,14 +13,14 @@ Phase 1 of the roadmap in the design doc: a playable loop with one champion, 15 
   - Basic attacks are homing star bolts: AD + 10% AP magic damage.
   - **Arcane Lance** (A1, 40 mana, 5 s cooldown): a projectile, 14 + 25% AP magic damage.
   - **Repulse** (A2, 30 mana, 6 s cooldown, range 140): a blast, 5 + 15% AP magic damage, 0.25 s stun, knocks the enemy away.
-  - **Starfall** (R, at 8 s): 5 homing stars over 2 s, each 3 + 8% AP magic damage.
+  - **Starfall** (Ult, at 8 s): 5 homing stars over 2 s, each 3 + 8% AP magic damage.
   - Starts with Primer Tome and Garnet Shard. Shops only offer neutral items and your own champion's items. Bots play a random champion.
   - `npx vite-node scripts/matchups.ts` prints Lyra vs Brakka win rates and fight lengths by round.
 - **Pebble, the Rising Mountain**, the growing juggernaut: starts as the smallest ball (radius 22) and grows all fight. 82 HP +5/round. Starts with Garnet Shard + Glimmering Mote in the standard 4x3 Backpack like everyone else (no recipe between them, so no instant War Hammer). Basic attack: a boulder on a chain orbits him at 120 reach past his body (1.1 turns/s at base attack speed, faster with attack speed) and hits once per pass for magic damage (AD); the boulder and reach grow with Growth. No reach ring. Growth cap: 4 stacks in round 1, +1.2 per round, up to 15.
   - **Growth** (passive): +1 stack per skill, +5 per ultimate, up to 15. Each stack: 7% bigger, +2% max HP (healed), +3.5% AD, 1.5% slower. Bigger Pebble is pushed back less.
   - **Rockfist** (A1, 25 mana, 4 s cooldown): 4 + 60% AD + 3% max HP physical damage.
   - **Stonewall** (A2, 35 mana, 6 s cooldown, range 240): slams for 3 + 50% AD + 3% max HP magic (attacks 20% slower 2 s) and drops a boulder (radius 30, +5% per Growth stack) in front of Pebble toward the enemy, kept a ball-wide lane from every wall. Pebble bounces off it freely; it stays until it blocks one enemy projectile or the enemy bounces off it (1 + 3% Pebble max HP magic). Max 2. `npx vite-node scripts/stonewall.ts` prints boulders, blocks and bounces per fight.
-  - **Landslide** (R, 70 charge): +5 Growth, +20% extra size on top (up to +80% a fight), heal 10% max HP, slam for 4 + 5% max HP physical if the enemy is within 160.
+  - **Landslide** (Ult, 70 charge): +5 Growth, +20% extra size on top (up to +80% a fight), heal 10% max HP, slam for 4 + 5% max HP physical if the enemy is within 160.
   - Items: **Seedstone** (Common 1x1, +20 HP, start with 1 Growth) builds with **Ogre's Sash** into **Mountainheart** (Epic 2x3, +75 HP, start with 2 Growth, each stack gives 50% more HP).
 - **HP items** for everyone (League's Ruby Crystal → Giant's Belt line): **Garnet Shard** (Common 1x1, +25 HP) and **Ogre's Sash** (Rare 1x3, +70 HP).
   - `npx vite-node scripts/pebble.ts` prints Pebble's win rates, fight lengths and end-of-fight Growth by round.
@@ -99,6 +99,22 @@ unreachable or anonymous sign-in is off, the game falls back to localStorage and
 Example queries are at the bottom of the migration file (win rate by champion and round,
 items on winning boards, average final wins).
 
+### Match-by-match analysis
+
+Every fight is saved with its run (`data -> rounds -> <n> -> fight`): the opponent (recorded
+player board or bot, its champion, its items, and for players its run id and record), fight
+length, and both sides' HP left, damage split, armor/MR blocked, healing, shields, attacks, crits,
+casts, stuns and ultimates, the same numbers as the Victory / Defeat screen.
+
+- **SQL**: run `supabase/migrations/0002_ghost_matches.sql` once in the SQL Editor. It adds the
+  view `ghost_matches`, one row per fight with all of that as columns. Example queries
+  (champion vs champion, fight length by round, ghost vs bot) are at the bottom of the file.
+  To save results as a spreadsheet, use Export > Download CSV under the query results.
+- **CSV without SQL**: `npx vite-node scripts/export-matches.ts` writes `matches.csv` with the
+  same columns (`-- --build <build>` to start from a build, `--out <file>` to rename it).
+
+Fights recorded before match logging (Dec 2026) still get rows, with the match columns empty.
+
 ## Balance rule
 
 Each item's value is measured as the win-rate gain it adds to a typical board. The target is
@@ -113,6 +129,7 @@ The latest report is in `docs/balance-report.txt`.
 | `src/data/` | Champions, items, bags, recipes, prices. Tune numbers here. |
 | `src/game/grid.ts` | Placement, rotation, adjacency, recipe merges |
 | `src/game/ghosts.ts`, `ghostStore.ts`, `supabaseStore.ts` | Ghost runs and where they're stored (artifact db, Supabase, localStorage) |
+| `src/game/matchLog.ts` | Per-fight numbers saved with each round, and the match CSV export |
 | `supabase/migrations/` | Supabase table, row-level security and analytics views |
 | `src/game/run.ts` | Run state: shop, gold, buy/sell/move, fight, save/load |
 | `src/game/bot.ts` | Bot boards for each round |

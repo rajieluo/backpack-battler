@@ -12,6 +12,10 @@ import { champIcon } from '../ui/championView';
 import { buildSummary, showBuildInfo } from '../ui/buildInfo';
 import { getPlayerName, shouldAskName } from '../game/playerName';
 import { askPlayerName } from '../ui/nameDialog';
+import { sharedRunFromUrl } from '../game/shareRun';
+
+/** A run opened from a share link (`?r=`) is shown once, before the menu, on the first visit. */
+let sharedPending = sharedRunFromUrl();
 
 const PICK_KEY = 'backpack-battler:champion';
 /** Test runs (Roger): `?legendary` in the URL starts new runs with the champion's Legendary in storage (never recorded as a ghost). */
@@ -30,6 +34,12 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    if (sharedPending) {
+      const shared = sharedPending;
+      sharedPending = null;
+      this.scene.start('end', { shared });
+      return;
+    }
     this.cameras.main.setBackgroundColor(C.bg);
     try {
       const saved = localStorage.getItem(PICK_KEY);
@@ -51,7 +61,8 @@ export class MenuScene extends Phaser.Scene {
       // Icon on top, short name and role below, so four or more cards still fit across.
       champIcon(this, x + cw / 2, cy + 34, c.id, 58);
       text(this, x + cw / 2, cy + 76, c.name.split(' ')[0], 20, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
-      text(this, x + cw / 2, cy + 102, c.role, 15, hex(C.accent)).setOrigin(0.5);
+      const roleT = text(this, x + cw / 2, cy + 102, c.role, 15, hex(C.accent)).setOrigin(0.5);
+      if (roleT.width > cw - 4) roleT.setScale((cw - 4) / roleT.width); // long roles (Weaponmaster) shrink to fit the card
       this.add.zone(x, cy, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx.play('click'); this.pick(c.id); });
       g.setData('rect', [x, cy, cw, ch]);
       return g;
@@ -160,7 +171,7 @@ export class MenuScene extends Phaser.Scene {
     const sub = text(this, 70, 526, `${c.role} · ${c.baseHp} HP · ${reach} · starts with ${starter}`, 18, hex(C.accent), { wordWrap: { width: W - 140 } });
     root.add(sub);
     const kit = text(this, 70, 526 + sub.height + 16,
-      `Passive: ${c.passive}\n\nA1 · ${c.skills[0].desc}\n\nA2 · ${c.skills[1].desc}\n\nR · ${c.ultimate}`,
+      `Passive: ${c.passive}\n\nA1 · ${c.skills[0].desc}\n\nA2 · ${c.skills[1].desc}\n\nUlt · ${c.ultimate}`,
       15, '#e7e2f7', { wordWrap: { width: W - 140 }, lineSpacing: 1 });
     root.add(kit);
     // Recommended stats and signature item: tap for the full tooltip.

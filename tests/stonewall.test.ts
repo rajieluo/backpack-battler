@@ -47,6 +47,23 @@ describe('Pebble: Stonewall (boulder)', () => {
     expect(bounces).toBeGreaterThan(5);
   });
 
+  it('Rock Bounce scales with 15% of Pebble\'s AP', () => {
+    expect(PEBBLE.skills[1].rock!.bounceDamage!.ap).toBe(0.15);
+    const board = (ids: string[]) => ({ bags: [], items: ids.map((d, i) => ({ uid: i + 1, defId: d, x: i * 3, y: 20, rot: 0 as const })) });
+    const peb = (ids: string[]) => ({ name: 'p', championId: 'pebble', round: 8, board: board(ids) });
+    let compared = 0;
+    for (let s = 0; s < 30 && compared < 3; s++) {
+      const foe = fighter('brakka', s + 9);
+      const first = (ids: string[]) => of(simulate(peb(ids), foe, s).events, 'hit').find((e) => e.side === 0 && e.skill === 'Rock Bounce');
+      const plain = first(['garnet_shard']), staff = first(['garnet_shard', 'big_staff']);
+      if (!plain || !staff || Math.abs(plain.t - staff.t) > 1e-9) continue;
+      // Big Staff's AP is the only difference, so the same bounce hits harder.
+      expect(staff.amount).toBeGreaterThan(plain.amount);
+      compared++;
+    }
+    expect(compared).toBeGreaterThan(0);
+  });
+
   it('boulders stay until used, at most `max` per side, and balls never sit inside one', () => {
     const rk = PEBBLE.skills[1].rock!;
     for (let s = 0; s < 15; s++) {
