@@ -341,7 +341,7 @@ const VARRO: ChampionDef = {
  */
 /**
  * Hektor Van Doom, the Doomcaller (Roger, Dec 3): ranged AP zone mage. Doom Lazer lines up beams on the enemy's path,
- * Slow Field holds it in place, and Orbital Lazer's circle sticks to an enemy caught in a field. Upgrades (Roger): pick
+ * Slow Field holds it in place, and Orbital Lazer's circle catches an enemy slowed by a field. Upgrades (Roger): pick
  * Lazer+ or Field+ after round 4, the other after round 7, and the ultimate after round 10.
  */
 export const HEKTOR: ChampionDef = {
@@ -356,7 +356,7 @@ export const HEKTOR: ChampionDef = {
   body: { radius: 28, speed: 250, attackRange: 260, chase: 0 },
   icon: '🛰️',
   passive: 'Doom Mark: enemies in his fire walls, fire pools or Slow Fields take 10% more damage from his skills and ultimate. Upgrades: pick Lazer+ or Field+ after round 4; the other comes after round 7, Orbital Lazer+ after round 10. Zaps deal 60% AD + 10% AP magic.',
-  ultimate: 'Orbital Lazer: charges as you spend mana on skills and land basic attacks. Each time it fills, a target circle locks onto the enemy and drifts after it, then a beam from the sky strikes it after 1.5s. While the enemy is in a Slow Field, the circle sticks to it.',
+  ultimate: 'Orbital Lazer: charges as you spend mana on skills and land basic attacks. Each time it fills, a target circle locks onto the enemy and drifts after it, then a beam from the sky strikes it after 1.5s. Enemies slowed by a Slow Field cannot outrun it.',
   armorMult: 1,
   apMult: 1,
   baseArmor: 14,

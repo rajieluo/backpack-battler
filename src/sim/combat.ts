@@ -1765,7 +1765,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         f.ultUsed = true;
       }
       if (ult.kind === 'orbital') {
-        // Orbital Lazer (Hektor): a target circle drifts after the enemy, then the beam strikes; at once if a Slow Field holds it.
+        // Orbital Lazer (Hektor): a target circle drifts after the enemy, then the beam strikes.
         const foe = F[foeSide];
         if (ultReady) {
           const lock = f.up.has('ult') ? ult.upgrade.lock : ult.lock;
@@ -1774,14 +1774,11 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         }
         const o = f.orbital;
         if (o && f.hp > 0) {
-          // It always charges up (Roger); while the enemy is in a Slow Field the circle snaps onto it instead of drifting after it.
-          if (inField(side)) { o.x = foe.x; o.y = foe.y; }
-          else {
-            const dx = foe.x - o.x, dy = foe.y - o.y;
-            const d = Math.hypot(dx, dy);
-            const step = Math.min(d, ult.follow * TICK);
-            if (d > 1e-6) { o.x += (dx / d) * step; o.y += (dy / d) * step; }
-          }
+          // It always charges up and only ever drifts after the enemy (Roger: a Slow Field never re-centres it); slowed enemies just can't outrun it.
+          const dx = foe.x - o.x, dy = foe.y - o.y;
+          const d = Math.hypot(dx, dy);
+          const step = Math.min(d, ult.follow * TICK);
+          if (d > 1e-6) { o.x += (dx / d) * step; o.y += (dy / d) * step; }
           if (t >= o.lockAt - 1e-9) orbitalStrike(side, t, o.x, o.y);
         }
       } else if (ult.kind === 'taunt') {
