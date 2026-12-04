@@ -268,7 +268,7 @@ class SfxEngine {
     SOUNDS[name](this, pitch);
   }
 
-  /** A champion's skill (slot 0 = Q, 1 = W). Unknown champions fall back to a generic cast. */
+  /** A champion's skill (slot 0 = A1, 1 = A2). Unknown champions fall back to a generic cast. */
   cast(champ: string, slot: 0 | 1) {
     if (!this.ready() || this.throttled(`cast:${champ}:${slot}`, 0.1)) return;
     (SKILLS[champ]?.[slot] ?? genericCast)(this, 1);

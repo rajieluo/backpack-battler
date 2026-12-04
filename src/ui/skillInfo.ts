@@ -6,8 +6,8 @@ import { C, H, W, hex, text } from './theme';
 export const SKILL_ICON: Record<string, string> = { bash: '💥', ring: '🌋', bolt: '☄️', push: '🌬️', arrow: '🏹', buff: '⚡', blink: '🌘', rock: '🪨', fist: '👊', mine: '💣', tar: '🛢️', swing: '⚔️', dash: '💨' };
 /** Ultimate icon for a champion. */
 export const ultIcon = (champ: ChampionDef) => champ.ult.icon;
-/** Short trigger label for the ultimate tile, e.g. "R · 50% HP" or "R · 8s". */
-export const ultTrigger = (champ: ChampionDef) => `R · ${champ.ult.charge} charge`;
+/** Short trigger label for the ultimate tile, e.g. "Ult · 90 charge". */
+export const ultTrigger = (champ: ChampionDef) => `Ult · ${champ.ult.charge} charge`;
 
 const STAT_LABEL = {
   ad: { icon: '⚔️', name: 'AD', color: '#fdba74' },
@@ -68,8 +68,8 @@ export function showSkillInfo(
     title = sk.name;
     const cd = Math.round(sk.cooldown * hasteMult(st.haste) * 10) / 10;
     const range = sk.weaponSwing ? st.swingReach ?? sk.range : sk.range;
-    meta = `${['Q', 'W'][slot]} · ${sk.cost} mana · ${cd}s cooldown${st.haste > 0 ? ` (${sk.cooldown}s base, ${st.haste} haste)` : ''} · range ${range}`;
-    body = clean(sk.desc) + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate Q, W, Q, W. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
+    meta = `${['A1', 'A2'][slot]} · ${sk.cost} mana · ${cd}s cooldown${st.haste > 0 ? ` (${sk.cooldown}s base, ${st.haste} haste)` : ''} · range ${range}`;
+    body = clean(sk.desc) + (sk.damage ? `\n\n${critNote(st)}` : '') + `\n\nSkills alternate A1, A2, A1, A2. A skill fires when you have the mana, it is off cooldown, and the enemy is inside its range.`;
     const d = sk.damage;
     const sw = champ.skills.find((k) => k.weaponSwing)?.weaponSwing;
     if (sw && sk.weaponSwing) {
@@ -103,8 +103,8 @@ export function showSkillInfo(
     const ult = champ.ult;
     icon = ult.icon;
     title = `${ult.name} (ultimate)`;
-    meta = `R · ${ult.charge} charge · fires every time it fills${ult.kind === 'taunt' || ult.kind === 'grow' || ult.kind === 'recall' ? ` · range ${ult.range}` : ''}`;
-    body = clean(champ.ultimate) + `\n\nCharge: +1 for each mana spent on Q and W, and +${ult.chargePerAuto} for each basic attack that lands. More mana and more attack speed both mean more ultimates.`;
+    meta = `Ult · ${ult.charge} charge · fires every time it fills${ult.kind === 'taunt' || ult.kind === 'grow' || ult.kind === 'recall' ? ` · range ${ult.range}` : ''}`;
+    body = clean(champ.ultimate) + `\n\nCharge: +1 for each mana spent on A1 and A2, and +${ult.chargePerAuto} for each basic attack that lands. More mana and more attack speed both mean more ultimates.`;
     body += `\n\n${critNote(st)}`;
     body += `\n\nPassive: ${champ.passive}`;
     if (ult.kind === 'taunt') {
