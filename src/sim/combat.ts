@@ -887,8 +887,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
       for (const z of fields.filter((q) => q.side === side)) {
         const d = Math.hypot(foe.x - z.x, foe.y - z.y);
         if (d > z.r) { z.inside = false; continue; }
-        // Field+: each time the enemy walks in, it gets a short tug toward the centre, then it is free to walk out (Roger: never trapped for good).
-        if (!z.inside) { z.inside = true; z.pullUntil = t + FIELD_PULL_TIME; }
+        // Field+ (Roger): only the enemy's first step into each field gets the tug.
+        if (!z.inside) { if (!z.caught) z.pullUntil = t + FIELD_PULL_TIME; z.inside = true; }
         // Inside: slowed (the slow lingers a moment after it steps out).
         foe.moveSlowPct = Math.max(t <= foe.moveSlowUntil ? foe.moveSlowPct : 0, z.slow);
         foe.moveSlowUntil = Math.max(foe.moveSlowUntil, t + 0.2);

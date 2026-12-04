@@ -13,6 +13,7 @@ set('L', (v) => (H.skills[0].damage.ap = v)); set('LB', (v) => (H.skills[0].dama
 set('CHG', (v) => (H.ult.charge = v)); set('O', (v) => (H.ult.damage.ap = v)); set('OB', (v) => (H.ult.damage.base = v));
 set('LOCK', (v) => (H.ult.lock = v)); set('FOL', (v) => (H.ult.follow = v)); set('SPREAD', (v) => (H.skills[0].beam.spread = (v * Math.PI) / 180));
 set('DELAY', (v) => (H.skills[0].beam.delay = v)); set('WB', (v) => (H.skills[0].beam.wall.base = v)); set('PULL', (v) => (H.skills[1].field.pull = v));
+set('PB', (v) => (H.ult.upgrade.pool.base = v)); set('PA', (v) => (H.ult.upgrade.pool.ap = v)); set('DM', (v) => (H.doomMark = v)); set('AMP', (v) => (H.skills[1].field.autoAmp = v));
 const N = +(e.N ?? 100);
 const ROUNDS = (e.ROUNDS ?? '1,3,5,7,9,11,13').split(',').map(Number);
 const foes = (e.FOES ?? 'brakka,lyra,pebble,wren,kesh,fizzwick,varro').split(',');

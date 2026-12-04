@@ -214,7 +214,7 @@ export interface SkillDef {
   /**
    * Slow Field (Hektor): a field of radius `radius` lands on the enemy and stays `duration` s (Infinity = until the caster's next field replaces it). While inside, the enemy moves
    * `slow` slower; the first time a field catches it, the caster's next basic attack that lands deals `autoAmp` more.
-   * Upgraded: each time the enemy steps in, it is pulled toward the field's centre at `pull` units/s for FIELD_PULL_TIME s (then it can walk out).
+   * Upgraded: the first time the enemy steps in, it is pulled toward the field's centre at `pull` units/s for FIELD_PULL_TIME s (then it can walk out).
    */
   field?: { radius: number; duration: number; slow: number; autoAmp: number; pull: number };
   /** Hektor: what the upgraded version adds, shown once the upgrade is taken. */

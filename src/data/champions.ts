@@ -336,13 +336,12 @@ const VARRO: ChampionDef = {
 };
 
 /**
- * Balance (Dec 4, scripts/hektor.ts vs bots, N=40): ~50% overall (r1 42, r3 41, r5 53, r7 49, r9 56, r11 61, r13 50).
- * First draft (Lazer 10 + 25% AP, Orbital 30 + 60% AP) was ~68% and ran away late, so the AP ratios came down and the bases up.
- * Strong vs Lyra, Kesh and Wren; Pebble counters him.
+ * Balance (Dec 4, scripts/hektor.ts vs bots, N=40), Roger: weak early, stronger once the upgrades land.
+ * ~52% overall: r1 38, r3 35, r5 65, r7 58, r9 57, r11 61, r13 53. Lazer 12 + 7% AP, Orbital 30 + 20% AP, Orbital+ pool 6 + 12% AP/s.
  */
 /**
  * Hektor Van Doom, the Doomcaller (Roger, Dec 3): ranged AP zone mage. Doom Lazer lines up beams on the enemy's path,
- * Slow Field holds it in place, and Orbital Lazer drops at once on an enemy caught in a field. Upgrades (Roger): pick
+ * Slow Field holds it in place, and Orbital Lazer's circle sticks to an enemy caught in a field. Upgrades (Roger): pick
  * Lazer+ or Field+ after round 4, the other after round 7, and the ultimate after round 10.
  */
 export const HEKTOR: ChampionDef = {
@@ -367,19 +366,19 @@ export const HEKTOR: ChampionDef = {
   skills: [
     {
       name: 'Doom Lazer',
-      desc: 'Doom Lazer (25 mana, 4s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 13 + 10% AP magic damage.',
+      desc: 'Doom Lazer (25 mana, 4s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 12 + 7% AP magic damage.',
       upgradeDesc: 'Lazer+: the beam fires a second time on the same line, and the line burns as a fire wall until the next Doom Lazer (2 + 2% AP magic damage per second to an enemy touching it).',
       cost: 25,
       cooldown: 4,
       range: 320,
       fx: 'beam',
-      damage: { base: 13, ap: 0.1, magic: true },
+      damage: { base: 12, ap: 0.07, magic: true },
       beam: { length: 260, width: 30, delay: 0.3, spread: Math.PI / 12, back: 40, again: 0.6, wall: { duration: Infinity, base: 2, ap: 0.02 } },
     },
     {
       name: 'Slow Field',
       desc: 'Slow Field (20 mana, 6s cooldown): a field (radius 90) lands on the enemy and stays until the next Slow Field replaces it. Inside it the enemy moves 50% slower, and Hektor\'s next basic attack after it is caught deals 40% more.',
-      upgradeDesc: 'Field+: each time the enemy steps into the field, it is yanked toward the centre for 0.5s.',
+      upgradeDesc: 'Field+: the first time the enemy steps into each field, it is yanked toward the centre for 0.5s.',
       cost: 20,
       cooldown: 6,
       range: 320,
@@ -391,8 +390,8 @@ export const HEKTOR: ChampionDef = {
   upgrades: { first: 5, second: 8, ult: 11 },
   ult: {
     kind: 'orbital', name: 'Orbital Lazer', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 120, radius: 90,
-    damage: { base: 36, ap: 0.3 },
-    upgrade: { lock: 1, pool: { duration: 3, base: 4, ap: 0.08 } },
+    damage: { base: 30, ap: 0.2 },
+    upgrade: { lock: 1, pool: { duration: 3, base: 6, ap: 0.12 } },
   },
   starter: ['blasting_wand', 'iron_plate'],
 };
