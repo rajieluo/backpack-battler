@@ -4,6 +4,7 @@
  */
 import { NAME_MAX, cleanName, getPlayerName, markNameAsked, nameProblem, setPlayerName } from '../game/playerName';
 import { FONT } from './theme';
+import { tryDevCode } from '../game/devUnlock';
 import { wakeRendering } from './frameRate';
 
 let open: HTMLElement | null = null;
@@ -79,6 +80,18 @@ export function askPlayerName(opts: { first?: boolean } = {}): Promise<string | 
     };
     box.addEventListener('submit', (e) => {
       e.preventDefault();
+      // Dev code (Roger, Dec 4): (un)locks an unreleased champion and leaves the name as it was.
+      const dev = tryDevCode(input.value);
+      if (dev) {
+        markNameAsked();
+        input.value = getPlayerName();
+        title.textContent = `🧪 ${dev.name} ${dev.unlocked ? 'unlocked' : 'locked again'} on this device`;
+        hint.textContent = dev.unlocked
+          ? 'Dev unlock: your runs with this champion are recorded, but only meet players who unlocked it too. Enter the code again to lock it.'
+          : 'This champion is hidden again until it is released.';
+        update();
+        return;
+      }
       if (nameProblem(input.value)) { update(); input.focus(); return; }
       close(setPlayerName(input.value));
     });
