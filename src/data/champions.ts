@@ -368,13 +368,13 @@ export const HEKTOR: ChampionDef = {
     {
       name: 'Doom Lazer',
       desc: 'Doom Lazer (25 mana, 4s cooldown): a warning line runs through the enemy along where it is heading, then a beam fires along it for 13 + 10% AP magic damage.',
-      upgradeDesc: 'Lazer+: the beam fires a second time on the same line, and the line burns as a fire wall for 3s (2 + 2% AP magic damage per second to an enemy touching it).',
+      upgradeDesc: 'Lazer+: the beam fires a second time on the same line, and the line burns as a fire wall until the next Doom Lazer (2 + 2% AP magic damage per second to an enemy touching it).',
       cost: 25,
       cooldown: 4,
       range: 320,
       fx: 'beam',
       damage: { base: 13, ap: 0.1, magic: true },
-      beam: { length: 260, width: 30, delay: 0.3, spread: Math.PI / 12, back: 40, again: 0.6, wall: { duration: 3, base: 2, ap: 0.02 } },
+      beam: { length: 260, width: 30, delay: 0.3, spread: Math.PI / 12, back: 40, again: 0.6, wall: { duration: Infinity, base: 2, ap: 0.02 } },
     },
     {
       name: 'Slow Field',
@@ -390,7 +390,7 @@ export const HEKTOR: ChampionDef = {
   doomMark: 0.1,
   upgrades: { first: 5, second: 8, ult: 11 },
   ult: {
-    kind: 'orbital', name: 'Orbital Lazer', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 150, radius: 110,
+    kind: 'orbital', name: 'Orbital Lazer', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 120, radius: 90,
     damage: { base: 36, ap: 0.3 },
     upgrade: { lock: 1, pool: { duration: 3, base: 4, ap: 0.08 } },
   },

@@ -867,6 +867,8 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         const first = !b.wall || b.shots === 1;
         events.push({ t, kind: 'beam', side: b.side, x0: Math.round(b.x0), y0: Math.round(b.y0), x1: Math.round(b.x1), y1: Math.round(b.y1), wall: b.wall && first });
         // Lazer+: the line catches fire with the first shot.
+        // Lazer+ (Roger): the fire wall lasts until the next Doom Lazer's wall replaces it.
+        if (b.wall && first) burners = burners.filter((z) => !(z.side === b.side && z.kind === 'wall'));
         if (b.wall && first) burners.push({ side: b.side, kind: 'wall', x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, r: b.width / 2, until: t + b.wallFor, dps: b.dps, name: 'Fire Wall' });
         if (foe.hp > 0 && segmentHitsCircle(b.x0, b.y0, b.x1, b.y1, foe.x, foe.y, foe.radius + b.width / 2)) {
           b.land(t);
