@@ -23,7 +23,7 @@ export function drawShapeFit(scene: Phaser.Scene, defId: string, maxW: number, m
   return drawItem(scene, defId, 0, cell);
 }
 
-const cellsLabel = (id: string) => {
+export const cellsLabel = (id: string) => {
   const { w, h } = size(id, 0);
   const n = cellCount(id);
   return n === w * h ? `${n} cells (${w}×${h})` : `${n} cells, odd shape`;

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { CHAMPION_LIST, ITEM_BY_ID } from '../data';
-import { loadRun, newRun, saveRun } from '../game/run';
+import { loadRun, newRun, newTutorialRun, saveRun } from '../game/run';
+import { markTutorialSeen, tutorialSeen } from '../game/tutorial';
+import { loadPastRuns } from '../game/runHistory';
 import { session } from '../game/session';
 import { ghosts } from '../game/ghosts';
 import { C, H, W, button, hex, text } from '../ui/theme';
@@ -12,6 +14,10 @@ import { getPlayerName, shouldAskName } from '../game/playerName';
 import { askPlayerName } from '../ui/nameDialog';
 import { avgWins, champStats, loadStats, type PlayerStats } from '../game/playerStats';
 import { streakColors } from '../game/runHistory';
+import { decodeShare, isShortCode, shareCodeFromUrl } from '../game/shareRun';
+
+/** A run opened from a share link (`?r=`) is shown once, before the menu, on the first visit. */
+let sharedPending = shareCodeFromUrl();
 
 const PICK_KEY = 'backpack-battler:champion';
 /** Test runs (Roger): `?legendary` in the URL starts new runs with the champion's Legendary in storage (never recorded as a ghost). */
@@ -31,6 +37,16 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    if (sharedPending) {
+      const code = sharedPending;
+      sharedPending = null;
+      // Short links name a stored run; long ones carry the whole result.
+      const shared = isShortCode(code) ? null : decodeShare(code);
+      if (shared || isShortCode(code)) {
+        this.scene.start('end', shared ? { shared } : { sharedId: code });
+        return;
+      }
+    }
     this.cameras.main.setBackgroundColor(C.bg);
     try {
       const saved = localStorage.getItem(PICK_KEY);
@@ -53,7 +69,8 @@ export class MenuScene extends Phaser.Scene {
       // Icon on top, short name and role below, so four or more cards still fit across.
       champIcon(this, x + cw / 2, cy + 32, c.id, 52);
       text(this, x + cw / 2, cy + 69, c.name.split(' ')[0], 20, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5);
-      text(this, x + cw / 2, cy + 92, c.role, 15, hex(C.accent)).setOrigin(0.5);
+      const roleT = text(this, x + cw / 2, cy + 92, c.role, 15, hex(C.accent)).setOrigin(0.5);
+      if (roleT.width > cw - 4) roleT.setScale((cw - 4) / roleT.width); // long roles (Weaponmaster) shrink to fit the card
       // Your fight record with this champion (wins–losses), or "No runs" yet.
       const cs = champStats(this.stats, c.id);
       text(this, x + cw / 2, cy + 115, cs.runs ? `${cs.fightWins}–${cs.fightLosses}` : 'No runs', 15, cs.runs ? '#c7f9d4' : '#7c7598', { fontStyle: cs.runs ? 'bold' : 'normal' }).setOrigin(0.5);
@@ -76,6 +93,8 @@ export class MenuScene extends Phaser.Scene {
       saveRun(session.run);
       this.scene.start('shop');
     }, { size: 30, fill: saved ? C.button : 0x166534 }));
+    // Tutorial (Roger, Dec 2): a short scripted run; offered once to new players, replayable from here.
+    this.runButtons.push(button(this, W / 2, 0, 500, 60, '🎓 How to play (tutorial)', () => this.startTutorial(), { size: 22 }));
     this.pick(this.picked);
     if (TEST_LEGENDARY) text(this, W / 2, H - 72, '🧪 Test mode: start with your Legendary + a Satchel · not saved as a ghost', 17, '#fbbf24').setOrigin(0.5);
     // Item index: every item's shape, price, effect and recipe (top left).
@@ -97,6 +116,30 @@ export class MenuScene extends Phaser.Scene {
    * Player name (Roger, Dec 1): top bar, tap to change. Saved with your ghost runs so opponents see it.
    * Asked once on a device's first visit (Skip is fine: ghosts then show as "A player").
    */
+  private startTutorial() {
+    markTutorialSeen();
+    session.run = newTutorialRun();
+    session.battle = null;
+    this.scene.start('shop');
+  }
+
+  /** First visit (no runs, never offered): suggest the tutorial. */
+  private offerTutorial() {
+    if (tutorialSeen() || loadRun() || loadPastRuns().length) return;
+    const root = this.add.container(0, 0).setDepth(90);
+    root.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.7).setOrigin(0).setInteractive());
+    const BW = W - 100, BH = 460, bx = 50, by = (H - BH) / 2;
+    const g = this.add.graphics();
+    g.fillStyle(0x221d36, 1).fillRoundedRect(bx, by, BW, BH, 22);
+    g.lineStyle(3, 0xfde68a, 1).strokeRoundedRect(bx, by, BW, BH, 22);
+    root.add(g);
+    root.add(text(this, W / 2, by + 70, '🎒', 70).setOrigin(0.5));
+    root.add(text(this, W / 2, by + 150, 'New here?', 38, '#f3efe0', { fontStyle: 'bold' }).setOrigin(0.5));
+    root.add(text(this, W / 2, by + 205, 'Learn by playing: 3 quick practice rounds.', 21, '#c9c2e6', { align: 'center', wordWrap: { width: BW - 60 } }).setOrigin(0.5));
+    root.add(button(this, W / 2, by + BH - 150, BW - 80, 80, '🎓 Play the tutorial', () => { root.destroy(); this.startTutorial(); }, { size: 28, fill: 0x166534 }));
+    root.add(button(this, W / 2, by + BH - 60, BW - 80, 56, 'Skip, I know how to play', () => { markTutorialSeen(); root.destroy(); }, { size: 20 }));
+  }
+
   private nameChip() {
     const label = () => `👤 ${getPlayerName() || 'Set your name'} ✏️`;
     const chip = button(this, 280, 44, 290, 50, label(), () => edit(false), { size: 19 });
@@ -109,7 +152,9 @@ export class MenuScene extends Phaser.Scene {
       if (chip.scene) fit();
     };
     fit();
-    if (shouldAskName()) void edit(true);
+    // First visit: the name first, then the tutorial offer.
+    if (shouldAskName()) void edit(true).then(() => { if (chip.scene) this.offerTutorial(); });
+    else this.offerTutorial();
   }
 
   /** One line of your lifetime stats with a champion, for the champion panel. */
@@ -139,6 +184,25 @@ export class MenuScene extends Phaser.Scene {
     text(this, W / 2, 120 + 14, bestStreak > 0 ? `best ${bestStreak} in a row` : 'win 10 fights in a run to start one', 14, streak > 0 ? '#fff7ed' : '#a59fc0').setOrigin(0.5);
   }
 
+  /**
+   * Run buttons under the champion panel: 20px below it, 16px apart. A long champion panel plus
+   * Continue run would push the last button onto the ghost-pool line, so the gaps shrink (to 6px)
+   * and, if that is still not enough, the buttons shrink a little (to 75%) to fit.
+   */
+  private layoutRunButtons() {
+    const n = this.runButtons.length;
+    const full = this.runButtons.reduce((a, b) => a + b.height, 0);
+    const room = H - 52 - this.panelBottom;
+    const scale = Math.max(0.75, Math.min(1, (room - 6 * n) / full));
+    const hs = this.runButtons.map((b) => b.height * scale);
+    const k = Math.max(6 / 16, Math.min(1, (room - full * scale) / (20 + 16 * (n - 1))));
+    let y = this.panelBottom + 20 * k;
+    this.runButtons.forEach((b, i) => {
+      b.setScale(scale).setY(y + hs[i] / 2);
+      y += hs[i] + 16 * k;
+    });
+  }
+
   private pick(id: string) {
     this.picked = id;
     try { localStorage.setItem(PICK_KEY, id); } catch { /* ignore */ }
@@ -166,7 +230,7 @@ export class MenuScene extends Phaser.Scene {
     const statsLine = text(this, 70, 526 + sub.height + 10, this.statsText(c.id, c.name.split(' ')[0]), 17, '#c7f9d4', { wordWrap: { width: W - 140 } });
     root.add(statsLine);
     const kit = text(this, 70, statsLine.y + statsLine.height + 14,
-      `Passive: ${c.passive}\n\nQ · ${c.skills[0].desc}\n\nW · ${c.skills[1].desc}\n\nR · ${c.ultimate}`,
+      `Passive: ${c.passive}\n\nA1 · ${c.skills[0].desc}\n\nA2 · ${c.skills[1].desc}\n\nUlt · ${c.ultimate}`,
       15, '#e7e2f7', { wordWrap: { width: W - 140 }, lineSpacing: 1 });
     root.add(kit);
     // Recommended stats and signature item: tap for the full tooltip.
@@ -181,7 +245,8 @@ export class MenuScene extends Phaser.Scene {
       .on('pointerup', () => { sfx.play('click'); showBuildInfo(this, c); }));
     this.panelBottom = Math.max(900, ry + rh + 18);
     g.fillStyle(C.panel, 1).fillRoundedRect(40, 460, W - 80, this.panelBottom - 460, 20);
-    this.runButtons.forEach((b, i) => b.setY(this.panelBottom + 58 + i * 92));
+    // Run buttons (76 tall), then the shorter tutorial button.
+    this.layoutRunButtons();
   }
 }
 

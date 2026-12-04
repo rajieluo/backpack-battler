@@ -101,6 +101,19 @@ export function toRow(run: GhostRun, ownerId: string) {
   };
 }
 
+/**
+ * One run by id, for short share links. Reads need only the public key (RLS lets anyone read runs),
+ * so a visitor opening a link doesn't create an anonymous account.
+ */
+export async function fetchRun(cfg: SupabaseConfig, runId: string, f: typeof fetch = fetch): Promise<GhostRun | null> {
+  const res = await f(`${cfg.url}/rest/v1/${TABLE}?select=data&run_id=eq.${encodeURIComponent(runId)}&limit=1`, {
+    headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
+  });
+  if (!res.ok) throw new Error(`fetch run: ${res.status}`);
+  const rows: { data: GhostRun }[] = await res.json();
+  return rows[0]?.data ?? null;
+}
+
 export async function supabaseBackend(cfg: SupabaseConfig): Promise<GhostBackend> {
   const auth = new AnonAuth(cfg);
   await auth.token(); // fail fast (and fall back to local) if sign-in doesn't work

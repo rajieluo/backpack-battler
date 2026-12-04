@@ -76,6 +76,8 @@ export interface ItemDef {
   chillAura?: number;
   /** Your magic damage ignores this share of the enemy's magic resist. */
   magicPen?: number;
+  /** Your physical damage ignores this share of the enemy's armor. Unique: highest applies. */
+  armorPen?: number;
   /** Blocks the first enemy skill, then again every `cooldown` s. */
   spellShield?: { cooldown: number };
   /** Once per battle at this HP share: heal. */
@@ -104,6 +106,11 @@ export interface ItemDef {
   /** Legendary (Wren): the volley ultimate drops a trap where the caster stands; the enemy touching it can't move for `root` s,
    * resets the caster's first skill (Piercing Arrow) and makes it next; that cast has unlimited range and deals `qBonus` more damage. Lasts `duration` s. */
   snareTrap?: { radius: number; root: number; duration: number; qBonus: number };
+  /** Legendary (Fizzwick): the mines the ultimate drops roll around the arena at `speed`, bouncing off walls, and the one that hits the enemy
+   * blasts it away (knockback at `knock.speed` for `knock.duration` s) on top of its damage. */
+  bouncingMines?: { speed: number; knock: { speed: number; duration: number } };
+  /** Legendary (Varrie): blades on the field can number `max` instead of the champion's limit, and My Best Weapon drops `swing` more. */
+  bladeSheath?: { max: number; swing: number; slash?: number };
   /** Legendary (Kesh): the ultimate resets both skill cooldowns and makes this slot the next skill, free of mana. */
   ultResetSkill?: 0 | 1;
   /** Each basic attack also fires a second arrow for this share of its damage (no further on-hit effects). */
@@ -112,7 +119,7 @@ export interface ItemDef {
   nthHit?: { every: number; base: number; ad: number };
   /** Basic attacks deal this share of the enemy's current HP as bonus physical damage. */
   currentHpOnHit?: number;
-  /** Crushing Blow (War Hammer, Colossus Maul): at most once per `cooldown` s, a basic attack deals `maxHpPct` of YOUR max HP as bonus physical damage and stuns for `stun` s. Highest applies. */
+  /** Crushing Blow (War Hammer, Colossus Maul): at most once per `cooldown` s, a basic attack deals `maxHpPct` of YOUR max HP as bonus physical damage and stuns for `stun` s (melee holders only). Highest applies. */
   crushingBlow?: { maxHpPct: number; stun: number; cooldown: number };
   /** Giant slayer: your physical damage +this share for every 100 max HP the enemy has above yours (up to +30%). */
   giantSlayer?: number;
@@ -150,7 +157,7 @@ export interface SkillDef {
   /** Casts only when the enemy is within this gap (edge to edge, arena units). */
   range: number;
   /** How the battle screen draws it. */
-  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist';
+  fx: 'bash' | 'ring' | 'bolt' | 'push' | 'arrow' | 'buff' | 'blink' | 'rock' | 'fist' | 'mine' | 'tar' | 'swing' | 'dash';
   /** maxHp is a share of the caster's current max HP (grows with Pebble's Growth). */
   damage?: { base: number; ad?: number; ap?: number; armor?: number; mr?: number; maxHp?: number; magic?: boolean };
   stun?: number;
@@ -172,10 +179,34 @@ export interface SkillDef {
    * radius grows by `growthSize` per Growth stack. At most `max` boulders per caster; a new one crumbles the oldest.
    * `damage` (and other on-land effects) apply only if the enemy is within `impact` of the boulder's edge where it lands (Infinity = always).
    */
+  /**
+   * Fizzwick: instead of landing at once, the skill drops a hidden trap where the caster stands. It arms after `arm` s and lasts
+   * the whole fight; the enemy touching an armed trap sets it off and the skill lands then (damage and effects worked out at drop).
+   * At most `max` of this skill's traps per caster: a new one pops the oldest (harmlessly). `look` is how the battle screen draws it.
+   */
+  trap?: { radius: number; arm: number; max: number; look: 'mine' | 'tar' };
+  /** The enemy moves this much slower for `duration` s (0.4 = 40%). */
+  moveSlow?: { pct: number; duration: number };
+  /**
+   * My Best Weapon (Varrie): swing the strongest Weapon in the bag (highest shop price, ties go to more AD) in a full circle.
+   * Reaches `reach` + `perCell` per cell of the weapon's long side beyond 2, up to 6 cells (edge to edge; casts only when the enemy is that close), and deals
+   * base + ad × AD + wpnAd × the weapon's own AD physical, plus wpnAp × the weapon's own AP as a separate magic hit.
+   * Rolls the weapon's own crit chance and heals by its own lifesteal. No weapon: fists, reach `reach`. Drops `blades` blades.
+   */
+  weaponSwing?: { base: number; ad: number; ap?: number; wpnAd: number; wpnAp: number; reach: number; perCell: number; blades: number };
+  /**
+   * Blade Step (Varrie): a visible charge at `speed` straight through the enemy, ending `past` units beyond its far edge
+   * (stopped early by a wall). A blade drops where the charge starts and every `every` units along the path, so the
+   * line of steel crosses the enemy for Blade Recall. The skill's `damage` lands once, as the charge passes through.
+   * Varrie takes `reduce` (fraction) less damage from the start of the charge until `reduceFor` s after it ends.
+   */
+  dashThrough?: { speed: number; past: number; every: number; reduce: number; reduceFor: number };
+  /** Tar Pot: the enemy's next hit from a mine (Blast Mine or the ultimate) deals this much more damage (0.2 = +20%); stacks per puddle until used. */
+  mineAmp?: number;
   rock?: {
     radius: number; duration: number; hits: number; impact: number; growthSize: number; max: number;
-    /** An enemy that bounces off the boulder takes base + maxHp × caster's max HP physical damage, and the boulder is used up. */
-    bounceDamage?: { base: number; maxHp: number };
+    /** An enemy that bounces off the boulder takes base + maxHp × caster's max HP + ap × caster's AP damage, and the boulder is used up. */
+    bounceDamage?: { base: number; maxHp: number; ap?: number };
   };
 }
 
@@ -259,7 +290,45 @@ export interface UltFlurryDef {
   damage: { base: number; ap: number };
 }
 
-export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef;
+/**
+ * Boom-style (Fizzwick's Big Boom): every one of the caster's mines goes off at once; each within `blast` of the enemy (centre to
+ * enemy edge) hits it for Blast Mine's damage × mult. Then `reseed` fresh, already armed mines land in a ring `ring` past the
+ * enemy's edge, so a repeat ultimate never leaves the field empty. Fires every time the ult charge fills.
+ */
+export interface UltBoomDef {
+  kind: 'boom';
+  name: string;
+  icon: string;
+  /** Charge needed to fill the ultimate: 1 per mana spent on skills, plus chargePerAuto per basic attack that lands. */
+  charge: number;
+  chargePerAuto: number;
+  blast: number;
+  mult: number;
+  reseed: number;
+  ring: number;
+  /** Stun on the enemy if any mine's blast catches it (once per ultimate, not per mine). */
+  stun: number;
+}
+
+/**
+ * Recall-style (Varrie's Blade Recall): held, fully charged, until the enemy is within `range`. Every blade on the field flies
+ * back to the caster at `speed`; each one that passes through the enemy hits it for perBlade (physical, once per blade).
+ * When the last blade is back, a slash hits the enemy for slash damage if it is still within `range` (+ a little leeway).
+ */
+export interface UltRecallDef {
+  kind: 'recall';
+  name: string;
+  icon: string;
+  /** Charge needed to fill the ultimate: 1 per mana spent on skills, plus chargePerAuto per basic attack that lands. */
+  charge: number;
+  chargePerAuto: number;
+  range: number;
+  speed: number;
+  perBlade: { base: number; ad: number };
+  slash: { base: number; ad: number };
+}
+
+export type UltDef = UltTauntDef | UltBarrageDef | UltGrowDef | UltVolleyDef | UltFlurryDef | UltBoomDef | UltRecallDef;
 
 /**
  * Growth (Pebble): each skill cast and each ultimate adds stacks for the rest of the fight.
@@ -316,12 +385,22 @@ export interface ChampionDef {
   skills: [SkillDef, SkillDef];
   ult: UltDef;
   /** Basic attacks: melee swing by default, or a homing projectile. Damage is AD (+ apRatio × AP), physical unless magic.
-   *  `look: 'dagger'` draws a melee hit as a quick dagger jab (Kesh); visual only. */
-  auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number; orbit?: OrbitDef; look?: 'dagger' };
+   *  `look: 'dagger'` draws a melee hit as a quick dagger jab (Kesh); `'slash'` as a sweeping sword slash (Varrie); visual only. */
+  auto?: { projectile?: { speed: number }; apRatio?: number; magic?: boolean; adRatio?: number; orbit?: OrbitDef; look?: 'dagger' | 'slash' };
   /** Multiplier on ability power granted by items. */
   apMult?: number;
   /** Grows during the fight (see GrowthDef). */
   growth?: GrowthDef;
+  /** Minimum seconds between any two skill casts (Fizzwick: mine and tar never land on the same spot). */
+  skillGap?: number;
+  /**
+   * Blades (Varrie): every `perAutos`-th basic attack that lands drops a blade, and skills drop more. Blades stick in the floor
+   * `past` (min, max) units beyond the enemy's far edge, seen from the caster, and stay until recalled; at most `max`
+   * (a new one pushes out the oldest).
+   */
+  blades?: { max: number; perAutos: number; past: [number, number] };
+  /** Arsenal (Varrie): +adPer AD for each different Weapon item in the bag, counting at most `max` of them (no limit if unset). */
+  arsenal?: { adPer: number; max?: number };
   /** Every `critEvery`-th basic attack is a guaranteed crit (Wren's Bullseye). */
   critEvery?: number;
   /** League-style attack speed ratio: bonus attack speed from items counts this much (default 1). */

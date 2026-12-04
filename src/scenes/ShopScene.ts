@@ -15,8 +15,12 @@ import { C, H, RARITY_COLOR, RARITY_FILL, W, button, floatText, hex, text } from
 import { sfx } from '../audio/sfx';
 import { soundButton } from '../ui/soundButton';
 import { champIcon } from '../ui/championView';
+import { DAMAGE_TEXT, damageBadge, damageShort } from '../ui/damageBadge';
 import { SECONDARY_TAP } from '../ui/singleTouch';
+import { tutorialEnemy } from '../game/tutorial';
 import { setTarget, targetPlan, type TargetPlan } from '../game/target';
+import { tutorialAllows, type Action } from '../game/tutorial';
+import { TutorialCoach, type CoachLayout } from '../ui/tutorialCoach';
 
 const CELL = 72;
 const BX = (W - BOARD_W * CELL) / 2; // board left
@@ -35,6 +39,8 @@ const INFO_Y = BENCH_Y + SLOT + 14;
 const FIGHT_H = 70;
 /** Bottom edge of the info panel (the Fight button sits below it). */
 const INFO_BOTTOM = H - FIGHT_H - 26;
+/** Opponent pool panel beside the Fight button. */
+const POOL_W = 300;
 
 export class ShopScene extends Phaser.Scene {
   private layer!: Phaser.GameObjects.Container;
@@ -48,6 +54,8 @@ export class ShopScene extends Phaser.Scene {
   private combineHint!: Phaser.GameObjects.Text;
   /** Drawn preview of the item a combine will make (shown over the shop while you aim). */
   private resultPanel: Phaser.GameObjects.Container | null = null;
+  /** Tutorial runs: step text, pointing hand and glow (ui/tutorialCoach.ts). */
+  private coach: TutorialCoach | null = null;
 
   constructor() {
     super('shop');
@@ -68,6 +76,7 @@ export class ShopScene extends Phaser.Scene {
     this.selectedOffer = null;
     this.resultPanel = null;
     this.rotateDrag = null;
+    this.coach = this.run.tutorial ? new TutorialCoach(this, this.coachLayout()) : null;
     // Tapping empty space (not an item, card or button) clears the selection and shows your stats again.
     this.input.on('pointerup', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.dragging || p.getDistance() > 10 || over.length) return;
@@ -88,6 +97,30 @@ export class ShopScene extends Phaser.Scene {
   private commit() {
     saveRun(this.run);
     this.render();
+  }
+
+  /** Tutorial runs only allow the current step's action; anything else is refused with a nudge. */
+  private allowed(a: Action, at?: { x: number; y: number }): boolean {
+    if (tutorialAllows(this.run, a)) return true;
+    sfx.play('deny');
+    if (at) floatText(this, at.x, at.y - 30, 'Follow the 👆', '#fde68a', 22);
+    return false;
+  }
+
+  /** Screen positions the tutorial coach points at. */
+  private coachLayout(): CoachLayout {
+    const fx = 24 + POOL_W + 12;
+    return {
+      card: (i) => ({ x: 16 + i * (CARD_W + 10), y: SHOP_Y, w: CARD_W, h: CARD_H }),
+      lock: (i) => ({ x: 16 + i * (CARD_W + 10) + CARD_W - 58, y: SHOP_Y + CARD_H - 39, w: 52, h: 34 }),
+      cell: (x, y) => ({ x: BX + x * CELL, y: BY + y * CELL, w: CELL, h: CELL }),
+      cellSize: CELL,
+      bench: (i) => ({ x: BENCH_X + i * (SLOT + SLOT_GAP), y: BENCH_Y, w: SLOT, h: SLOT }),
+      reroll: { x: 96 - 80, y: SHOP_BOTTOM - 25, w: 160, h: 50 },
+      target: { x: 190, y: SHOP_BOTTOM - 27, w: W - 16 - 190, h: 54 },
+      fight: { x: fx, y: H - 14 - FIGHT_H, w: W - 24 - fx, h: FIGHT_H },
+      panel: { x: 16, y: INFO_Y, w: W - 32, h: INFO_BOTTOM - INFO_Y },
+    };
   }
 
   private render() {
@@ -176,6 +209,7 @@ export class ShopScene extends Phaser.Scene {
       lock.setSize(52, 34);
       lock.setInteractive({ useHandCursor: true }).on('pointerup', (_p: unknown, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
         e.stopPropagation();
+        if (!this.allowed({ kind: 'lock', defId: offer.defId! }, { x: x + CARD_W / 2, y: SHOP_Y + CARD_H })) return;
         toggleLock(run, i);
         sfx.play(run.shop[i].locked ? 'lock' : 'unlock');
         this.commit();
@@ -184,6 +218,7 @@ export class ShopScene extends Phaser.Scene {
     });
 
     const rr = button(this, 96, SHOP_BOTTOM - 0, 160, 50, `🔄 Reroll  🪙 ${REROLL_COST}`, () => {
+      if (!this.allowed({ kind: 'reroll' }, { x: 96, y: SHOP_BOTTOM })) return;
       sfx.play(reroll(run) ? 'reroll' : 'deny');
       this.selectedOffer = null;
       this.commit();
@@ -253,19 +288,20 @@ export class ShopScene extends Phaser.Scene {
       }
     });
 
-    // ---- info panel ----
-    this.renderInfo(merges.map((m) => getDef(m.result).name));
+    // ---- info panel ---- (the tutorial coach takes its place)
+    if (!this.coach) this.renderInfo(merges.map((m) => getDef(m.result).name));
 
     // ---- fight ----
     // Fight sits beside this round's opponent pool (Roger, Dec 1: see which champions you might face).
-    const POOL_W = 300;
     this.renderPool(24, H - 14 - FIGHT_H, POOL_W, FIGHT_H);
     const fx = 24 + POOL_W + 12;
     L(button(this, (fx + W - 24) / 2, H - 14 - FIGHT_H / 2, W - 24 - fx, FIGHT_H, '⚔️  Fight!', () => this.startFight(), { fill: 0x9a3412, size: 34 }));
+    this.coach?.render(run);
   }
 
   /** Small portraits of the champions in this round's opponent pool; tap for details. */
   private renderPool(x: number, y: number, w: number, h: number) {
+    if (this.run.tutorial) return this.renderTutorialFoe(x, y, w, h);
     const slots = opponentPool(this.run);
     const box = this.add.container(x, y);
     const g = this.add.graphics();
@@ -281,10 +317,23 @@ export class ShopScene extends Phaser.Scene {
       box.add(ring);
       box.add(champIcon(this, cx, cy, s.championId, d - 4).root);
       box.add(text(this, cx + d / 2 - 2, cy + d / 2 - 4, s.kind === 'ghost' ? '👻' : '🤖', 13).setOrigin(0.5));
+      // Mostly physical or magic damage (Roger, Dec 2): tiny badge on the portrait's top-right.
+      box.add(damageBadge(this, cx + d / 2 - 2, cy - d / 2 + 5, s.damage, 10));
     });
     box.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
     box.on('pointerup', () => { if (!this.dragging) showPoolInfo(this, slots, this.run.round); });
     this.layer.add(box);
+  }
+
+  /** Tutorial: the one scripted opponent this round instead of the opponent pool. */
+  private renderTutorialFoe(x: number, y: number, w: number, h: number) {
+    const foe = tutorialEnemy(this.run.round);
+    const g = this.add.graphics();
+    g.fillStyle(C.panel, 1).fillRoundedRect(x, y, w, h, 14);
+    this.layer.add(g);
+    this.layer.add(champIcon(this, x + 36, y + h / 2, foe.championId, 50).root);
+    this.layer.add(text(this, x + 70, y + 12, 'Next opponent', 13, '#a59fc0'));
+    this.layer.add(text(this, x + 70, y + 32, `🤖 ${CHAMPIONS[foe.championId].name.split(' ')[0]} (practice)`, 18, '#f3efe0', { fontStyle: 'bold' }));
   }
 
   private renderInfo(mergeNames: string[]) {
@@ -328,7 +377,7 @@ export class ShopScene extends Phaser.Scene {
         bg.lineStyle(2, i === 2 ? C.accent : 0x5b4f8a, 1).strokeRoundedRect(x, y, bw, 56, 10);
         L(bg);
         L(text(this, x + 10, y + 28, icons[i], 26).setOrigin(0, 0.5));
-        L(text(this, x + 46, y + 8, `${['Q', 'W', 'R'][i]} · ${names[i]}`, 15, '#f3efe0', { fontStyle: 'bold' }));
+        L(text(this, x + 46, y + 8, `${['A1', 'A2', 'Ult'][i]} · ${names[i]}`, 15, '#f3efe0', { fontStyle: 'bold' }));
         L(text(this, x + 46, y + 30, scalingTag(champ, i), 13, '#fde68a'));
         const z = this.add.zone(x, y, bw, 56).setOrigin(0).setInteractive({ useHandCursor: true });
         z.on('pointerup', () => {
@@ -440,6 +489,8 @@ export class ShopScene extends Phaser.Scene {
       if (this.dragging) return;
       // tap: select, or rotate if already selected
       if (this.selected === uid) {
+        const f = find(this.run, uid);
+        if (f && !this.allowed({ kind: 'rotate', defId: f.p.defId, where: f.at === 'bench' ? 'bench' : 'board' }, { x: v.x + v.getData('pw') / 2, y: v.y })) return;
         const turned = rotate(this.run, uid);
         sfx.play(turned ? 'rotate' : 'deny');
         if (!turned) floatText(this, v.x + v.getData('pw') / 2, v.y, "Doesn't fit", '#fca5a5', 20);
@@ -489,9 +540,18 @@ export class ShopScene extends Phaser.Scene {
       this.preview.clear();
       this.sellZone.setVisible(false);
       this.rotateDrag = null;
-      const target = this.dropTarget(uid, v, p, rot);
+      let target: Where | 'sell' | { combine: number } | null | 'refused' = this.dropTarget(uid, v, p, rot);
       this.hideCombine();
-      if (target === 'sell') sfx.play(sell(this.run, uid) ? 'sell' : 'deny');
+      if (target && this.run.tutorial) {
+        const defId = find(this.run, uid)!.p.defId;
+        const a: Action = target === 'sell' ? { kind: 'sell', defId }
+          : 'combine' in target ? { kind: 'combine', defId, onto: find(this.run, target.combine)!.p.defId }
+          : target.where === 'bench' ? { kind: 'move', defId, to: 'bench' }
+          : { kind: 'move', defId, to: 'board', x: target.x, y: target.y, rot: target.rot };
+        if (!this.allowed(a, p)) target = 'refused';
+      }
+      if (target === 'refused') { /* snaps back */ }
+      else if (target === 'sell') sfx.play(sell(this.run, uid) ? 'sell' : 'deny');
       else if (target && 'combine' in target) {
         const r = combineOnto(this.run, uid, target.combine);
         sfx.play(r.ok ? 'combine' : 'deny');
@@ -612,6 +672,16 @@ export class ShopScene extends Phaser.Scene {
       }
       const tgt = this.combineTargetFor(defId, p);
       const to = tgt ? { combine: tgt.item.uid } : p.y >= BENCH_Y - 30 ? { where: 'bench' as const, rot } : { where: 'board' as const, x: g.x, y: g.y, rot };
+      if (run().tutorial) {
+        const a: Action = 'combine' in to ? { kind: 'buy', defId, to: 'combine', onto: tgt!.item.defId }
+          : to.where === 'bench' ? { kind: 'buy', defId, to: 'bench' }
+          : { kind: 'buy', defId, to: 'board', x: to.x, y: to.y, rot: to.rot };
+        if (!this.allowed(a, p)) {
+          this.selectedOffer = null;
+          this.render();
+          return;
+        }
+      }
       const r = buyTo(run(), idx, to);
       if (!r.ok) sfx.play('deny');
       else if (r.result) sfx.play('combine');
@@ -665,6 +735,7 @@ export class ShopScene extends Phaser.Scene {
     return {
       current: () => this.run.target,
       set: (id: string | null) => {
+        if (!this.allowed({ kind: 'target' })) return;
         setTarget(this.run, id);
         sfx.play(id ? 'lock' : 'unlock');
         this.commit();
@@ -698,6 +769,7 @@ export class ShopScene extends Phaser.Scene {
     z.on('pointerup', () => showRecipesFor(this, plan.target, owned, 60, this.targetHook()));
     L(z);
     const clear = button(this, x + w - X / 2 - 4, y + h / 2, X - 4, h - 12, '✕', () => {
+      if (!this.allowed({ kind: 'target' })) return;
       setTarget(this.run, null);
       this.commit();
     }, { size: 20, fill: 0x164e5c });
@@ -769,6 +841,7 @@ export class ShopScene extends Phaser.Scene {
 
   private startFight() {
     const run = this.run;
+    if (!this.allowed({ kind: 'fight' }, { x: W - 200, y: H - 90 })) return;
     session.battle = fight(run);
     sfx.play('fightStart');
     saveRun(run);
@@ -818,7 +891,10 @@ function showPoolInfo(scene: Phaser.Scene, slots: PoolSlot[], round: number) {
     root.add(text(scene, PX + 104, y + 10, `${c?.name ?? s.championId}`, 20, '#f3efe0', { fontStyle: 'bold' }));
     root.add(text(scene, PX + 104, y + 38,
       s.kind === 'ghost' ? `👻 ${s.name} · 🏆 ${s.wins} ❤️ ${s.lives}` : '🤖 Bot', 15, s.kind === 'ghost' ? '#c4b5fd' : '#8f89aa'));
-    root.add(text(scene, PX + PW - 40, y + (ROW - 8) / 2, c?.role ?? '', 14, '#6b6585').setOrigin(1, 0.5));
+    root.add(text(scene, PX + PW - 40, y + 20, c?.role ?? '', 14, '#6b6585').setOrigin(1, 0.5));
+    const dl = text(scene, PX + PW - 40, y + 46, damageShort(s.damage), 14, DAMAGE_TEXT[s.damage.kind]).setOrigin(1, 0.5);
+    root.add(dl);
+    root.add(damageBadge(scene, dl.x - dl.width - 12, y + 46, s.damage, 9));
   });
   root.add(text(scene, W / 2, PY + PH - 26, 'Tap anywhere to close', 15, '#6b6585').setOrigin(0.5));
 }

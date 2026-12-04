@@ -14,7 +14,7 @@ const only = (...ids: string[]): Board => {
   return b;
 };
 
-describe('Wren Halloway (marksman)', () => {
+describe('Wren Woodcrest (marksman)', () => {
   it('starts with her own starter items', () => {
     let u = 1;
     expect(starterBoard(() => u++, 'wren').items.map((i) => i.defId).sort()).toEqual([...WREN.starter].sort());
@@ -56,7 +56,7 @@ describe('Wren Halloway (marksman)', () => {
 
   it('Volley charges from mana spent and basic attacks, and its arrows count as ultimate damage', () => {
     // Bot boards are random, so use the first of a few seeded fights that lasts long enough for a Volley.
-    const fights = [4, 14, 24, 34, 44].map((s) => simulate(wren(s, 10), brakka(s + 1, 10), s + 2));
+    const fights = Array.from({ length: 20 }, (_, i) => 4 + 10 * i).map((s) => simulate(wren(s, 10), brakka(s + 1, 10), s + 2));
     const r = fights.find((f) => f.events.some((e) => e.kind === 'ult' && e.side === 0 && f.duration > e.t + 2)) ?? fights[0];
     const ults = r.events.filter((e) => e.kind === 'ult' && e.side === 0);
     expect(ults.length).toBeGreaterThan(0);

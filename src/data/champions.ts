@@ -6,7 +6,7 @@ export const BRAKKA: ChampionDef = {
   title: 'the Ironhide',
   role: 'Tank',
   baseHp: 105,
-  hpPerRound: 5,
+  hpPerRound: 10,
   baseAd: 5,
   attackSpeed: 0.9,
   body: { radius: 40, speed: 260, attackRange: 130, chase: 0 },
@@ -53,19 +53,19 @@ export const LYRA: ChampionDef = {
   title: 'the Starcaller',
   role: 'Mage',
   baseHp: 85,
-  hpPerRound: 5,
+  hpPerRound: 10,
   baseAd: 4,
   attackSpeed: 0.5,
   body: { radius: 30, speed: 240, attackRange: 240, chase: 0 },
   icon: '🔮',
-  passive: 'Ability power from items is 10% higher. Basic attacks are star bolts that deal magic damage (AD + 10% AP).',
+  passive: 'Ability power from items is 10% higher. Basic attacks are star bolts that deal magic damage (AD + 5% AP).',
   ultimate: 'Starfall: charges as you spend mana on skills and land basic attacks. Each time it fills, call down 5 homing stars over 2 seconds. Each deals 3 + 8% AP magic damage.',
   armorMult: 1,
   apMult: 1.1,
   baseArmor: 16,
   baseMr: 20,
   mana: { start: 30, regen: 5, max: 100 },
-  auto: { projectile: { speed: 650 }, apRatio: 0.1, magic: true },
+  auto: { projectile: { speed: 650 }, apRatio: 0.05, magic: true },
   skills: [
     {
       name: 'Arcane Lance',
@@ -90,7 +90,7 @@ export const LYRA: ChampionDef = {
     },
   ],
   ult: { kind: 'barrage', name: 'Starfall', icon: '🌠', charge: 90, chargePerAuto: 8, bolts: 5, interval: 0.5, speed: 700, damage: { base: 3, ap: 0.08 } },
-  starter: ['blasting_wand', 'warded_bracer'],
+  starter: ['primer_tome', 'garnet_shard'],
 };
 
 export const PEBBLE: ChampionDef = {
@@ -99,18 +99,18 @@ export const PEBBLE: ChampionDef = {
   title: 'the Rising Mountain',
   role: 'Juggernaut',
   baseHp: 82,
-  hpPerRound: 5,
+  hpPerRound: 7,
   baseAd: 5,
   attackSpeed: 1.1,
   body: { radius: 22, speed: 290, attackRange: 120, chase: 0 },
   icon: '🪨',
-  passive: 'Growth: each skill adds 1 stack and each ultimate 5 (cap 4 in round 1, rising to 15). Per stack: 7% bigger, +2% max HP, +3.5% AD, 1.5% slower. Basic attack: a chained boulder swings around Pebble for AD magic damage.',
+  passive: 'Growth: each skill adds 1 stack and each ultimate 5 (cap 5 in round 1, rising to 15). Per stack: 7% bigger, +2% max HP, +3.5% AD, 1.5% slower. Basic attack: a chained boulder swings around Pebble for AD magic damage.',
   ultimate: 'Landslide: charges as you spend mana on skills and land basic attacks. Each time it fills, gain 5 Growth stacks and 20% extra size (max +80%), heal 10% max HP and slam nearby enemies for 4 + 5% max HP physical damage.',
   armorMult: 1,
   baseArmor: 10,
   baseMr: 8,
   mana: { start: 25, regen: 8, max: 100 },
-  growth: { maxStacks: 15, maxUltSize: 0.8, capStart: 4, capPerRound: 1.2, perSkill: 1, size: 0.07, hp: 0.02, ad: 0.035, speed: 0.015 },
+  growth: { maxStacks: 15, maxUltSize: 0.8, capStart: 5, capPerRound: 1, perSkill: 1, size: 0.07, hp: 0.02, ad: 0.035, speed: 0.015 },
   skills: [
     {
       name: 'Rockfist',
@@ -123,14 +123,14 @@ export const PEBBLE: ChampionDef = {
     },
     {
       name: 'Stonewall',
-      desc: 'Stonewall (35 mana, 6s cooldown): slam for 3 + 50% AD + 3% max HP magic damage (enemy attacks 20% slower for 2s) and drop a boulder toward the enemy. It blocks one enemy projectile, or deals 1 + 3% max HP magic damage when the enemy bounces off it. Max 2.',
+      desc: 'Stonewall (35 mana, 6s cooldown): slam for 3 + 50% AD + 3% max HP magic damage (enemy attacks 20% slower for 2s) and drop a boulder toward the enemy. It blocks one enemy projectile, or deals 1 + 3% max HP + 15% AP magic damage when the enemy bounces off it. Max 2.',
       cost: 35,
       cooldown: 6,
       range: 240,
       fx: 'rock',
       damage: { base: 3, ad: 0.5, maxHp: 0.03, magic: true },
       slow: { pct: 0.2, duration: 2 },
-      rock: { radius: 30, duration: Infinity, hits: 1, impact: Infinity, growthSize: 0.05, max: 2, bounceDamage: { base: 1, maxHp: 0.03 } },
+      rock: { radius: 30, duration: Infinity, hits: 1, impact: Infinity, growthSize: 0.05, max: 2, bounceDamage: { base: 1, maxHp: 0.03, ap: 0.15 } },
     },
   ],
   ult: { kind: 'grow', name: 'Landslide', icon: '⛰️', charge: 70, chargePerAuto: 6, stacks: 5, extraSize: 0.2, healPct: 0.1, range: 160, damage: { base: 4, maxHp: 0.05 } },
@@ -140,11 +140,11 @@ export const PEBBLE: ChampionDef = {
 
 export const WREN: ChampionDef = {
   id: 'wren',
-  name: 'Wren Halloway',
+  name: 'Wren Woodcrest',
   title: 'the Far-Sight',
   role: 'Marksman',
   baseHp: 70,
-  hpPerRound: 14,
+  hpPerRound: 10,
   baseAd: 18,
   attackSpeed: 0.6,
   body: { radius: 28, speed: 250, attackRange: 340, chase: 0 },
@@ -182,7 +182,7 @@ export const WREN: ChampionDef = {
     },
   ],
   ult: { kind: 'volley', name: 'Volley', icon: '🎯', charge: 90, chargePerAuto: 5, arrows: 6, interval: 0.15, speed: 950, damage: { base: 2, ad: 0.2 } },
-  starter: ['quill_dagger', 'iron_plate'],
+  starter: ['quill_dagger', 'warded_bracer'],
 };
 
 export const KESH: ChampionDef = {
@@ -191,19 +191,19 @@ export const KESH: ChampionDef = {
   title: 'the Veilblade',
   role: 'Assassin',
   baseHp: 90,
-  hpPerRound: 6,
+  hpPerRound: 10,
   baseAd: 7,
   attackSpeed: 0.7,
   body: { radius: 26, speed: 300, attackRange: 120, chase: 0 },
   icon: '🗡️',
-  passive: 'Veilblade: basic attacks deal 60% AD + 12% AP magic damage. All damage is 25% higher against ranged champions. Untargetable for 1s after each blink. Each attack or skill crit adds 10 ultimate charge.',
+  passive: 'Veilblade: basic attacks deal 60% AD + 10% AP magic damage. All damage is 25% higher against ranged champions. Untargetable for 1s after each blink. Each attack or skill crit adds 10 ultimate charge.',
   ultimate: 'Veil Flurry: charges as you spend mana on skills and land basic attacks. Each time it fills, blink past the enemy and strike 4 times in 0.6s. Each strike deals 3 + 6% AP magic damage.',
   armorMult: 1,
   apMult: 1,
   baseArmor: 10,
   baseMr: 10,
   mana: { start: 20, regen: 6, max: 100 },
-  auto: { adRatio: 0.6, apRatio: 0.12, magic: true, look: 'dagger' },
+  auto: { adRatio: 0.6, apRatio: 0.1, magic: true, look: 'dagger' },
   critCharge: 10,
   bonusVsRanged: 0.25,
   blinkVeil: 1,
@@ -234,5 +234,106 @@ export const KESH: ChampionDef = {
   starter: ['blasting_wand', 'agility_cloak'],
 };
 
-export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH };
-export const CHAMPION_LIST: ChampionDef[] = [BRAKKA, LYRA, PEBBLE, WREN, KESH];
+export const FIZZWICK: ChampionDef = {
+  id: 'fizzwick',
+  name: 'Fizzwick',
+  title: 'the Sapper Gnome',
+  role: 'Trapper',
+  baseHp: 104,
+  hpPerRound: 10,
+  baseAd: 9,
+  attackSpeed: 0.7,
+  body: { radius: 24, speed: 270, attackRange: 230, chase: 0 },
+  icon: '💣',
+  passive: 'Volatile: skills drop hidden traps where Fizzwick stands. They arm after 0.5s and last the whole fight (up to 6 mines and 2 tar pots; a new one pops the oldest), cast at least 1s apart. Basic attacks are blowdarts that deal 60% AD + 10% AP magic damage.',
+  ultimate: 'Big Boom: charges as you spend mana on skills and land basic attacks. Each time it fills, every mine blast range swells to 300 and they all go off at once for normal mine damage, stunning the enemy for 1.5s if any hit. Then 3 armed mines land around the enemy.',
+  armorMult: 1,
+  apMult: 1,
+  baseArmor: 14,
+  baseMr: 18,
+  mana: { start: 30, regen: 7, max: 100 },
+  auto: { projectile: { speed: 700 }, adRatio: 0.6, apRatio: 0.1, magic: true },
+  skills: [
+    {
+      name: 'Blast Mine',
+      desc: 'Blast Mine (20 mana, 3s cooldown): drop a mine at your feet. When the enemy touches it, it blows for 6 + 15% AP magic damage.',
+      cost: 20,
+      cooldown: 3,
+      range: 9999,
+      fx: 'mine',
+      damage: { base: 6, ap: 0.15, magic: true },
+      trap: { radius: 55, arm: 0.5, max: 6, look: 'mine' },
+    },
+    {
+      name: 'Tar Pot',
+      desc: 'Tar Pot (15 mana, 3s cooldown): drop a hidden tar puddle at your feet. The enemy stepping in moves 40% slower and attacks 20% slower for 2.5s, and its next mine hit deals 20% more (stacks per puddle).',
+      cost: 15,
+      cooldown: 3,
+      range: 9999,
+      fx: 'tar',
+      trap: { radius: 50, arm: 0.5, max: 2, look: 'tar' },
+      slow: { pct: 0.2, duration: 2.5 },
+      moveSlow: { pct: 0.4, duration: 2.5 },
+      mineAmp: 0.2,
+    },
+  ],
+  skillGap: 1,
+  ult: { kind: 'boom', name: 'Big Boom', icon: '💥', charge: 120, chargePerAuto: 6, blast: 300, mult: 1, reseed: 3, ring: 90, stun: 1.5 },
+  starter: ['blasting_wand', 'glimmer_mote'],
+};
+
+/**
+ * Balance (Dec 3, scripts/varro.ts vs bots, N=60): ~52% overall (r1 48, r5 56, r9 51, r13 46). She came in far too strong
+ * (r1 80%), so base HP/AD, Arsenal and the swing were cut and HP moved into per-round growth.
+ * Roger then felt her damage was still too high (Dec 3): Arsenal +1/weapon, swing 15% AD, recall 1/blade + 8 slash,
+ * Blade Step 15% damage reduction instead of armor/MR. HP 95 + 10/round (Roger). Swing flattened to 8 + 35% AD + 50% weapon AD and
+ * Blade Step 30% (Roger, so Crimson Drinker isn't everything): ~50% after range 120 / swing reach 120-160 (r1 62, r5 53, r9 44, r13 42).
+ */
+/** Varrie, the Hundred Blades (Roger, Dec 3): melee weaponmaster (made a woman, Roger Dec 3). Swings the best weapon in her bag, dashes through the enemy (Blade Step won over Riposte in Roger's test), and leaves blades to recall. */
+const VARRO: ChampionDef = {
+  id: 'varro',
+  name: 'Varrie',
+  title: 'the Hundred Blades',
+  role: 'Weaponmaster',
+  baseHp: 95,
+  hpPerRound: 10,
+  baseAd: 5,
+  attackSpeed: 0.75,
+  body: { radius: 30, speed: 280, attackRange: 120, chase: 0 },
+  icon: '⚔️',
+  passive: 'Arsenal: +1 AD for each different Weapon in your bag (no limit). Every 2nd basic attack, and her skills, drop blades that stick in the ground past the enemy (up to 8; a new one pushes out the oldest).',
+  ultimate: 'Blade Recall: charges as you spend mana on skills and land basic attacks. Each time it fills with the enemy in basic attack range, every blade flies back to Varrie, hurting the enemy each time one passes through it, then she slashes the enemy.',
+  armorMult: 1,
+  baseArmor: 15,
+  baseMr: 15,
+  mana: { start: 20, regen: 7, max: 100 },
+  skills: [
+    {
+      name: 'My Best Weapon',
+      desc: 'My Best Weapon (30 mana, 5s cooldown): swing the strongest Weapon in your bag in a full circle (reach 120, +10 for each cell of weapon length past 2, up to 160) for 8 + 40% AD + 35% of that weapon\'s AD physical damage plus 25% AP as magic damage. Uses the weapon\'s crit and lifesteal. Drops 2 blades.',
+      cost: 30,
+      cooldown: 5,
+      range: 120,
+      fx: 'swing',
+      weaponSwing: { base: 8, ad: 0.4, ap: 0.25, wpnAd: 0.35, wpnAp: 0, reach: 120, perCell: 10, blades: 2 },
+    },
+    {
+      name: 'Blade Step',
+      desc: 'Blade Step (20 mana, 7s cooldown): charge straight through the enemy, dealing 5 + 30% AD physical damage as you pass, and leave a trail of blades behind you (one where you start, then one every 110 units). Takes 30% less damage from the start of the charge until 2s after it.',
+      cost: 20,
+      cooldown: 7,
+      range: 200,
+      fx: 'dash',
+      damage: { base: 5, ad: 0.3 },
+      dashThrough: { speed: 900, past: 70, every: 110, reduce: 0.3, reduceFor: 2 },
+    },
+  ],
+  blades: { max: 8, perAutos: 2, past: [40, 90] },
+  arsenal: { adPer: 1 },
+  ult: { kind: 'recall', name: 'Blade Recall', icon: '🗡️', charge: 110, chargePerAuto: 6, range: 120, speed: 1100, perBlade: { base: 1, ad: 0.15 }, slash: { base: 8, ad: 0.8 } },
+  auto: { look: 'slash' },
+  starter: ['wooden_sword', 'warded_bracer'],
+};
+
+export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH, fizzwick: FIZZWICK, varro: VARRO };
+export const CHAMPION_LIST: ChampionDef[] = [BRAKKA, LYRA, PEBBLE, WREN, KESH, FIZZWICK, VARRO];

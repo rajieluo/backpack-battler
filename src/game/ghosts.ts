@@ -14,6 +14,7 @@ import { Rng, hashSeed } from '../sim/rng';
 import { canPlaceBag, canPlaceItem, findSpot, normRot, type Board, type Placed } from './grid';
 import type { RunState } from './run';
 import { getPlayerName, safeName } from './playerName';
+import type { MatchLog } from './matchLog';
 
 export const GHOST_VERSION = 1;
 /** Stamped on every run this build records. Date-based, so builds compare as strings. */
@@ -34,6 +35,10 @@ export interface GhostRound {
   board: Board;
   /** Result of this fight for the ghost's owner, once known. */
   won?: boolean;
+  /** The fight itself: opponent, length, HP left and the review numbers (absent before match logging shipped, Dec 2026). */
+  fight?: MatchLog;
+  /** When the fight was played (ms since epoch). */
+  at?: number;
 }
 
 export interface GhostRun {
@@ -52,6 +57,8 @@ export interface GhostRun {
   rounds: Record<string, GhostRound>;
   done?: boolean;
   finalWins?: number;
+  /** Set when the run is shared (Roger, Dec 4): the opponent's board in the last fight, for short links. */
+  final?: { enemyBoard: Board };
 }
 
 /** Where ghost runs are kept: the artifact's shared database, Supabase (hosted build), localStorage, or nothing (tests). */
@@ -168,6 +175,28 @@ export class GhostPool {
     return safeName(r.playerName) || safeName(r.ownerId && this.names.get(r.ownerId)) || NAME_FALLBACK;
   }
 
+  /** A recorded run by id (this session's own runs and loaded ghosts). */
+  get(runId: string): GhostRun | undefined { return this.runs.get(runId); }
+
+  /**
+   * Short share links (Roger, Dec 4): makes sure the run is stored with its last fight's enemy
+   * board. Resolves true once saved to Supabase; false if the run isn't here, isn't on Supabase,
+   * or the save fails (the caller then falls back to a link that carries everything).
+   */
+  async storeForShare(runId: string, enemyBoard: Board | undefined): Promise<boolean> {
+    const g = this.runs.get(runId);
+    if (!g || this.backend.kind !== 'supabase') return false;
+    if (enemyBoard && !g.final) g.final = { enemyBoard: snapshotBoard(enemyBoard) };
+    await this.saving.get(runId);
+    try {
+      await this.backend.save(structuredClone(g));
+      return true;
+    } catch (e) {
+      console.warn('[ghosts] share save failed', e);
+      return false;
+    }
+  }
+
   /** Adds runs directly (seeding, tests). */
   add(...runs: GhostRun[]) {
     for (const r of runs) if (isGhostRun(r)) this.runs.set(r.runId, r);
@@ -177,7 +206,7 @@ export class GhostPool {
    * Records the board a player took into this round's fight, with the result.
    * Called once per fight, after the result is known.
    */
-  record(run: RunState, round: number, board: Board, won: boolean, before: { wins: number; lives: number }) {
+  record(run: RunState, round: number, board: Board, won: boolean, before: { wins: number; lives: number }, fight?: MatchLog) {
     if (!run.runId) return;
     const now = Date.now();
     let g = this.runs.get(run.runId);
@@ -188,7 +217,7 @@ export class GhostPool {
       };
       this.runs.set(run.runId, g);
     }
-    g.rounds[String(round)] = { round, wins: before.wins, lives: before.lives, board: snapshotBoard(board), won };
+    g.rounds[String(round)] = { round, wins: before.wins, lives: before.lives, board: snapshotBoard(board), won, ...(fight ? { fight } : {}), at: now };
     g.updatedAt = now;
     g.build = GAME_BUILD;
     // Latest name each round, so a rename mid-run shows from the next fight on.

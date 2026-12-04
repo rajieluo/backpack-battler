@@ -4,7 +4,7 @@ import { itemPoolFor } from '../src/game/bot';
 import { tierWeights, CORE_COMPONENTS, CORE_COMPONENT_BOOST } from '../src/game/run';
 
 describe('core component shop boost', () => {
-  it('makes G.A. Sword and Big Staff exactly CORE_COMPONENT_BOOST (2x) as likely within the Rare tier, for every champion', () => {
+  it('makes H.A. Sword and Big Staff exactly CORE_COMPONENT_BOOST (2x) as likely within the Rare tier, for every champion', () => {
     for (const ch of CHAMPION_LIST) {
       const list = itemPoolFor(ch.id).filter((i) => i.rarity === 'Rare');
       const base = list.map((i) => (i.champion === ch.id ? 1.3 : 1));
