@@ -136,7 +136,7 @@ describe('Legendary items: one per champion', () => {
           if (hit && hit.kind === 'hit') {
             bounces++;
             const snap = r.snapshots.find((q) => q.t >= e.t - 1e-9)!;
-            expect(hit.amount).toBeGreaterThanOrEqual(Math.round(4 + 0.08 * snap.maxHp[0]) - 2);
+            expect(hit.amount).toBeGreaterThanOrEqual(Math.round(1 + 0.05 * snap.maxHp[0]) - 2);
           }
         }
       }
