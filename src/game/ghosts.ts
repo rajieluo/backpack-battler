@@ -108,7 +108,7 @@ export function restoreBoard(stored: Board): { board: Board; dropped: string[] }
     else dropped.push(id);
   }
   // Champion upgrades (Hektor) come back as they were; anything unknown is dropped.
-  const ups = (stored?.upgrades ?? []).filter((u) => u === 'a1' || u === 'a2' || u === 'ult');
+  const ups = (stored?.upgrades ?? []).filter((u): u is 'a1' | 'a2' => u === 'a1' || u === 'a2');
   if (ups.length) board.upgrades = ups;
   return { board, dropped: dropped.map((id) => ITEM_BY_ID[id]?.name ?? BAG_BY_ID[id]?.name ?? id) };
 }

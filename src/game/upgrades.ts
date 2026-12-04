@@ -1,6 +1,6 @@
 /**
  * Champion upgrades (Hektor, Roger Dec 3): after round 4 the player picks one skill to upgrade (A1 or A2), after
- * round 7 the other skill is upgraded too, and after round 10 the ultimate. Picks live on the board
+ * round 7 the other skill is upgraded too (no ultimate upgrade: Roger, the legendary is enough). Picks live on the board
  * (Board.upgrades), so fights, ghost snapshots and history boards all carry them.
  */
 import { CHAMPIONS, ITEM_BY_ID } from '../data';
@@ -14,7 +14,6 @@ export function upgradesFor(championId: string, round: number, first: SkillUpgra
   if (!u || round < u.first) return [];
   const out: Upgrade[] = [first];
   if (round >= u.second) out.push(first === 'a1' ? 'a2' : 'a1');
-  if (round >= u.ult) out.push('ult');
   return out;
 }
 
@@ -38,7 +37,7 @@ export function needsUpgradePick(championId: string, round: number, board: Board
   return !!u && round >= u.first && !board.upgrades?.some((x) => x === 'a1' || x === 'a2');
 }
 
-/** Hand out the upgrades that come with the round (the second skill, the ultimate) on top of the player's pick. */
+/** Hand out the upgrades that come with the round (the second skill) on top of the player's pick. */
 export function grantUpgrades(championId: string, round: number, board: Board): void {
   const u = CHAMPIONS[championId]?.upgrades;
   if (!u) return;

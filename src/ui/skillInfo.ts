@@ -26,7 +26,7 @@ const critNote = (st: FighterStats) =>
     : `Crits: skills and ultimates only crit with Boundless Orb (Big Staff + Zephyr Blade), Boundless Edge (H.A. Sword + Zephyr Blade) or Frostwaltz Fan (Zephyr Blade + Rimeguard Buckler).`;
 
 /** Is ability `slot` (0, 1, or 2 = ultimate) upgraded on this board (Hektor)? */
-export const isUpgraded = (upgrades: Upgrade[] | undefined, slot: number) => !!upgrades?.includes((['a1', 'a2', 'ult'] as const)[slot]);
+export const isUpgraded = (upgrades: Upgrade[] | undefined, slot: number) => !!upgrades?.includes((['a1', 'a2'] as const)[slot]);
 /** Tile label with a gold star for an upgraded ability, e.g. "A1✦". */
 export const upgradedLabel = (label: string, upgrades: Upgrade[] | undefined, slot: number) => (isUpgraded(upgrades, slot) ? `${label}✦` : label);
 
@@ -114,14 +114,9 @@ export function showSkillInfo(
   } else {
     const ult = champ.ult;
     icon = ult.icon;
-    title = `${ult.name} (ultimate)` + (isUpgraded(opts.upgrades, 2) ? ' ✦' : '');
+    title = `${ult.name} (ultimate)`;
     meta = `Ult · ${ult.charge} charge · fires every time it fills${ult.kind === 'taunt' || ult.kind === 'grow' || ult.kind === 'recall' ? ` · range ${ult.range}` : ''}`;
     body = clean(champ.ultimate) + `\n\nCharge: +1 for each mana spent on A1 and A2, and +${ult.chargePerAuto} for each basic attack that lands. More mana and more attack speed both mean more ultimates.`;
-    if (ult.kind === 'orbital' && champ.upgrades) {
-      const p = ult.upgrade.pool;
-      const what = `the circle locks on after ${ult.upgrade.lock}s instead of ${ult.lock}s, and the strike leaves a fire pool for ${p.duration}s (${p.base} + ${Math.round(p.ap * 100)}% AP magic damage per second).`;
-      body += isUpgraded(opts.upgrades, 2) ? `\n\n✦ Upgraded: ${what}` : `\n\nUpgrade (after round ${champ.upgrades.ult - 1}): ${what}`;
-    }
     body += `\n\n${critNote(st)}`;
     body += `\n\nPassive: ${champ.passive}`;
     if (ult.kind === 'taunt') {

@@ -99,23 +99,16 @@ describe('Hektor Van Doom, the Doomcaller', () => {
     expect(strikes).toBeGreaterThan(10);
   });
 
-  it('Orbital Lazer+: locks on faster and leaves a fire pool', () => {
-    let pools = 0;
-    for (let seed = 1; seed <= 20; seed++) {
-      const r = simulate(fighter('hektor', ['big_staff'], 11, ['a1', 'a2', 'ult']), fighter('brakka', [], 11), seed);
-      const ults = r.events.filter((e) => e.kind === 'ult' && e.side === 0);
-      const o = r.events.filter(orbital).filter((e) => e.side === 0);
-      for (const u of ults) {
-        const s = o.find((e) => e.t >= u.t - 1e-9);
-        if (s && HEKTOR.ult.kind === 'orbital') expect(s.t - u.t).toBeLessThanOrEqual(HEKTOR.ult.upgrade.lock + 1e-6);
-      }
-      pools += hits(r, 0, 'Fire Pool').length;
+  it('no ultimate upgrade (Roger): no fire pool without the legendary', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = simulate(fighter('hektor', ['big_staff'], 11, ['a1', 'a2']), fighter('brakka', [], 11), seed);
+      expect(hits(r, 0, 'Fire Pool')).toHaveLength(0);
+      expect(hits(r, 0, 'Burning Ground')).toHaveLength(0);
     }
-    expect(pools).toBeGreaterThan(0);
   });
 
   it('upgrades only work for Hektor and only from the board', () => {
-    const r1 = simulate(fighter('brakka', [], 6, ['a1', 'a2', 'ult']), fighter('brakka'), 3);
+    const r1 = simulate(fighter('brakka', [], 6, ['a1', 'a2']), fighter('brakka'), 3);
     const r2 = simulate(fighter('brakka'), fighter('brakka'), 3);
     expect(r1.winner).toBe(r2.winner);
     expect(r1.duration).toBe(r2.duration);
@@ -128,21 +121,18 @@ describe('Hektor Van Doom, the Doomcaller', () => {
       const r = simulate(fighter('hektor', ['doomsday_array', 'big_staff'], 9), fighter('brakka', [], 9), seed);
       burns += hits(r, 0, 'Burning Ground').length;
       for (const s of r.snapshots) for (const [, , rad, side] of s.doom?.pools ?? []) if (side === 0) { expect(rad).toBe(110); pools++; }
-      // With Orbital Lazer+ too, the burning ground replaces the smaller fire pool.
-      const up = simulate(fighter('hektor', ['doomsday_array', 'big_staff'], 11, ['a1', 'a2', 'ult']), fighter('brakka', [], 11), seed);
-      expect(hits(up, 0, 'Fire Pool')).toHaveLength(0);
     }
     expect(burns).toBeGreaterThan(0);
     expect(pools).toBeGreaterThan(0);
   });
 });
 
-describe('Hektor upgrades (Roger: pick after round 4, the other after round 7, the ultimate after round 10)', () => {
+describe('Hektor upgrades (Roger: pick after round 4, the other after round 7; no ultimate upgrade)', () => {
   it('upgradesFor follows the rounds', () => {
     expect(upgradesFor('hektor', 4, 'a2')).toEqual([]);
     expect(upgradesFor('hektor', 5, 'a2')).toEqual(['a2']);
     expect(upgradesFor('hektor', 8, 'a2')).toEqual(['a2', 'a1']);
-    expect(upgradesFor('hektor', 11, 'a2')).toEqual(['a2', 'a1', 'ult']);
+    expect(upgradesFor('hektor', 11, 'a2')).toEqual(['a2', 'a1']);
     expect(upgradesFor('brakka', 11, 'a1')).toEqual([]);
   });
 
@@ -159,7 +149,7 @@ describe('Hektor upgrades (Roger: pick after round 4, the other after round 7, t
     grantUpgrades('hektor', 8, b);
     expect(b.upgrades).toEqual(['a2', 'a1']);
     grantUpgrades('hektor', 11, b);
-    expect(b.upgrades).toEqual(['a2', 'a1', 'ult']);
+    expect(b.upgrades).toEqual(['a2', 'a1']);
     // Never picked: both skills come at round 8 anyway.
     const c: Board = { bags: [], items: [] };
     grantUpgrades('hektor', 8, c);
@@ -170,7 +160,7 @@ describe('Hektor upgrades (Roger: pick after round 4, the other after round 7, t
     expect(botBoard(4, 1, undefined, 'hektor').board.upgrades).toBeUndefined();
     expect(botBoard(5, 1, undefined, 'hektor').board.upgrades).toHaveLength(1);
     expect(botBoard(8, 1, undefined, 'hektor').board.upgrades).toHaveLength(2);
-    expect(botBoard(11, 1, undefined, 'hektor').board.upgrades).toHaveLength(3);
+    expect(botBoard(11, 1, undefined, 'hektor').board.upgrades).toHaveLength(2);
     expect(botBoard(11, 1, undefined, 'brakka').board.upgrades).toBeUndefined();
     const b = botBoard(8, 3, undefined, 'hektor').board;
     expect(restoreBoard(JSON.parse(JSON.stringify(b))).board.upgrades).toEqual(b.upgrades);

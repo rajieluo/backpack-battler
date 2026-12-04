@@ -517,7 +517,7 @@ function buildFighter(f: FighterInput): FighterRt {
     charge: null,
     chargeReduce: null,
     bladeSheath: items.map((i) => i.def.bladeSheath).filter((b) => !!b).sort((a, b) => b!.max - a!.max)[0] ?? null,
-    up: new Set(champ.upgrades ? (f.board.upgrades ?? []).filter((u) => u === 'a1' || u === 'a2' || u === 'ult') : []),
+    up: new Set(champ.upgrades ? (f.board.upgrades ?? []).filter((u) => u === 'a1' || u === 'a2') : []),
     autoAmp: 0,
     orbitalBurn: items.map((i) => i.def.orbitalBurn).find((e) => !!e) ?? null,
     orbital: null,
@@ -944,14 +944,9 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
     const r = f.orbital?.r ?? ult.radius;
     f.orbital = null;
     strikeAt(side, t, x, y, r, 1, ult.name);
-    // Doomsday Array (Roger): the strike burns the ground underneath. It replaces Orbital Lazer+'s smaller fire pool.
+    // Doomsday Array (Roger): the strike burns the ground underneath.
     const lb = f.orbitalBurn;
     if (lb) burners.push({ side, kind: 'pool', x0: x, y0: y, x1: x, y1: y, r: lb.radius, until: t + lb.duration, dps: lb.base + lb.ap * f.ap, name: 'Burning Ground' });
-    // Upgraded: the strike leaves a fire pool.
-    else if (f.up.has('ult')) {
-      const p = ult.upgrade.pool;
-      burners.push({ side, kind: 'pool', x0: x, y0: y, x1: x, y1: y, r, until: t + p.duration, dps: p.base + p.ap * f.ap, name: 'Fire Pool' });
-    }
   };
 
   /** Push a ball out of every boulder it overlaps and reflect its velocity, like a wall bounce. */
@@ -1768,8 +1763,7 @@ export function simulate(a: FighterInput, b: FighterInput, seed: number): Battle
         // Orbital Lazer (Hektor): a target circle drifts after the enemy, then the beam strikes.
         const foe = F[foeSide];
         if (ultReady) {
-          const lock = f.up.has('ult') ? ult.upgrade.lock : ult.lock;
-          f.orbital = { x: foe.x, y: foe.y, start: t, lockAt: t + lock, r: ult.radius };
+          f.orbital = { x: foe.x, y: foe.y, start: t, lockAt: t + ult.lock, r: ult.radius };
           events.push({ t, kind: 'ult', side, amount: 1 });
         }
         const o = f.orbital;

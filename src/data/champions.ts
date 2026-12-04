@@ -337,12 +337,12 @@ const VARRO: ChampionDef = {
 
 /**
  * Balance (Dec 4, scripts/hektor.ts vs bots, N=40), Roger: weak early, stronger once the upgrades land.
- * ~52% overall: r1 38, r3 35, r5 65, r7 58, r9 57, r11 61, r13 53. Lazer 12 + 7% AP, Orbital 30 + 20% AP, Orbital+ pool 6 + 12% AP/s.
+ * ~52% overall: r1 38, r3 35, r5 65, r7 58, r9 57, r11 61, r13 53. Lazer 12 + 7% AP, Orbital 30 + 20% AP.
  */
 /**
  * Hektor Van Doom, the Doomcaller (Roger, Dec 3): ranged AP zone mage. Doom Lazer lines up beams on the enemy's path,
  * Slow Field holds it in place, and Orbital Lazer's circle catches an enemy slowed by a field. Upgrades (Roger): pick
- * Lazer+ or Field+ after round 4, the other after round 7, and the ultimate after round 10.
+ * Lazer+ or Field+ after round 4, the other after round 7. No ultimate upgrade (Roger: the legendary is enough).
  */
 export const HEKTOR: ChampionDef = {
   id: 'hektor',
@@ -355,7 +355,7 @@ export const HEKTOR: ChampionDef = {
   attackSpeed: 0.65,
   body: { radius: 28, speed: 250, attackRange: 260, chase: 0 },
   icon: '🛰️',
-  passive: 'Doom Mark: enemies in his fire walls, fire pools or Slow Fields take 10% more damage from his skills and ultimate. Upgrades: pick Lazer+ or Field+ after round 4; the other comes after round 7, Orbital Lazer+ after round 10. Zaps deal 60% AD + 10% AP magic.',
+  passive: 'Doom Mark: enemies in his fire walls, burning ground or Slow Fields take 10% more damage from his skills and ultimate. Upgrades: pick Lazer+ or Field+ after round 4; the other comes after round 7. Zaps deal 60% AD + 10% AP magic.',
   ultimate: 'Orbital Lazer: charges as you spend mana on skills and land basic attacks. Each time it fills, a target circle locks onto the enemy and drifts after it, then a beam from the sky strikes it after 1.5s. Enemies slowed by a Slow Field cannot outrun it.',
   armorMult: 1,
   apMult: 1,
@@ -387,11 +387,10 @@ export const HEKTOR: ChampionDef = {
     },
   ],
   doomMark: 0.1,
-  upgrades: { first: 5, second: 8, ult: 11 },
+  upgrades: { first: 5, second: 8 },
   ult: {
     kind: 'orbital', name: 'Orbital Lazer', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 120, radius: 90,
     damage: { base: 30, ap: 0.2 },
-    upgrade: { lock: 1, pool: { duration: 3, base: 6, ap: 0.12 } },
   },
   starter: ['blasting_wand', 'iron_plate'],
 };

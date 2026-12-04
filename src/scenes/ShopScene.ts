@@ -108,7 +108,7 @@ export class ShopScene extends Phaser.Scene {
     g.lineStyle(3, C.gold, 1).strokeRoundedRect(PX, PY, PW, PH, 20);
     root.add([shade, g]);
     root.add(text(this, W / 2, PY + 44, '✦ Choose an upgrade', 32, '#fde68a', { fontStyle: 'bold' }).setOrigin(0.5));
-    root.add(text(this, W / 2, PY + 92, `${champ.name.split(' ')[0]} upgrades one skill now. The other one comes after round ${up.second - 1}, and ${champ.ult.name} after round ${up.ult - 1}.`, 18, '#cfc8e8', { wordWrap: { width: PW - 60 }, align: 'center' }).setOrigin(0.5, 0));
+    root.add(text(this, W / 2, PY + 92, `${champ.name.split(' ')[0]} upgrades one skill now. The other one comes after round ${up.second - 1}.`, 18, '#cfc8e8', { wordWrap: { width: PW - 60 }, align: 'center' }).setOrigin(0.5, 0));
     const picks: SkillUpgrade[] = ['a1', 'a2'];
     picks.forEach((pick, i) => {
       const sk = champ.skills[i];
