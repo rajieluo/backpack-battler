@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyResult, fight, isOver, newRun } from '../src/game/run';
 import { summarize } from '../src/game/runHistory';
-import { PUBLIC_URL, bestStreak, decodeShare, encodeShare, shareBase, shareText, shareUrl } from '../src/game/shareRun';
+import { PUBLIC_URL, bestStreak, decodeBoard, decodeShare, encodeBoard, encodeShare, idHash, shareBase, shareText, shareUrl } from '../src/game/shareRun';
+import { BAGS, ITEMS, RENAMED_IDS } from '../src/data';
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -37,7 +38,7 @@ describe('share run', () => {
   it('keeps the link short', () => {
     const url = shareUrl(finishedRun(), 'Roger');
     expect(url.startsWith(PUBLIC_URL + '?r=')).toBe(true);
-    expect(url.length).toBeLessThan(120);
+    expect(url.length).toBeLessThan(400);
   });
 
   it('marks ghost opponents and unknown champions', () => {
@@ -63,7 +64,9 @@ describe('share run', () => {
   it('drops offensive or invalid names', () => {
     const code = encodeShare(finishedRun(), '<script>');
     expect(code.split('.')[4]).toBe('script');
-    expect(decodeShare(code.replace(/\.script$/, '.a$b'))?.playerName).toBe('ab');
+    const parts = code.split('.');
+    parts[4] = 'a$b';
+    expect(decodeShare(parts.join('.'))?.playerName).toBe('ab');
   });
 
   it('writes format A text', () => {
@@ -76,5 +79,29 @@ describe('share run', () => {
   it('links to the page itself on the hosted game, else the public game', () => {
     expect(shareBase({ protocol: 'https:', hostname: 'rajieluo.github.io', origin: 'https://rajieluo.github.io', pathname: '/backpack-battler/' })).toBe('https://rajieluo.github.io/backpack-battler/');
     expect(shareBase({ protocol: 'https:', hostname: 'abc.claudeusercontent.com', origin: 'https://abc.claudeusercontent.com', pathname: '/' })).toBe(PUBLIC_URL);
+  });
+
+  it('gives every item and bag a distinct board code', () => {
+    const ids = [...ITEMS, ...BAGS].map((d) => d.id);
+    expect(new Set(ids.map(idHash)).size).toBe(ids.length);
+    // Renamed ids must not collide with a different current item.
+    for (const [old, now] of Object.entries(RENAMED_IDS)) {
+      const clash = ids.find((id) => idHash(id) === idHash(old));
+      expect(clash === undefined || clash === now).toBe(true);
+    }
+  });
+
+  it('carries both boards of the last fight', () => {
+    const r = finishedRun();
+    const last = r.history[r.history.length - 1];
+    const back = decodeShare(encodeShare(r, ''))!;
+    const got = back.history[back.history.length - 1];
+    const norm = (b: any) => ({ bags: b.bags.map(({ defId, x, y, rot }: any) => [defId, x, y, rot]), items: b.items.map(({ defId, x, y, rot }: any) => [defId, x, y, rot]) });
+    expect(norm(got.board)).toEqual(norm(last.board));
+    expect(norm(got.enemyBoard)).toEqual(norm(last.enemyBoard));
+    expect(back.history.slice(0, -1).every((h) => !h.board)).toBe(true);
+    expect(back.playerName).toBeUndefined();
+    expect(decodeBoard(encodeBoard({ bags: [], items: [{ uid: 1, defId: 'seedstone', x: 2, y: 3, rot: 1 }] }))?.items[0].defId).toBe('garnet_shard');
+    expect(shareUrl(r, 'Roger').length).toBeLessThan(400);
   });
 });

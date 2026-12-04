@@ -7,12 +7,16 @@
  * the run's key in the ghost pool (Supabase `ghost_runs.run_id` / artifact `ghostRuns3/<id>`),
  * so a later "fight this ghost" can load its boards from there.
  *
- * Format, dot separated: `<runId>.<champion>.<endedAt base36 s>.<rounds>[.<name>]`
+ * Format, dot separated: `<runId>.<champion>.<endedAt base36 s>.<rounds>[.<name>[.<my board>.<enemy board>]]`
  * - rounds: two characters per fight: `1`/`0` (won/lost), then the enemy champion's letter
  *   (uppercase = player ghost, lowercase = bot, `_`/`-` = unknown champion).
- * - name: the player's name with spaces as `_` (names are A-Z a-z 0-9 and spaces only).
+ * - name: the player's name with spaces as `_` (names are A-Z a-z 0-9 and spaces only); may be empty.
+ * - boards (Roger, Dec 4): both boards of the last fight, 6 characters per bag/item: a 3-character
+ *   hash of its id, then x, y and rotation digits. Decoded against today's catalog; unknown pieces
+ *   are dropped, so the link stays short and renamed items still show (old ids hash to the new item).
  */
-import { CHAMPIONS } from '../data';
+import { BAGS, BAG_BY_ID, CHAMPIONS, ITEMS, RENAMED_IDS } from '../data';
+import type { Board, Placed, Rot } from './grid';
 import { START_LIVES, WINS_TO_WIN, type RoundRecord } from './run';
 import type { PastRun } from './runHistory';
 import { cleanName, safeName } from './playerName';
@@ -30,6 +34,41 @@ export interface SharedRun extends PastRun {
   playerName?: string;
   /** Marks a run that came from a link (never saved to this device's past runs). */
   shared: true;
+}
+
+/** 3-character base36 hash of an item or bag id (djb2). */
+export function idHash(id: string): string {
+  let h = 5381;
+  for (let i = 0; i < id.length; i++) h = ((h * 33) ^ id.charCodeAt(i)) >>> 0;
+  return (h % 46656).toString(36).padStart(3, '0');
+}
+let byHash: Record<string, string> | null = null;
+function idFromHash(h: string): string | undefined {
+  if (!byHash) {
+    byHash = {};
+    for (const d of [...ITEMS, ...BAGS]) byHash[idHash(d.id)] = d.id;
+    for (const [old, now] of Object.entries(RENAMED_IDS)) byHash[idHash(old)] ??= now;
+  }
+  return byHash[h];
+}
+
+export function encodeBoard(b: Board | undefined): string {
+  if (!b) return '';
+  return [...(b.bags ?? []), ...(b.items ?? [])]
+    .filter((p) => p.x >= 0 && p.x < 10 && p.y >= 0 && p.y < 10)
+    .map((p) => idHash(p.defId) + p.x + p.y + ((p.rot ?? 0) & 3)).join('');
+}
+
+export function decodeBoard(code: string | undefined): Board | undefined {
+  if (!code || code.length % 6 || !/^[0-9a-z]+$/.test(code)) return undefined;
+  const board: Board = { bags: [], items: [] };
+  for (let i = 0, uid = 1; i < code.length; i += 6) {
+    const id = idFromHash(code.slice(i, i + 3));
+    if (!id) continue;
+    const p: Placed = { uid: uid++, defId: id, x: +code[i + 3], y: +code[i + 4], rot: (+code[i + 5] & 3) as Rot };
+    (BAG_BY_ID[id] ? board.bags : board.items).push(p);
+  }
+  return board.bags.length || board.items.length ? board : undefined;
 }
 
 const losses = (h: RoundRecord[]) => h.filter((r) => !r.won).length;
@@ -52,13 +91,16 @@ export function encodeShare(run: PastRun, playerName = ''): string {
   }).join('');
   const name = cleanName(playerName).replace(/ /g, '_');
   const parts = [run.runId.replace(/[^A-Za-z0-9-]/g, ''), run.championId, Math.floor(run.endedAt / 1000).toString(36), rounds];
-  if (name) parts.push(name);
+  const last = run.history[run.history.length - 1];
+  const boards = [encodeBoard(last?.board), encodeBoard(last?.enemyBoard)];
+  if (name || boards.some(Boolean)) parts.push(name);
+  if (boards.some(Boolean)) parts.push(...boards);
   return parts.join('.');
 }
 
 export function decodeShare(code: string | null | undefined): SharedRun | null {
   if (!code) return null;
-  const [runId, championId, ended, rounds, name] = code.split('.');
+  const [runId, championId, ended, rounds, name, mine, theirs] = code.split('.');
   if (!runId || !championId || !CHAMPIONS[championId] || !rounds || rounds.length % 2 || !/^([01][A-Za-z_-])+$/.test(rounds)) return null;
   const history: RoundRecord[] = [];
   let wins = 0, lives = START_LIVES;
@@ -75,6 +117,10 @@ export function decodeShare(code: string | null | undefined): SharedRun | null {
       ...(enemyChamp ? { champions: [championId, enemyChamp] as [string, string] } : {}),
     });
   }
+  const last = history[history.length - 1];
+  const board = decodeBoard(mine), enemyBoard = decodeBoard(theirs);
+  if (last && board) last.board = board;
+  if (last && enemyBoard) last.enemyBoard = enemyBoard;
   const endedS = parseInt(ended ?? '', 36);
   const playerName = name ? safeName(name.replace(/_/g, ' ')) : '';
   return {
