@@ -69,6 +69,8 @@ export interface MatchLog {
     champion: string;
     /** Ghost run id and that run's record going into the fight (ghosts only). */
     runId?: string; wins?: number; lives?: number;
+    /** The ghost player's shown name at fight time (Roger, Dec 4: shared runs list who you fought). */
+    name?: string;
     /** Item ids on the opponent's board as it fought (bot boards aren't stored anywhere else). */
     items: string[];
   };
@@ -79,6 +81,7 @@ export interface MatchLog {
 }
 
 export interface FightLike {
+  enemyName?: string;
   enemySource: 'ghost' | 'bot';
   ghost?: { runId: string; wins: number; lives: number };
   champions: [string, string];
@@ -111,7 +114,7 @@ export function matchLog(setup: FightLike): MatchLog {
   return {
     opp: {
       kind: g ? 'ghost' : 'bot', champion: champions[1],
-      ...(g ? { runId: g.runId, wins: g.wins, lives: g.lives } : {}),
+      ...(g ? { runId: g.runId, wins: g.wins, lives: g.lives, ...(setup.enemyName ? { name: setup.enemyName } : {}) } : {}),
       items: setup.enemyBoard.items.map((i) => i.defId),
     },
     duration: Math.round(result.duration * 10) / 10,

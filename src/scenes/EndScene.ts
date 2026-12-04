@@ -235,7 +235,7 @@ export class EndScene extends Phaser.Scene {
 
     const [me, them] = rec.champions ?? [this.viewing.championId, undefined];
     o.add(text(this, W / 2, 80, `Round ${rec.round} · ${rec.won ? 'Victory' : 'Defeat'}`, 36, rec.won ? '#86efac' : '#fca5a5', { fontStyle: 'bold' }).setOrigin(0.5, 0));
-    const sub = [rec.ghost ? '👻 Player ghost' : '🤖 Bot opponent'];
+    const sub = [rec.ghost ? `👻 ${this.shared ? rec.enemy : 'Player ghost'}` : '🤖 Bot opponent'];
     if (rec.duration !== undefined) sub.push(`⏱ ${rec.duration.toFixed(1)}s`);
     if (rec.wins !== undefined) sub.push(`record 🏆${rec.wins} ❤️${rec.lives}`);
     o.add(text(this, W / 2, 128, sub.join('   '), 20, '#a59fc0').setOrigin(0.5, 0));
