@@ -393,7 +393,7 @@ export const HEKTOR: ChampionDef = {
     kind: 'orbital', name: 'Orbital Laser', icon: '🛰️', charge: 100, chargePerAuto: 6, lock: 1.5, follow: 120, radius: 90,
     damage: { base: 30, ap: 0.2 },
   },
-  starter: ['blasting_wand', 'glimmer_mote'],
+  starter: ['blasting_wand', 'garnet_shard'],
 };
 
 export const CHAMPIONS: Record<string, ChampionDef> = { brakka: BRAKKA, lyra: LYRA, pebble: PEBBLE, wren: WREN, kesh: KESH, fizzwick: FIZZWICK, varro: VARRO, hektor: HEKTOR };

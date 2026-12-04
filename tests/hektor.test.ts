@@ -18,9 +18,9 @@ const orbital = (e: BattleEvent): e is Extract<BattleEvent, { kind: 'orbital' }>
 const hits = (r: ReturnType<typeof simulate>, side: 0 | 1, skill: string) => r.events.filter((e) => e.kind === 'hit' && e.side === side && e.skill === skill);
 
 describe('Hektor Van Doom, the Doomcaller', () => {
-  it('starting items do not combine into anything (Roger)', () => {
-    const [a, b] = HEKTOR.starter;
-    expect(RECIPES.some((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a))).toBe(false);
+  it('starts with Blasting Wand + Garnet Shard (Roger, Dec 4: his pick even though they combine into Wailing Mask)', () => {
+    expect(HEKTOR.starter).toEqual(['blasting_wand', 'garnet_shard']);
+    expect(RECIPES.some((r) => r.a === 'blasting_wand' && r.b === 'garnet_shard')).toBe(true);
   });
 
   it('short champion text', () => {
