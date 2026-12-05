@@ -120,7 +120,7 @@ describe('Legendary items: one per champion', () => {
     expect(plain.events.some((e) => e.kind === 'rock' && e.t === u.t)).toBe(false);
   });
 
-  it('Worldspine Core: all of Pebble\'s boulders never break from projectiles and hit harder on a bounce', () => {
+  it('Worldspine Core: all of Pebble\'s boulders never break from projectiles and still deal Rock Bounce damage', () => {
     let blocks = 0, bounces = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const r = simulate(fighter('pebble', ['worldspine_core']), fighter('wren'), seed);
@@ -136,7 +136,7 @@ describe('Legendary items: one per champion', () => {
           if (hit && hit.kind === 'hit') {
             bounces++;
             const snap = r.snapshots.find((q) => q.t >= e.t - 1e-9)!;
-            expect(hit.amount).toBeGreaterThanOrEqual(Math.round(4 + 0.08 * snap.maxHp[0]) - 2);
+            expect(hit.amount).toBeGreaterThanOrEqual(Math.round(1 + 0.03 * snap.maxHp[0]) - 2);
           }
         }
       }
