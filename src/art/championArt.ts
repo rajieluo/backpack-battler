@@ -258,8 +258,6 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       path('M68 70 Q100 56 132 70 L130 118 Q122 140 100 146 Q78 140 70 118Z', '#a9b2bc') +
       path('M100 60 L100 146', 'none', `stroke="rgba(0,0,0,0.22)" stroke-width="3"`) +
       path('M70 70 Q84 64 98 62 L98 144 Q80 138 72 118Z', 'rgba(255,255,255,0.18)', NS) +
-      // brow ridge
-      path('M70 84 Q100 74 130 84 L128 92 Q100 84 72 92Z', '#7d8792') +
       // glowing red eye slits
       both(path('M76 96 L94 98 L92 104 L78 102Z', '#14080a') + ell(85, 100, 9, 3, '#ff3b30', NS) + ell(85, 100, 14, 6, 'rgba(255,59,48,0.25)', NS)) +
       // cheek plates and a triangle nose (Roger)
