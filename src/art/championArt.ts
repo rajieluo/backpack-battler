@@ -258,12 +258,11 @@ export const CHAMPION_ART: Record<string, Portrait> = {
       path('M68 70 Q100 56 132 70 L130 118 Q122 140 100 146 Q78 140 70 118Z', '#a9b2bc') +
       path('M100 60 L100 146', 'none', `stroke="rgba(0,0,0,0.22)" stroke-width="3"`) +
       path('M70 70 Q84 64 98 62 L98 144 Q80 138 72 118Z', 'rgba(255,255,255,0.18)', NS) +
-      // brow ridge
-      path('M70 84 Q100 74 130 84 L128 92 Q100 84 72 92Z', '#7d8792') +
       // glowing red eye slits
-      both(path('M76 96 L94 98 L92 104 L78 102Z', '#14080a') + ell(85, 100, 9, 3, '#ff3b30', NS) + ell(85, 100, 14, 6, 'rgba(255,59,48,0.25)', NS)) +
-      // cheek plates and nose line
-      both(line('M74 110 Q80 122 90 128', 'rgba(0,0,0,0.3)', 3)) + line('M100 98 L100 118', '#7d8792', 3) +
+      both(path('M76 88 L94 90 L92 96 L78 94Z', '#14080a') + ell(85, 92, 9, 3, '#ff3b30', NS) + ell(85, 92, 14, 6, 'rgba(255,59,48,0.25)', NS)) +
+      // cheek plates and a triangle nose (Roger)
+      both(line('M74 110 Q80 122 90 128', 'rgba(0,0,0,0.3)', 3)) +
+      path('M100 90 L110 118 L90 118Z', '#7d8792', 'stroke-width="3"') + path('M100 94 L93 116 L100 116Z', 'rgba(255,255,255,0.2)', NS) +
       // slotted mouth grille
       rect(86, 124, 28, 12, '#3a4048', 'stroke-width="3"') + line('M93 125 L93 135 M100 125 L100 135 M107 125 L107 135', '#14080a', 2.5) +
       // rivets
